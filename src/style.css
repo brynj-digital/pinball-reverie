@@ -191,32 +191,26 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* lower-left / lower-right halves = flippers (violet signature hue) */
+/* full-height left / right halves = flippers, and a flick in their upper band
+   = nudge. No visible chrome at rest or on press (2026-07-30): the flipper's
+   own swing is the feedback, so nothing tints the playfield. */
 .touch-flipper {
+  top: 0;
   bottom: 0;
-  height: 40%;
   width: 50%;
-  background: rgba(140, 107, 255, 0.1); /* --violet-400 @ 10% */
-  transition: background 0.06s;
 }
 
 .touch-flipper-left {
   left: 0;
-  border-top-right-radius: 22px;
 }
 
 .touch-flipper-right {
   right: 0;
-  border-top-left-radius: 22px;
 }
 
-.touch-flipper.active {
-  background: rgba(140, 107, 255, 0.22);
-}
-
-/* bottom-right drag zone = plunger, stacked above the right flipper. No
-   visible chrome (like the nudge zone) — the hold-to-charge hit area is there
-   but invisible, so nothing sits permanently over the playfield corner. */
+/* bottom corner drag zone = plunger, stacked above the flipper half. No
+   visible chrome either — the hold-to-charge hit area is there but invisible,
+   and it only captures while the ball is actually on the plunger. */
 .touch-plunger {
   right: 0;
   bottom: 0;
@@ -225,12 +219,33 @@ body {
   z-index: 2;
 }
 
-/* open table area above the flippers = swipe-to-nudge (no visible chrome) */
-.touch-nudge {
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 60%;
+/* Plunger charge meter: the one piece of chrome the touch layer shows, and the
+   only readout of spring power in BOTH renderers (the 2D canvas HUD used to
+   draw it bottom-right, where 3D had none and a thumb covered it anyway). A
+   vertical track on the plunger side, clear of the corner drag zone. */
+.plunger-meter {
+  position: fixed;
+  right: 14px;
+  bottom: 24%;
+  width: 10px;
+  height: 20%;
+  min-height: 90px;
+  z-index: 9; /* above the touch zones(8), below table-select(15) */
+  display: none;
+  border: 1px solid #7f8fc9; /* --steel-300 */
+  border-radius: 3px;
+  background: rgba(12, 14, 24, 0.6);
+  pointer-events: none;
+}
+
+/* fills bottom-up by transform, so charge never lands on a half pixel */
+.plunger-meter-fill {
+  position: absolute;
+  inset: 1px;
+  background: #e0b64e; /* --brass-400 */
+  border-radius: 2px;
+  transform-origin: bottom;
+  transform: scaleY(0);
 }
 
 /* Attract-screen options button — the touch route into settings (Esc's job on

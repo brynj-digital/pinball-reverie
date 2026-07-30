@@ -35,13 +35,19 @@
         <rect x="22" y="66" width="156" height="315" rx="4" fill="#1b1e2c" stroke="#7f8fc9"/>
         <text x="100" y="230" text-anchor="middle" fill="#4a5680" font-size="10">TABLE</text>
         <text x="100" y="243" text-anchor="middle" fill="#4a5680" font-size="8">575 : 1050</text>
-        <!-- touch zones -->
-        <rect x="22" y="286" width="78" height="95" fill="#8c6bff" opacity="0.12"/>
-        <rect x="100" y="286" width="78" height="95" fill="#8c6bff" opacity="0.12"/>
-        <text x="61" y="372" text-anchor="middle" fill="#8c6bff" font-size="8" opacity="0.8">L FLIP</text>
-        <text x="139" y="372" text-anchor="middle" fill="#8c6bff" font-size="8" opacity="0.8">R FLIP</text>
-        <rect x="150" y="250" width="28" height="30" rx="4" fill="none" stroke="#2fc9d6" stroke-dasharray="3 2"/>
-        <text x="164" y="245" text-anchor="middle" fill="#2fc9d6" font-size="7">PLUNGE</text>
+        <!-- touch zones: invisible in-game (dashed here for the specimen only) -->
+        <rect x="14" y="14" width="86" height="372" fill="none" stroke="#8c6bff" stroke-dasharray="3 2" opacity="0.5"/>
+        <rect x="100" y="14" width="86" height="372" fill="none" stroke="#8c6bff" stroke-dasharray="3 2" opacity="0.5"/>
+        <text x="57" y="378" text-anchor="middle" fill="#8c6bff" font-size="8" opacity="0.8">L FLIP</text>
+        <text x="143" y="378" text-anchor="middle" fill="#8c6bff" font-size="8" opacity="0.8">R FLIP</text>
+        <text x="100" y="80" text-anchor="middle" fill="#8c6bff" font-size="7" opacity="0.7">FLICK = NUDGE (TOP 60%)</text>
+        <text x="100" y="91" text-anchor="middle" fill="#8c6bff" font-size="7" opacity="0.5">— OR SHAKE THE PHONE —</text>
+        <rect x="150" y="310" width="36" height="76" rx="4" fill="none" stroke="#2fc9d6" stroke-dasharray="3 2"/>
+        <text x="165" y="352" text-anchor="middle" fill="#2fc9d6" font-size="7">PLUNGE</text>
+        <!-- charge meter: the only visible touch-layer chrome -->
+        <rect x="176" y="240" width="5" height="56" rx="2" fill="none" stroke="#7f8fc9"/>
+        <rect x="177" y="264" width="3" height="31" rx="1" fill="#e0b64e"/>
+        <text x="172" y="232" text-anchor="end" fill="#7f8fc9" font-size="7">CHARGE</text>
       </svg>
       <div class="cap">PORTRAIT — classic: DMD strip (4:1) above, table below, touch overlay from day one</div>
     </div>
@@ -74,7 +80,9 @@
 
   <p class="spec">The camera's vertical scroll is identical in both orientations. Surplus space is
   always void with the standard 8% vignette. Panels are field-700 cards with ink borders on void.
-  Portrait touch zones (violet) and the plunger drag zone (cyan) ship in the overlay from the first
-  build — retrofitting touch breaks the visual system.</p>
+  Touch zones ship in the overlay from the first build — retrofitting touch breaks the visual
+  system — but they are <em>invisible</em>: the halves (violet, dashed here) and the plunger corner
+  (cyan) tint nothing at rest or on press. The brass charge meter beside the launch lane is the
+  layer's only visible chrome, and only while the spring is pulled.</p>
 </body>
 </html>

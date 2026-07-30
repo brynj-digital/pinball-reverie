@@ -258,7 +258,7 @@ export class Renderer2D implements Renderer {
 
     if (snap.debugShapes) this.drawDebug(snap);
 
-    this.drawHud(snap, w, h, dpr);
+    this.drawHud(snap, h, dpr);
   }
 
   /**
@@ -773,10 +773,9 @@ export class Renderer2D implements Renderer {
     ctx.stroke();
   }
 
-  private drawHud(snap: WorldSnapshot, w: number, h: number, dpr: number): void {
+  private drawHud(snap: WorldSnapshot, h: number, dpr: number): void {
     const { ctx } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cw = w / dpr;
     const ch = h / dpr;
 
     const now = performance.now();
@@ -814,15 +813,8 @@ export class Renderer2D implements Renderer {
       ctx.fillStyle = "#d7dce8";
       ctx.fillText(`SCORE ${snap.score.toLocaleString("en-US").replace(/,/g, " ")}`, 10, 42);
     }
-
-    if (snap.plungerCharge > 0) {
-      const bw = 120;
-      const x = cw - bw - 16;
-      const y = ch - 26;
-      ctx.strokeStyle = "#7f8fc9";
-      ctx.strokeRect(x, y, bw, 12);
-      ctx.fillStyle = "#e0b64e";
-      ctx.fillRect(x + 1, y + 1, (bw - 2) * snap.plungerCharge, 10);
-    }
+    // (the plunger charge bar moved out to the DOM `PlungerMeter` — it has to
+    // read the same in the 3D renderer, and the old canvas corner sat under
+    // the touch plunger zone's thumb)
   }
 }
