@@ -4,6 +4,7 @@ import type { RenderMode, View3D } from "../render/Renderer";
 import { TABLE_ORDER, TABLE_SPECS, saveTableId, type TableId } from "../table/specs";
 import type { TouchPref } from "./TouchControls";
 import { hapticsAvailable } from "./Haptics";
+import { motionAvailable } from "./MotionNudge";
 import {
   ACTION_LABELS,
   Input,
@@ -47,6 +48,7 @@ export class SettingsPanel {
     private tableId: TableId,
     private touch: { get: () => TouchPref; set: (pref: TouchPref) => void },
     private haptics: { get: () => boolean; set: (on: boolean) => void },
+    private motion: { get: () => boolean; set: (on: boolean) => void },
     private hud: {
       stats: { get: () => boolean; set: (on: boolean) => void };
       keys: { get: () => boolean; set: (on: boolean) => void };
@@ -86,6 +88,8 @@ export class SettingsPanel {
     card.appendChild(this.touchRow());
     // no Vibration API (iOS/desktop) → the row would be a dead switch; omit it
     if (hapticsAvailable()) card.appendChild(this.hapticsRow());
+    // shake the device to nudge; same omit rule where there's no motion API
+    if (motionAvailable()) card.appendChild(this.toggleRow("Shake to nudge", this.motion));
     // HUD info lines — off by default on small/touch devices (Game decides)
     card.appendChild(this.toggleRow("Frame stats", this.hud.stats));
     card.appendChild(this.toggleRow("Key hints", this.hud.keys));

@@ -43,6 +43,8 @@ import {
   touchAvailable,
   type TouchPref,
 } from "../ui/TouchControls";
+import { PlungerMeter } from "../ui/PlungerMeter";
+import { MotionNudge, loadMotionPref, saveMotionPref } from "../ui/MotionNudge";
 import { Haptics, saveHapticsPref } from "../ui/Haptics";
 import { TableSelect } from "../ui/TableSelect";
 import { TABLE_ORDER, saveTableId } from "../table/specs";
@@ -224,7 +226,10 @@ export class Game {
   private renderSwapBusy = false;
   private input: Input;
   private touch: TouchControls;
+  private plungerMeter: PlungerMeter;
+  private motion: MotionNudge;
   private touchPref: TouchPref = loadTouchPref();
+  private motionPref = loadMotionPref();
   private haptics = new Haptics();
   private hudStats = loadHudPref("stats");
   private hudKeys = loadHudPref("keys");
@@ -497,6 +502,20 @@ export class Game {
       spec.geometry.table.plungerSide ?? "right",
     );
     this.touch.setEnabled(resolveTouchEnabled(this.touchPref));
+    // spring-power readout: DOM chrome (same parent as the touch overlay), so
+    // it looks the same in 2D and 3D and never hides under the plunger thumb
+    this.plungerMeter = new PlungerMeter(
+      canvas.parentElement ?? document.body,
+      spec.geometry.table.plungerSide ?? "right",
+    );
+    // shake the phone = shove the cabinet: same fireNudge, same tilt budget.
+    // Once the accelerometer proves real, swipe-to-nudge stands down so one
+    // shove can't spend two nudges.
+    this.motion = new MotionNudge(this.input, this.haptics, (on) =>
+      this.touch.setSwipeNudge(!on),
+    );
+    void this.motion.setEnabled(this.motionPref);
+    this.motion.armOnFirstGesture(); // iOS can only prompt inside a gesture
     this.input.onReset(() => {
       // mid-drain the respawn would zero drainTimer and skip onBallLost —
       // a free ball; also inert while paused or outside play/attract
@@ -570,6 +589,16 @@ export class Game {
         set: (on) => {
           this.haptics.enabled = on;
           saveHapticsPref(on);
+        },
+      },
+      {
+        get: () => this.motionPref,
+        // the click IS the user gesture iOS demands, so a permission prompt
+        // (if any) lands here rather than ambushing the first tap of a game
+        set: (on) => {
+          this.motionPref = on;
+          saveMotionPref(on);
+          void this.motion.setEnabled(on);
         },
       },
       {
@@ -834,6 +863,7 @@ export class Game {
     if (this.paused) {
       this.input.consumeTap("left");
       this.input.consumeTap("right");
+      this.plungerMeter.set(0); // a charge frozen mid-pull must not hang there
       this.renderer.drawFrame(this.snapshot(), this.camera);
       return;
     }
@@ -914,11 +944,17 @@ export class Game {
       if (!browsing) this.startGame();
       else if (plungerEdge) this.tableSelect.confirm();
     }
-    // The touch plunger zone overlaps the right flipper's corner: capture
-    // pointers only while a press could do something — ball at the plunger
-    // during play, or any other phase (start / table-select / initials
-    // confirm). Otherwise corner touches fall through to the right flipper.
-    this.touch.setPlungerZoneActive(this.phase !== "play" || this.ballInLane());
+    // The touch plunger zone overlaps a flipper zone's corner: capture pointers
+    // only while a press could pull the spring — the ball resting in the
+    // shooter lane, exactly updatePlunger's own gate. The one exception is
+    // initials entry, where the button confirms a letter and there is no other
+    // touch route. Everywhere else (attract, game over) the corner falls
+    // through to the flipper beneath it — attract's touch path is the table
+    // browser, opened by any flipper tap and confirmed by tapping its card.
+    this.touch.setPlungerZoneActive(
+      this.phase === "initials" || (this.phase === "play" && this.ballInLane()),
+    );
+    this.plungerMeter.set(this.plungerCharge);
 
     for (const b of this.bumpers) b.update(dt);
     for (const sl of this.slings) sl.update(dt);

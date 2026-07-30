@@ -370,24 +370,48 @@ See [previews/layouts.html](previews/layouts.html).
   visible table includes the launch lane); the camera scrolls vertically
   identically in every layout.
 - **Portrait:** DMD strip (4:1) full-width at top, table below at native
-  aspect; touch zones: lower left/right halves = flippers, drag zone
-  bottom-right = plunger.
-- **Touch controls (added 2026-07-08):** a transparent overlay of pointer
-  zones, shown on touch devices (Auto) or forced On/Off in settings; keyboard
-  and touch are interchangeable through the same `Input`. Flipper zones use
-  `--violet-400` at ~10% (→22% while held); the plunger zone (hold to charge,
-  release to launch) carries **no visible chrome** — like the nudge zone, its
-  hit area is invisible so nothing sits permanently over the playfield corner
-  (removed 2026-07-14) — and it **captures pointers only while the ball is in
-  the shooter lane** during play (always outside play, where the plunger
-  button starts/confirms); otherwise corner touches fall through to the right
-  flipper beneath it. Two conventions beyond
-  the coarse zones above: the **right flipper zone also works the upper
-  flipper** where a table has one (Midway's mallet), mirroring the default
-  keyboard wiring; and a **swipe on the open table area = nudge** (dominant
-  axis → left/right/up; a downward flick is not a nudge). No discrete
-  upper-flipper or nudge buttons — the zone model stays two-handed. Zones are
-  the same in portrait and landscape (positioned by viewport fraction).
+  aspect; touch zones: the whole left/right halves = flippers, drag zone in
+  the plunger-side bottom corner = plunger.
+- **Touch controls (added 2026-07-08; zones reworked 2026-07-30):** a
+  transparent overlay of pointer zones, shown on touch devices (Auto) or
+  forced On/Off in settings; keyboard and touch are interchangeable through
+  the same `Input`. **The whole left/right half of the screen is that side's
+  flipper**, top to bottom — not just the lower band (a thumb anywhere on
+  its half flips). **No zone is ever tinted**, at rest or on press: the
+  flipper's own swing (plus a haptic tick) is the feedback, so nothing sits
+  over the playfield (the old `--violet-400` 10%/22% wash and the press
+  highlight were removed 2026-07-30; the plunger zone lost its chrome
+  2026-07-14). The plunger zone (hold to charge, release to launch) sits over
+  the corner of a flipper zone and **captures pointers only while the ball
+  rests in the shooter lane** — exactly when a hold could pull the spring —
+  plus initials entry, where it confirms a letter. Otherwise corner touches
+  fall through to the flipper beneath it; attract's touch route is the table
+  browser (any flipper tap opens it, tapping its card plays). Two conventions
+  beyond the coarse zones above: the **right flipper zone also works the
+  upper flipper** where a table has one (Midway's mallet), mirroring the
+  default keyboard wiring; and a **flick in the top 60% = nudge** (dominant
+  axis → left/right/up; a downward flick is not a nudge; ≥48 px so a thumb
+  rolling on a flip never reads as one — the gesture rides on the flipper
+  zones now that they cover everything). No discrete upper-flipper or nudge
+  buttons — the zone model stays two-handed. Zones are the same in portrait
+  and landscape (positioned by viewport fraction).
+- **Shake to nudge (added 2026-07-30):** on a phone the device IS the cabinet
+  — a sharp shove fires the same nudge a key or a swipe would, and feeds the
+  same tilt budget, so over-shaking tilts the machine. Shove direction follows
+  the arrow keys and the swipe: shove a way, the ball goes that way; a shove
+  toward the player is not a nudge (the downward-flick rule). Device axes are
+  rotated into screen space by the orientation angle, so it reads the same in
+  landscape. **The swipe gesture stands down once a real accelerometer
+  answers** — one shove must not spend two nudges — and comes back if the
+  player turns the setting off. Settings row "Shake to nudge" (omitted where
+  the platform has no motion API, like the haptics row); iOS's one-time motion
+  permission is requested on the first gesture, or on the settings tap.
+- **Plunger charge meter (added 2026-07-30):** the spring-power readout is
+  DOM chrome, not a canvas HUD — a `--steel-300` track filled `--brass-400`,
+  10 px wide, hugging the plunger side above the corner drag zone, shown only
+  while charging. It used to be a bar in the 2D renderer's bottom-right HUD
+  corner, which meant it did not exist in 3D and sat under the player's
+  plunger thumb on touch; as chrome it reads identically in both renderers.
 - **Landscape:** table in a full-height center column; left panel carries the
   table logo + DMD; right panel carries score, ball number, bonus, and tilt
   lamps. Panels are `--field-700` cards on `--void` with steel rules.

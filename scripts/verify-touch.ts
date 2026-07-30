@@ -5,10 +5,12 @@
  * Chromium, and asserts:
  *   - Auto enablement: overlay hidden on a non-touch context, shown on a touch
  *     context (game reads navigator.maxTouchPoints / pointer:coarse).
- *   - The four zones exist with sane geometry (flippers lower halves, plunger
- *     bottom-right, nudge upper area).
- *   - Touch actually reaches Input: a plunger-zone tap in attract opens the
- *     table browser, and holding a flipper zone lights its `active` class.
+ *   - The three zones exist with sane geometry (flippers = the FULL left/right
+ *     halves, plunger in the bottom corner over them).
+ *   - Touch actually reaches Input: holding a flipper zone sets its `active`
+ *     state and a flipper tap in attract opens the table browser.
+ *   - The plunger zone captures only while the ball rests in the lane (inert in
+ *     attract, inert after launch), and the charge meter shows while pulling.
  *   - Portrait reflow renders and no console/page errors fire in either layout.
  * Screenshots land in the OS temp dir; their paths print at the end.
  *
@@ -21,11 +23,32 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type BrowserContext } from "playwright";
+import { nudgeFromMotion } from "../src/ui/MotionNudge";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
   if (!ok) failures++;
+}
+
+// ── shake-to-nudge mapping (pure, no browser needed) ────────────────────────
+// Device axes are welded to the hardware: +x out the right edge, +y out the
+// top edge, +z out of the screen. `nudgeFromMotion` rotates them into screen
+// space by the orientation angle, so a shove reads the same way whichever way
+// the phone is held.
+{
+  const shove = (x: number, y: number, z = 0) => ({ x, y, z });
+  check("gentle handling is not a nudge", nudgeFromMotion(shove(4, 2, 1), 0) === null);
+  check("hard shove right → right", nudgeFromMotion(shove(14, 1), 0) === "right");
+  check("hard shove left → left", nudgeFromMotion(shove(-14, 1), 0) === "left");
+  check("shove up the screen → up", nudgeFromMotion(shove(1, 14), 0) === "up");
+  check("shove away from the player (−z) → up", nudgeFromMotion(shove(1, 0, -14), 0) === "up");
+  check("shove toward the player (+z) is not a nudge", nudgeFromMotion(shove(1, 0, 14), 0) === null);
+  // landscape (angle 90): the device's top edge points screen-LEFT, so a shove
+  // along device −y is a shove to the player's right
+  check("landscape right shove → right", nudgeFromMotion(shove(0, -14), 90) === "right");
+  check("landscape up shove → up", nudgeFromMotion(shove(14, 0), 90) === "up");
+  check("upside-down portrait mirrors x", nudgeFromMotion(shove(14, 0), 180) === "left");
 }
 
 const shots = mkdtempSync(join(tmpdir(), "pinball-touch-"));
@@ -91,29 +114,37 @@ try {
         left: rect(".touch-flipper-left"),
         right: rect(".touch-flipper-right"),
         plunger: rect(".touch-plunger"),
-        nudge: rect(".touch-nudge"),
+        plungerInert: getComputedStyle(document.querySelector(".touch-plunger")!).pointerEvents === "none",
         vh: window.innerHeight,
         vw: window.innerWidth,
       };
     });
     check("touch device shows the overlay (Auto on)", info.shown, `maxTouchPoints=${info.mtp}`);
-    check("all four zones present", !!(info.left && info.right && info.plunger && info.nudge));
-    if (info.left && info.right && info.plunger && info.nudge) {
-      const midY = info.vh / 2;
-      check("flipper zones sit in the lower half", info.left.top >= midY && info.right.top >= midY);
-      check("left flipper is left, right is right", info.left.left < info.right.left);
+    check("all three zones present", !!(info.left && info.right && info.plunger));
+    if (info.left && info.right && info.plunger) {
+      check(
+        "flipper zones cover the full screen height",
+        info.left.top < 2 &&
+          info.left.bottom >= info.vh - 2 &&
+          info.right.top < 2 &&
+          info.right.bottom >= info.vh - 2,
+      );
+      check(
+        "flipper zones split the screen left/right",
+        info.left.left < 2 &&
+          Math.abs(info.left.right - info.vw / 2) <= 2 &&
+          Math.abs(info.right.left - info.vw / 2) <= 2 &&
+          info.right.right >= info.vw - 2,
+      );
       check(
         "plunger zone is bottom-right",
         info.plunger.right >= info.vw - 2 && info.plunger.bottom >= info.vh - 2,
       );
-      // nudge covers the open area from the top down to where the flippers begin
-      check(
-        "nudge zone covers the upper area, meeting the flippers",
-        info.nudge.top < 2 && info.nudge.bottom > midY && Math.abs(info.nudge.bottom - info.left.top) <= 2,
-      );
+      check("plunger zone is inert in attract (no ball to launch)", info.plungerInert);
     }
 
-    // holding a flipper zone lights it (pointerdown handler ran → Input driven)
+    // holding a flipper zone sets its state (pointerdown handler ran → Input
+    // driven). The class carries no chrome now — it's purely this hook.
     const active = await page.evaluate(() => {
       const el = document.querySelector<HTMLElement>(".touch-flipper-left")!;
       const r = el.getBoundingClientRect();
@@ -123,23 +154,63 @@ try {
       el.dispatchEvent(new PointerEvent("pointerup", opts));
       return lit;
     });
-    check("holding a flipper zone lights it", active);
+    check("holding a flipper zone marks it active", active);
 
-    // a plunger tap in attract opens the table browser → the boolean reached Game
-    const p = info.plunger!;
-    await page.touchscreen.tap(p.x + p.width / 2, p.y + p.height / 2);
+    // a flipper tap in attract opens the table browser → the tap reached Game
+    // (the touch route into play now that the corner is inert in attract)
+    await page.touchscreen.tap(info.vw * 0.25, info.vh * 0.8);
     await page.waitForTimeout(700);
     const browserOpen = await page.evaluate(() => {
       const o = document.querySelector<HTMLElement>(".tablesel-overlay");
       return !!o && getComputedStyle(o).display !== "none";
     });
-    check("plunger tap in attract reaches Input (opens table browser)", browserOpen);
+    check("flipper tap in attract reaches Input (opens table browser)", browserOpen);
+
+    // ── shake-to-nudge, end to end ──────────────────────────────────────────
+    // With the table browser up, a nudge cycles the focused card — the one
+    // DOM-observable effect of fireNudge outside play. Synthetic devicemotion
+    // events stand in for the accelerometer (headless has none).
+    const shaken = await page.evaluate(async () => {
+      const name = () =>
+        document.querySelector(".tablesel-card.focused .tablesel-name")?.textContent ?? "";
+      const before = name();
+      const shake = (x: number, y: number) =>
+        window.dispatchEvent(
+          new DeviceMotionEvent("devicemotion", {
+            acceleration: { x, y, z: 0 },
+            accelerationIncludingGravity: { x, y, z: -9.8 },
+            interval: 16,
+          }),
+        );
+      shake(16, 0); // hard shove right
+      await new Promise((res) => setTimeout(res, 120));
+      const afterOne = name();
+      shake(16, 0); // inside the cooldown — must be swallowed
+      await new Promise((res) => setTimeout(res, 120));
+      const afterTwo = name();
+      shake(2, 1); // below the shove threshold — never a nudge
+      await new Promise((res) => setTimeout(res, 120));
+      return { before, afterOne, afterTwo, afterWeak: name() };
+    });
+    check("a shake reaches Input (cycles the table browser)", shaken.afterOne !== shaken.before);
+    check("a second shake inside the cooldown is swallowed", shaken.afterTwo === shaken.afterOne);
+    check("handling below the threshold never nudges", shaken.afterWeak === shaken.afterTwo);
 
     // ── plunger-zone gating: captures only while the ball is at the plunger ──
-    // Confirm the focused (installed) table → startGame; the ball spawns on
-    // the plunger, so the zone must still capture. Synthetic events with an
-    // explicit hold (like the flipper check above) — the plunger has no
-    // sub-frame tap latch, so a real tap's timing would be luck.
+    // The shake above moved the focus onto a different table (confirming that
+    // one reloads instead of starting) — close and reopen the browser, which
+    // always reopens on the installed table.
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await page.touchscreen.tap(info.vw * 0.25, info.vh * 0.8);
+    await page.waitForTimeout(700);
+
+    // Tap the focused (installed) card to start; the ball spawns on the
+    // plunger, so the zone must go live. Synthetic events with an explicit
+    // hold (like the flipper check above) — the plunger has no sub-frame tap
+    // latch, so a real tap's timing would be luck.
+    await page.click(".tablesel-card.focused");
+    await page.waitForTimeout(900);
     const gate = await page.evaluate(async () => {
       const z = document.querySelector<HTMLElement>(".touch-plunger")!;
       const r = z.getBoundingClientRect();
@@ -150,31 +221,42 @@ try {
         clientY: r.y + r.height / 2,
         bubbles: true,
       };
-      const hold = async (ms: number) => {
-        z.dispatchEvent(new PointerEvent("pointerdown", opts));
-        await new Promise((res) => setTimeout(res, ms));
-        z.dispatchEvent(new PointerEvent("pointerup", opts));
-      };
-      await hold(150); // confirm the focused table → play, ball in lane
-      await new Promise((res) => setTimeout(res, 700));
       const activeInLane = getComputedStyle(z).pointerEvents !== "none";
-      await hold(1500); // full charge → release launches the ball up the lane
+      // full charge → release launches the ball up the lane; sample the DOM
+      // charge meter mid-pull (it must show in both renderers now)
+      z.dispatchEvent(new PointerEvent("pointerdown", opts));
+      await new Promise((res) => setTimeout(res, 900));
+      const m = document.querySelector<HTMLElement>(".plunger-meter");
+      const fill = m?.querySelector<HTMLElement>(".plunger-meter-fill");
+      const meterShown = !!m && getComputedStyle(m).display !== "none";
+      // scaleY lands in the computed matrix's `d` term: matrix(a, b, c, d, …)
+      const d = Number(
+        getComputedStyle(fill!).transform.match(/matrix\(([^)]+)\)/)?.[1].split(",")[3] ?? 0,
+      );
+      const meterFilled = d > 0.05;
+      z.dispatchEvent(new PointerEvent("pointerup", opts));
       // once the ball leaves the lane the zone must go inert, and the corner
       // must hit-test through to the right flipper underneath
       for (let i = 0; i < 40; i++) {
         await new Promise((res) => setTimeout(res, 100));
         if (getComputedStyle(z).pointerEvents === "none") {
           const under = document.elementFromPoint(opts.clientX, opts.clientY);
+          const meterHidden = getComputedStyle(m!).display === "none";
           return {
             activeInLane,
+            meterShown,
+            meterFilled,
+            meterHidden,
             wentInert: true,
             fellThrough: !!under?.classList.contains("touch-flipper-right"),
           };
         }
       }
-      return { activeInLane, wentInert: false, fellThrough: false };
+      return { activeInLane, meterShown, meterFilled, meterHidden: false, wentInert: false, fellThrough: false };
     });
     check("plunger zone captures while the ball rests in the lane", gate.activeInLane);
+    check("charge meter shows while the spring is pulled", gate.meterShown && gate.meterFilled);
+    check("charge meter hides after the launch", gate.meterHidden);
     check("plunger zone goes inert once the ball leaves the lane", gate.wentInert);
     check("inert corner falls through to the right flipper", gate.fellThrough);
 
