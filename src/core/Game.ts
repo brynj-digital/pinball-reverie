@@ -527,7 +527,7 @@ export class Game {
       if (this.phase === "attract") {
         if (this.tableSelect.open) this.tableSelect.confirm();
         else this.startGame();
-      } else if (this.phase === "initials") this.initialsConfirm = true;
+      } else if (this.initialsLive) this.initialsConfirm = true;
     });
     this.input.onNudge((dir) => {
       // arrows double as browse keys while the table select is up
@@ -1411,10 +1411,30 @@ export class Game {
   }
 
   /**
+   * Entry is only live once the prompt is actually on the DMD. The bonus
+   * tally and the NEW HIGH SCORE fireworks play over it for seconds after the
+   * last drain, and the launcher stays wired to "confirm" throughout: reflex
+   * plunger taps in that window used to walk the slots on blind, recording
+   * A A before the player ever saw the prompt.
+   */
+  private get initialsLive(): boolean {
+    return this.phase === "initials" && !this.dmdQueue.busy;
+  }
+
+  /**
    * Initials entry: flipper taps cycle the letter, plunger/start confirms —
    * or just type A–Z directly (Backspace steps back a slot).
    */
   private updateInitials(plungerHeld: boolean): void {
+    if (!this.initialsLive) {
+      // drain what the celebration swallowed, so nothing sits latched and
+      // fires the instant the prompt appears
+      this.input.consumeTap("left");
+      this.input.consumeTap("right");
+      while (this.input.consumeTyped());
+      this.initialsConfirm = false;
+      return;
+    }
     const cycle = (dir: number) => {
       const cur = INITIALS_CHARS.indexOf(this.initialsLetters[this.initialsSlot]);
       const next = (cur + dir + INITIALS_CHARS.length) % INITIALS_CHARS.length;

@@ -16,6 +16,15 @@ export class DmdQueue {
 
   constructor(private idle: DmdScene) {}
 
+  /**
+   * True while a pushed scene — or the wipe back out of one — is covering the
+   * idle readout. Input bound to an idle scene (initials entry) must wait for
+   * this to clear, or the player is answering a prompt they can't see.
+   */
+  get busy(): boolean {
+    return this.current !== null || this.pendingWipe || this.wipe !== null;
+  }
+
   setIdle(scene: DmdScene): void {
     this.idle = scene;
     scene.invalidate?.();
