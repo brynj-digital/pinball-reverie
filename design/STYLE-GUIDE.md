@@ -439,3 +439,14 @@ Before any asset ships into the game:
    serves the manifest's "any" and "maskable" purposes plus iOS). Edit the
    SVG, then `npm run icons` regenerates the checked-in PNGs in
    `public/icons/`; never edit the PNGs directly.
+8. Favicon: the master is `design/favicon.svg` — the SAME mark as the app
+   icon (chrome ball above the brass flipper pair, the game's silhouette),
+   redrawn for the tab: nothing masks a favicon, so the subject runs larger
+   and the corners round, and the ball's mirrored environment collapses to
+   one horizon band and one specular. **Judge a tab icon at 16 px, never at
+   master scale** — the icon this replaced was a legible ball-on-a-flipper
+   at 512 that read as a featureless grey blob in the tab. Detail below
+   ~2 px of stroke, and any gradient inside it, is wasted. `npm run icons`
+   emits `favicon-{16,32}.png` from this master and copies it through as
+   `public/icons/favicon.svg` (linked from `index.html` ahead of the PNG
+   fallbacks).

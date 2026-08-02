@@ -5,7 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0c0d14" />
     <title>Pinball Reverie</title>
-    <link rel="icon" href="/icons/pwa-192.png" type="image/png" />
+    <!-- tab icon: the SVG master where it's supported (crisp at any DPR),
+         purpose-rasterized PNGs as the fallback -->
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      href="/icons/favicon-32.png"
+      type="image/png"
+      sizes="32x32"
+    />
+    <link
+      rel="icon"
+      href="/icons/favicon-16.png"
+      type="image/png"
+      sizes="16x16"
+    />
     <!-- iOS has no install prompt and ignores display:fullscreen — these get
          Add-to-Home-Screen launches into standalone with a dark status bar -->
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
