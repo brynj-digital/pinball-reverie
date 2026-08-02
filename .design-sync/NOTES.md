@@ -42,3 +42,16 @@ pre-existing scenes that had never been synced (coaster, fireworks, ghosttrain,
 striker, telescope, wheel), the entire Midnight Midway table
 (`tables/midway/`), and refreshed drifted masters (tokens, style guide,
 playfields, previews).
+
+## 2026-08-03 favicon pass
+
+Pushed `STYLE-GUIDE.md` (new §9 item 8 — the favicon master and the
+judge-it-at-16px rule), plus the files that had drifted since the second
+2026-07-17 sync: `tokens.css`, `previews/layouts.html` (touch-input pass) and
+`tables/thunderhead/{BRIEF.md,backglass.svg,playfield.svg}` (the master-art
+commit landed after that sync, so the remote may have held the grey-box art).
+
+`design/favicon.svg` is deliberately NOT synced, for the same reason as
+`design/app-icon.svg`: both are app-shell artifacts rasterized by
+`npm run icons`, not design-system masters the Design project mirrors. If that
+ever changes, add both together.
