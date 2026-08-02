@@ -328,6 +328,9 @@ export class AttractScene implements DmdScene {
     private tips: string[][] = [],
     /** Baked scene strips to loop between the text cards. */
     private reel: () => Uint8Array[][] = () => [],
+    /** How to start a game, two lines — polled, since the touch overlay can
+     * be switched on and off from the settings while attract is running. */
+    private startHint: () => [string, string] = () => ["PRESS ENTER", "TO PLAY"],
   ) {}
 
   invalidate(): void {
@@ -349,7 +352,7 @@ export class AttractScene implements DmdScene {
     });
     const pages: Page[] = [
       text(this.title, "PINBALL REVERIE"),
-      text("PRESS ENTER", "TO PLAY"),
+      text(...this.startHint()),
       ...(this.tableCount > 1 ? [text(`${this.tableCount} TABLES`, "FLIPPERS TO BROWSE")] : []),
       ...strips.map(
         (frames): Page => ({

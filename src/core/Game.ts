@@ -675,6 +675,12 @@ export class Game {
       TABLE_ORDER.length,
       spec.attractTips ?? [],
       () => [...this.baked.values()],
+      // Enter is a keyboard-only instruction; where the touch layer is live the
+      // plunger corner is the start control (and pulls the spring on the way in)
+      () =>
+        resolveTouchEnabled(this.touchPref)
+          ? ["HOLD THE PLUNGER", "TO PLAY"]
+          : ["PRESS ENTER", "TO PLAY"],
     );
     this.initialsScene = new InitialsScene(() => ({
       letters: this.initialsLetters,
@@ -896,8 +902,12 @@ export class Game {
     const tapR = this.input.consumeTap("right");
     const tapU = this.input.consumeTap("upper");
     // attract table select: the first flipper press opens the backglass
-    // browser, further presses move the focus; flippers stay down while open
-    if (this.phase === "attract" && (tapL || tapR)) {
+    // browser, further presses move the focus; flippers stay down while open.
+    // A flipper tapped WITH the plunger already held is not a browse gesture —
+    // that's a player starting a game with their thumbs on the buttons, and
+    // opening the browser there swallows the start: the plunger branch below
+    // only confirms on a fresh edge, so a held spring lands on nothing.
+    if (this.phase === "attract" && (tapL || tapR) && !s.plunger) {
       if (!this.tableSelect.open) this.tableSelect.show();
       else {
         if (tapL) this.tableSelect.cycle(-1);
@@ -946,13 +956,19 @@ export class Game {
     }
     // The touch plunger zone overlaps a flipper zone's corner: capture pointers
     // only while a press could pull the spring — the ball resting in the
-    // shooter lane, exactly updatePlunger's own gate. The one exception is
-    // initials entry, where the button confirms a letter and there is no other
-    // touch route. Everywhere else (attract, game over) the corner falls
-    // through to the flipper beneath it — attract's touch path is the table
-    // browser, opened by any flipper tap and confirmed by tapping its card.
+    // shooter lane, exactly updatePlunger's own gate — plus attract, where the
+    // corner starts the game. (2026-08-03: attract used to fall through to the
+    // flipper beneath, so a touch player reaching for the plunger to launch the
+    // waiting ball got the table browser instead. Holding the corner now starts
+    // the game AND charges the spring in one gesture, exactly like holding the
+    // plunger key.) The other exception is initials entry, where the button
+    // confirms a letter and there is no other touch route. Game over falls
+    // through to the flipper. While the browser is up its overlay (z 15) sits
+    // above the touch layer (z 8), so card taps still win the corner.
     this.touch.setPlungerZoneActive(
-      this.phase === "initials" || (this.phase === "play" && this.ballInLane()),
+      this.phase === "initials" ||
+        this.phase === "attract" ||
+        (this.phase === "play" && this.ballInLane()),
     );
     this.plungerMeter.set(this.plungerCharge);
 
