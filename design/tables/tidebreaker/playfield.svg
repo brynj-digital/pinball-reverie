@@ -186,10 +186,10 @@
 
     <!-- trench mouth: the hole in the field. Ball drops to the subway. -->
     <g id="art-trench">
-      <rect x="180" y="498" width="46" height="58" rx="8" fill="#07080d"/>
-      <rect x="184" y="502" width="38" height="50" rx="6" fill="#0b1e27"/>
+      <path d="M 180 486 L 226 497 L 226 548 a 8 8 0 0 1 -8 8 L 188 556 a 8 8 0 0 1 -8 -8 Z" fill="#07080d"/>
+      <path d="M 184 491 L 222 500 L 222 546 a 6 6 0 0 1 -6 6 L 190 552 a 6 6 0 0 1 -6 -6 Z" fill="#0b1e27"/>
       <g stroke="#e0b64e" stroke-width="3" fill="none" opacity="0.8">
-        <path d="M 181 498 L 191 490"/><path d="M 197 498 L 207 490"/><path d="M 213 498 L 223 490"/>
+        <path d="M 181 488 L 191 480"/><path d="M 197 492 L 207 484"/><path d="M 213 495.5 L 223 487.5"/>
       </g>
       <g stroke="#2fc9d6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.75">
         <path d="M 196 602.5 L 203 593.5 L 210 602.5"/>
@@ -460,8 +460,9 @@
       <path data-width="12" id="collision-wall-guide-left" d="M 52 690 L 52 905 L 174.2 938.4"/>
       <path data-width="12" id="collision-wall-guide-right" d="M 470 690 L 470 905 L 345.9 938.4"/>
       <!-- trench mouth pocket (opens down; the subway sensor sits inside —
-           gravity alone always rolls an uncaptured ball back out) -->
-      <path data-width="12" id="collision-wall-trench-pocket" d="M 177 560 L 177 495 L 229 495 L 229 560"/>
+           gravity alone always rolls an uncaptured ball back out; the roof
+           slopes because a slow ball came to rest on a flat one) -->
+      <path data-width="12" id="collision-wall-trench-pocket" d="M 177 560 L 177 483 L 229 495 L 229 560"/>
       <!-- dive bell hood: mouth opens down-left, never traps -->
       <path data-width="12" id="collision-wall-bell-hood" d="M 316 460 L 314.3 453.7 L 311.8 444.9 L 308 437 L 302.6 431.3 L 296 426.6 L 289 423 L 281.9 420.5 L 274.4 419.1 L 267 419 L 259.3 420.5 L 251.7 423.3 L 245 427 L 239.5 432.3 L 235 438.6 L 232 443"/>
       <!-- airlock housing: recess brackets off the orbit wall -->

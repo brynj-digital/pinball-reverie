@@ -56,6 +56,33 @@ function profile(
   return { name, pts, layer: 1, hFrom, hTo, cumLen };
 }
 
+// ─────────────────────── Flipper balance ───────────────────────
+// The bat is symmetric about its own axis, so its centre of mass must sit
+// on that axis, and the left and right bats must be exact mirrors. planck
+// before 1.4.3 put it 2.7 mm off (a typo in its polygon mass sum), on
+// opposite sides of the two bats, so they did not flip alike.
+{
+  const t = { ...DEFAULT_TUNING };
+  const pw = new PhysicsWorld(new EventBus(), t);
+  const [l, r] = (["left", "right"] as const).map(
+    (side) => new Flipper(pw.world, pw.world.createBody(), side, t, { x: 0.3, y: 0.5 }).body,
+  );
+  const lc = l.getLocalCenter();
+  const rc = r.getLocalCenter();
+  check(
+    "flipper: centre of mass on the bat's axis",
+    Math.abs(lc.y) < 1e-6 && Math.abs(rc.y) < 1e-6,
+    `left ${(lc.y * 1000).toFixed(2)} mm, right ${(rc.y * 1000).toFixed(2)} mm`,
+  );
+  check(
+    "flipper: left and right bats are mirror images",
+    Math.abs(lc.x + rc.x) < 1e-6 &&
+      Math.abs(l.getMass() - r.getMass()) < 1e-6 &&
+      Math.abs(l.getInertia() - r.getInertia()) < 1e-9,
+    `centre x ${(lc.x * 1000).toFixed(2)} / ${(rc.x * 1000).toFixed(2)} mm`,
+  );
+}
+
 // ─────────────── Flipper z-band (M15, the terrace bat) ───────────────
 // A banded flipper must ignore a ground ball rolling past and bat a ball
 // standing on a platform surface. Rig: a flat h=0.034 terrace surface

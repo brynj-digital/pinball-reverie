@@ -24,6 +24,12 @@ shared kit, STYLE-GUIDE §4 no-copy-paste rule):
 - **SONAR SWEEP** (DMD pass, 2026-07-17): the video mode, lit by
   completing the haul list and played on the next dive bell capture
   (`rules.sonar`).
+- **The trench pocket's roof slopes** (2027-01-01, found while retesting
+  for the planck 1.5.1 upgrade). It was dead flat, so a slow ball simply
+  stopped on it (1 in 24 ten-minute soaks on planck 1.4.2, 1 in 60 on
+  1.5.1). The left end is now 12 mm higher, as on Midway's twin pocket,
+  and sheds right; the right corner stays put to keep the 40 mm gap under
+  the dive bell hood.
 
 Deltas from the concept, found during clearance-solving
 and simcheck/soak:

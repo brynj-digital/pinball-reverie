@@ -14,7 +14,7 @@
     "verify:touch": "tsx scripts/verify-touch.ts"
   },
   "dependencies": {
-    "planck": "1.4.2",
+    "planck": "1.5.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

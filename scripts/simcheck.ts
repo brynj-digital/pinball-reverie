@@ -642,6 +642,16 @@ function tidebreakerSuite(): void {
     check(`${label} does not trap the ball`, state.drained, `rest=(${p.x.toFixed(3)}, ${p.y.toFixed(3)}) layer=${ball.layer}`);
   }
 
+  // 5b — nothing rests on the trench pocket's roof (it was dead flat once,
+  // and a slow ball simply stopped on it)
+  for (const x of [0.185, 0.203, 0.221]) {
+    state.drained = false;
+    placeBall(x, 0.465);
+    run(10);
+    const p = ball.body.getPosition();
+    check(`a slow ball rolls off the trench roof at x=${x}`, state.drained, `rest=(${p.x.toFixed(3)}, ${p.y.toFixed(3)})`);
+  }
+
   // 5 — sonar buoy kicks
   placeBall(0.15, 0.185, 0, 0.8);
   let maxSpeed = 0;
@@ -988,10 +998,17 @@ function midwaySuite(): void {
   placeBall(0.163, 0.75, 0, -2.2);
   let onRide = false;
   let landedX = NaN;
+  let inlaneX = NaN;
+  state.hits.length = 0;
+  let inlaneHits = 0;
   run(8, () => {
     if (ball.layer === 1) onRide = true;
-    if (Number.isNaN(landedX) && ball.layer === 0 && onRide && ball.body.getPosition().y > 0.7)
-      landedX = ball.body.getPosition().x;
+    const p = ball.body.getPosition();
+    if (Number.isNaN(landedX) && ball.layer === 0 && onRide && p.y > 0.7) landedX = p.x;
+    if (!Number.isNaN(landedX) && Number.isNaN(inlaneX) && p.y > 0.86) {
+      inlaneX = p.x;
+      inlaneHits = state.hits.filter((h) => h.startsWith("sling")).length;
+    }
   });
   check("coaster shot boards the ride", onRide);
   check("circuit completes + COASTER scores", state.labels.includes("COASTER"));
@@ -999,6 +1016,13 @@ function midwaySuite(): void {
     "drop-off lands in the right inlane",
     landedX > 0.4 && landedX < 0.48,
     `landed x=${Number.isNaN(landedX) ? "never" : landedX.toFixed(3)}`,
+  );
+  // the drop must clear the sling: the rail once ended over the sling's tip,
+  // which threw nearly every ride back across the table
+  check(
+    "drop-off rolls down the inlane without touching the sling",
+    inlaneX > 0.423 && inlaneX < 0.47 && inlaneHits === 0,
+    `x at y=0.86: ${Number.isNaN(inlaneX) ? "never" : inlaneX.toFixed(3)}, sling hits=${inlaneHits}`,
   );
   check("inlane feeds through to the drain (flippers down)", state.drained, `layer=${ball.layer}`);
 
@@ -2082,6 +2106,30 @@ function sumpSuite(): void {
     );
   }
 
+  // 7b — the same seam with the gate SHUT: a ball under the raised left bat
+  // must slide off down the blade once the bat comes down, not settle in a
+  // notch between the blade's end and the throat wall
+  for (const [x, y] of [
+    [0.188, 0.975],
+    [0.195, 0.98],
+    [0.205, 0.985],
+  ] as const) {
+    const rigT = buildRig("sump");
+    rigT.flippers.forEach((f) => f.update(false, rigT.t));
+    rigT.flippers[0].update(true, rigT.t);
+    rigT.run(0.3, () => rigT.flippers[0].update(true, rigT.t));
+    rigT.placeBall(x, y);
+    rigT.run(0.6, () => rigT.flippers[0].update(true, rigT.t));
+    rigT.flippers[0].update(false, rigT.t);
+    rigT.run(6);
+    const p = rigT.ball.body.getPosition();
+    check(
+      `gate shut: a ball under the left bat at x=${x} does not trap`,
+      rigT.state.drained,
+      `rest=(${p.x.toFixed(3)}, ${p.y.toFixed(3)})`,
+    );
+  }
+
   // 8 — chamber drops drain clean through the mini tip gap (gate shut
   // afterwards: chamber gap is a REAL drain)
   {
@@ -2602,6 +2650,28 @@ function thunderheadSuite(): void {
     run(12);
     const p = ball.body.getPosition();
     check("spine stall rolls back out", state.drained || p.y > 0.55, `(${p.x.toFixed(3)}, ${p.y.toFixed(3)})`);
+  }
+
+  // 8b — a ground ball that rolls UNDER the spine where the bed is high must
+  // shed off the back wall, not run down to where the west rail gates on
+  // and get wedged into the orbit wall. Only some entries wedged, so sweep.
+  {
+    const rigT = buildRig("thunderhead");
+    rigT.flippers.forEach((f) => f.update(false, rigT.t));
+    rigT.run(0.3);
+    const wedged: string[] = [];
+    for (let y = 0.25; y <= 0.3621; y += 0.007)
+      for (const vx of [-0.3, -0.4, -0.5, -0.7])
+        for (const vy of [0.15, 0.3, 0.45, 0.6]) {
+          rigT.placeBall(0.15, y, vx, vy);
+          rigT.run(1.2);
+          const p = rigT.ball.body.getPosition();
+          const v = rigT.ball.body.getLinearVelocity();
+          // x 0.0845 is a ball touching the orbit wall's face; less is inside it
+          if (p.x > 0.06 && p.x < 0.084 && p.y < 0.55 && Math.hypot(v.x, v.y) < 0.01)
+            wedged.push(`y=${y.toFixed(3)} v=(${vx}, ${vy})`);
+        }
+    check("balls rolling under the spine never wedge", wedged.length === 0, `wedged: ${wedged.length} ${wedged[0] ?? ""}`);
   }
 
   // 9 — CHARGE CELL: charge lights a cell, the cell grabs a passing ball
