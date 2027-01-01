@@ -22,6 +22,14 @@ from the concept, found during clearance-solving and simcheck/soak:
   its V; a 6.6° shelf was too shallow to shed at all (planck static
   friction holds it) — the shelf now runs steep from the jamb root past
   the chamber wall.
+- **The shut blade now really starts on the chute's left wall**
+  (2027-01-01, found by the planck 1.5.1 upgrade). It was drawn from
+  x 190, 22 mm short, so a ball slipping under the raised left bat could
+  settle at (187, 987) between the blade's end cap and the throat wall.
+  It trapped a ball in 10 of 40 soak runs on planck 1.4.2 and 14 of 40 on
+  1.5.1. The blade now runs from (168, 990.1) along the same line. The
+  older throat seam check opens the gate first, so it never saw this;
+  `simcheck` now also drops balls there with the gate shut.
 - **The valve manifold hangs SEALED under the shelf** (parallel, ~10 mm)
   — an open gap between the two converging faces was a wedge band.
 - **Both chamber shoulders are shed-walled**; the sub-27 mm slots between

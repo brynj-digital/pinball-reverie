@@ -46,7 +46,7 @@ A browser-based retro pinball game in the spirit of Pinball Fantasies / Pinball 
 
 ## Stack
 
-Vanilla TypeScript + Vite (no framework). Physics: **Planck.js** (Box2D port — chosen over Matter.js for continuous collision detection with fast small bodies), pinned to exactly 1.4.2: 1.5.1 changes how the ball moves (it fails a Midnight Midway `simcheck` and traps the ball on The Sump in `soak`), so treat any bump as physics work and retest every table. Renderers: plain Canvas 2D (default, no PixiJS) and Three.js (opt-in, lazy-loaded). Audio: Web Audio API with synthesised SFX and a procedural chiptune sequencer (`src/audio/ChipMusic.ts`); no tracker modules today. Ships as an installable, offline-capable PWA (`vite-plugin-pwa`); every push to `main` deploys to GitHub Pages under the base path `/pinball-reverie/`.
+Vanilla TypeScript + Vite (no framework). Physics: **Planck.js** (Box2D port — chosen over Matter.js for continuous collision detection with fast small bodies), pinned to exactly 1.5.1: a patch release can change how the ball moves (1.4.3 corrected the flippers' centre of mass, which shifted shots on every table), so treat any bump as physics work and retest every table with `simcheck`, `entcheck` and `soak` over at least 60 seeds (two of the traps it turned up showed in only 1 or 2 runs in 60). Renderers: plain Canvas 2D (default, no PixiJS) and Three.js (opt-in, lazy-loaded). Audio: Web Audio API with synthesised SFX and a procedural chiptune sequencer (`src/audio/ChipMusic.ts`); no tracker modules today. Ships as an installable, offline-capable PWA (`vite-plugin-pwa`); every push to `main` deploys to GitHub Pages under the base path `/pinball-reverie/`.
 
 ## Architecture invariants
 

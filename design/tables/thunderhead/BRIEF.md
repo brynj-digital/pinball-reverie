@@ -203,6 +203,14 @@ simcheck/soak-found, standard trap classes:
   at x 40 — they were buried INSIDE the wall at x 8.5 as first drawn);
   (4) the spine's west rail ends early at y ≈ 628 — its mouth-end cap +
   sling vertex was a seed-9 wedge (the smallhours mouth lesson).
+- **The spine has a back wall** (2027-01-01, found by the planck 1.5.1
+  upgrade). It was the only climbing ramp without the STYLE-GUIDE §4 back:
+  a ground ball could roll under the high end of the bed, run down to
+  y ≈ 370 where the west rail drops to ball height, and be wedged into the
+  orbit wall for good. Rare on either version (1 in 90 ten-minute soaks on
+  planck 1.4.2, 2 in 90 on 1.5.1). `collision-wall-spine-back` now slopes from
+  the orbit wall at (65, 327) to (128, 353) and sheds the ball right, under
+  the east rail while that rail still clears it. Climbs are unaffected.
 - **The kickback fed itself:** STATIC's first firing mouth (50, 645) sat
   beside the ballast targets — every fire completed the bank, which
   relit the kickback: a 295-capture perpetual-motion loop in the rates

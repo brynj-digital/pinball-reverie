@@ -66,6 +66,15 @@ Deltas from the concept, found during clearance-solving and simcheck/soak:
   the drain sequence). Drain contacts are now ignored while a kicker or
   subway holds the ball.
 
+**Coaster exit fix (2027-01-01, found by the planck 1.5.1 upgrade):** the
+last run of the coaster moved 23.5 mm right, to x 443.5, and now drops the
+ball down the middle of the right inlane as the flow loop above intends.
+It used to end at x 420, over the right sling's tip (x 423): in a spread of
+135 rides the sling threw 132 back across the table and none reached the
+inlane. Now all 135 do. Rails, height profile, bed art, cross-ties and
+bulbs moved together. `simcheck` asserts a clean inlane run with no sling
+contact.
+
 **M11 deltas (true height, plan §7a — this table drove the migration):**
 the ball now really rides the ramps; entry zones, `striker-back`, and all
 layer sensors are gone (boarding is geometry — any swing that reaches the

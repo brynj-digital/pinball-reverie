@@ -345,9 +345,12 @@
                 opening onto the right ceiling shelf and down to the drain;
          open = the opening is sealed flush and the chute runs straight
                 into the chamber. A ball resting against "shut" can overlap
-                the incoming "open" line — the engine defers that swap. -->
+                the incoming "open" line — the engine defers that swap.
+         "shut" starts ON the throat wall: when it stopped 22 mm short, a
+         ball slipping under the raised left bat came to rest in the notch
+         between the blade's end cap and the wall (soak-found). -->
     <g id="diverter-paths" fill="none">
-      <path data-width="10" id="collision-diverter-floodgate-shut" d="M 190 1005 L 264 1055"/>
+      <path data-width="10" id="collision-diverter-floodgate-shut" d="M 168 990.1 L 264 1055"/>
       <path data-width="10" id="collision-diverter-floodgate-open" d="M 303 1017 L 269 1057"/>
     </g>
   </defs>
