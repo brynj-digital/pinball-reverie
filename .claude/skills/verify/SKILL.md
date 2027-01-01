@@ -86,3 +86,7 @@ import { chromium } from "<repo root>/node_modules/playwright/index.mjs";
 - Concurrent Claude sessions share this checkout and may rebuild `dist/`
   mid-run — if results look stale or inconsistent, rebuild yourself and
   re-run.
+- Vite allows one dev server and one preview server per checkout. A second of
+  the same kind exits with "Found another Vite ... process", even on another
+  port. Reuse the running one, or pass `--bypass-lock`. `npm run verify:touch`
+  is not affected.

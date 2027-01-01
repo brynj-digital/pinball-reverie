@@ -162,7 +162,7 @@ export class Renderer3D implements Renderer {
       powerPreference: "high-performance",
     });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // with the composer, ACES applies to the WHOLE frame (art included, via
     // OutputPass) — exposure compensates for ACES's mid-tone compression
