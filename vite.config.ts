@@ -8,6 +8,10 @@ import { VitePWA } from "vite-plugin-pwa";
 // the HTML's asset URLs.
 export default defineConfig(({ command, isPreview }) => ({
   base: command === "build" || isPreview ? "/pinball-reverie/" : "/",
+  // Keep the browser floor Vite 6 used. Vite 8 defaults to Chrome 111 and
+  // iOS 16.4, and installed copies update themselves, so a phone below that
+  // would be moved to a bundle it cannot parse. Raise this on purpose only.
+  build: { target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"] },
   plugins: [
     // Installable PWA: manifest + Workbox service worker, both scoped under
     // the Pages base. `display: fullscreen` is the point — launched from the
