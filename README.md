@@ -12,6 +12,8 @@ The live site is an installable PWA: use your browser's install option (Add to H
 to launch it without browser chrome. The whole build is cached on the first visit, so the game,
 including the 3D renderer, then plays offline.
 
+You need Node 24 (`nvm use` picks it up from `.nvmrc`, which the deploy workflow reads too).
+
 ```
 npm install
 npm run dev      # Vite dev server
