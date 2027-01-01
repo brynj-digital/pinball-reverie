@@ -7,7 +7,7 @@ design intent. Table id: `nightmail`.
 
 Differentiation pass (2026-07-17, plan item 1.4):
 
-- **The sorting office ejects RIGHT** — the lineup's only right-hand
+- **The sorting office ejects RIGHT** — the lineup's first right-hand
   scoop return: left-flipper feed in, right-flipper ball out, an
   alternating-hands loop (`eject (0.12, 0.99)`, threading the incline-left
   wall by ~10 mm; simcheck lands it on the right bat at x 0.300).
@@ -280,7 +280,7 @@ scoop ladder + wizard mode). Values are tuning guesses, not commitments.
   digits of each player's score — a match awards a free game. Ships with
   this table but lives in `Game`, not table logic.
 
-## 4. Palette & style (pending style-guide amendment)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **green** — the neon family's last unclaimed hue
 (`--green-400/600`), read here as **signal green**: points lamps, insert

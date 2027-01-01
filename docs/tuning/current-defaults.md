@@ -7,7 +7,7 @@ this doc when defaults change there. The untouched historical baseline is
 Player note: defaults only apply to fresh browsers; existing players carry
 their localStorage values until they hit "Reset to defaults" in the panel.
 
-## Current defaults (2026-07-02)
+## Current defaults (2026-07-15)
 
 | Key | Current | vs original | Meaning |
 |---|---|---|---|
@@ -27,7 +27,7 @@ their localStorage values until they hit "Reset to defaults" in the panel.
 | `plungerChargeTime` | 1.1 | — | Hold to full power |
 | `bumperKick` | 0.09 | — | Pop-bumper impulse |
 | `slingKick` | 0.11 | — | Slingshot impulse |
-| `kickerEject` | 1.35 | new 2026-07-04 | Telescope-scoop eject speed along `KICKER.eject` (feeds the left flipper) |
+| `kickerEject` | 1.35 | new 2026-07-04 | Default scoop eject speed along each `KickerDef.eject`, on every table (a kicker can override it with `ejectSpeed`) |
 | `cameraViewH` | 0.75 | — | Camera zoom (not physics) |
 | `sfxVolume` | 0.5 | — | SFX bus |
 | `musicVolume` | 0.25 | — | Music bus |
@@ -47,4 +47,4 @@ their localStorage values until they hit "Reset to defaults" in the panel.
 
 Balance watch-item: the combined 2026-07-02 changes slow the table — if
 orbits/bank shots start feeling under-rewarded, adjust point values in
-`design/tables/moondial/rules.json`, not the physics.
+the table's `design/tables/<id>/rules.json`, not the physics.

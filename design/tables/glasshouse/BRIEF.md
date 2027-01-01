@@ -194,7 +194,7 @@ ball — alone in the lineup.
   tonight, once. 30 s, everything lit, all lamps on at once (no
   wandering — the whole house ablaze), scores ×2.
 
-## 4. Palette & style (style-guide amendment required at build)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **orchid rose** — a NEW neon pair (`--rose-400/600`):
 the lit lamp halo, bloom inserts, the ON-AIR-sibling "IN FLOWER" sign.

@@ -36,6 +36,8 @@ clearance-solving and simcheck:
   the proven crest-window pattern applies, but here it must thread
   between the launch sweep and the terrace's north rail — open flank
   mouths over lanes 1/2 (left of the platform) first.
+- **HOLD THE CABLE** (DMD pass, 2026-07-17): the video mode, lit by THE
+  LOG and played on the next bothy capture (`rules.cable`).
 
 See `docs/plans/table-differentiation-plan.md` for the plan context.
 
@@ -186,7 +188,7 @@ altitude.
   all scores ×2, the cable car runs continuously (instant re-rides),
   every instrument re-reads. The log closes at dawn.
 
-## 4. Palette & style (style-guide amendment required at build)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **aurora ice** — a NEW neon pair (`--ice-400/600`), a
 glacial pale blue-white. Discipline vs the abyss cyan (nearest claimed

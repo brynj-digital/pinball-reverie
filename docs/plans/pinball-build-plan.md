@@ -1,5 +1,7 @@
 # Retro Pinball Clone — Build Plan
 
+> **Status:** milestones 0 to 16 are built. Where this plan and the code differ, the code wins: music is the synthesised `ChipMusic` sequencer (§6 route 2), and per-table code lives in `src/table/defs/<id>.ts` and `src/game/<id>.ts`.
+
 A browser-based pinball game in the spirit of **Pinball Fantasies / Pinball Dreams** (DICE, 1992) and **Obsession**: vertically-scrolling single-table view, "could-be-real" tables (no video-game-only gimmicks), realistic physics, chip-music soundtrack, and an LED/dot-matrix score display. **All visuals — table, ball, DMD, backglass, UI — are authored in Claude Design** (see §5).
 
 ---
@@ -22,7 +24,7 @@ Since the brief is HTML/canvas with a path to 3D and an animated score display, 
 | Layer | Choice | Why |
 |---|---|---|
 | Physics | **Planck.js** (Box2D port) | Most accurate 2D dynamics — proper restitution, friction, revolute joints for flippers, continuous collision so a fast ball doesn't tunnel through thin walls. Box2D is the lineage real pinball sims use. Matter.js is friendlier but tunnels more with fast small bodies (the exact pinball failure case). |
-| Renderer (v1) | **2D Canvas** (or PixiJS for WebGL-accelerated 2D) | Fast to build, retro look. PixiJS buys you GPU sprites + a clean upgrade path. |
+| Renderer (v1) | **2D Canvas** (plain Canvas 2D by explicit decision, no PixiJS) | Fast to build, retro look. |
 | Renderer (v2 / 3D) | **Three.js** | Same physics world, camera and meshes rendered in 3D. See §7. |
 | Audio | **Web Audio API** + a tracker player | Chip music + low-latency SFX. See §6. |
 | Build | Vite | Fast, simple, ES modules. |
@@ -263,6 +265,7 @@ untouched — and gives the ball one real scalar: `z`.
 | 13 | **Lower playfield (The Sump)** | Envelope depth is per-table (575×1250); a second full flipper pair on the main buttons (`flippers.mini`); the floodgate diverter makes a lit centre drain the way IN. Differentiation plan phase 2. |
 | 14 | **Widebody + left plunger (Glasshouse)** | `table.plungerSide` with side-aware lane helpers everywhere; 660-wide envelope; double inlanes; the lateral vine run. Differentiation plan phase 3. |
 | 15 | **Playable elevation (Summit)** | `flippers.upper.z` height-banded bat; a flat M11 platform the ball plays ON while ground traffic passes beneath. Differentiation plan phase 4. |
+| 16 | **Staggered flippers, no bumpers (Thunderhead)** | Left bat 30 mm higher than the right, shipped behind a player feel gate; two charge cell magnets with a directed fling (`TableLogic.magnetFling`) replace the bumper nest. |
 
 Milestone 1 is the make-or-break: if the flippers don't *feel* good, nothing else matters. Spend disproportionate time tuning it.
 
@@ -284,7 +287,7 @@ The Claude Design track (0.5, 3.5, DMD art in 4–5) runs **in parallel** with t
 
 ---
 
-## 10. Immediate next steps
+## 10. Immediate next steps (historical: all done)
 
 1. Scaffold Vite + TS, pull in Planck and Pixi.
 2. **Build the global style guide in Claude Design** (§5a) — the single design system all visuals inherit from.

@@ -20,11 +20,14 @@ index.html and a 200).
 
 ## Driving it headless
 
-Playwright is in `node_modules` (chromium installed). Scripts outside the
-repo must import by absolute path:
+Playwright is in `node_modules`; its Chromium build must match the package
+version (after a Playwright bump run `npx playwright install chromium`, or pass
+`executablePath` to `chromium.launch()` to use one already on the machine).
+Scripts outside the repo must import by absolute path:
 
 ```js
-import { chromium } from "/home/bryn/projects/pinball-reverie/node_modules/playwright/index.mjs";
+// replace <repo root> with the output of: git rev-parse --show-toplevel
+import { chromium } from "<repo root>/node_modules/playwright/index.mjs";
 ```
 
 - Touch device: `browser.newContext({ viewport: {width:420,height:800}, hasTouch:true, isMobile:true })` —
@@ -41,10 +44,13 @@ import { chromium } from "/home/bryn/projects/pinball-reverie/node_modules/playw
 ## Flows worth driving
 
 - Attract mode is the landing state. Keyboard: `Z`/`Shift` flippers,
-  `Enter` start, `Esc` settings. Touch zones: lower-left/right halves =
-  flippers, bottom-right corner = plunger.
-- Table select: flipper tap (or touch-tap lower-left ~x=80,y=720) in
-  attract opens it; probe `.tablesel-overlay` / `.tablesel-card.focused
+  `Enter` start, `Space` (plunger) starts and charges in one hold, `Esc`
+  settings (in play it opens the pause card instead). Touch zones:
+  full-height left/right halves = flippers; plunger-side bottom corner
+  (bottom right, but bottom left on Glasshouse) = plunger, and holding it in
+  attract starts the game too.
+- Table select: flipper tap (or touch-tap the left half at ~x=80,y=400, clear
+  of either plunger corner) in attract opens it; probe `.tablesel-overlay` / `.tablesel-card.focused
   .tablesel-name` / `.tablesel-hint` for state.
 - Confirming a NON-current table reloads the page (table-swap-by-reload
   contract) — expect navigation.
@@ -74,6 +80,9 @@ import { chromium } from "/home/bryn/projects/pinball-reverie/node_modules/playw
   that exactly match its fill color `#8790b3` (tolerance ~10; the color is
   in no art token, so the baseline is zero) — loose tolerances match the
   playfield art's blue-grays.
+- Both HUD lines (frame stats, key hints) are off by default on touch devices
+  and small screens: set localStorage `pinball-hud-stats-v1` and
+  `pinball-hud-keys-v1` to `on` before probing them there.
 - Concurrent Claude sessions share this checkout and may rebuild `dist/`
   mid-run — if results look stale or inconsistent, rebuild yourself and
   re-run.

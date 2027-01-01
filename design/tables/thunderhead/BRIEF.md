@@ -1,4 +1,4 @@
-# Thunderhead — Table 9 design brief (backlog)
+# Thunderhead — Table 9 design brief
 
 **Status: BUILT (2026-07-17) — the §7.1 gate is CLOSED: the player
 signed off the stagger and commissioned the master art the same day.**
@@ -131,7 +131,7 @@ asymmetry*:
   everything lit, cells hold-and-place instead of fling (the storm
   *helping* — 30 s of the table playing on your side).
 
-## 4. Palette & style (style-guide amendment required at build)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **storm yellow** (`--yellow-400/600`) — lightning,
 charge arcs, the barograph line. First yellow in the lineup; keep it
