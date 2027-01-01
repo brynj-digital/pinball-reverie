@@ -196,6 +196,7 @@ export class SumpLogic implements TableLogic {
     this.outflowIdx = 0;
     this.outflowRides = 0;
     this.rungIdx = 0;
+    this.pressureLit = false;
     this.ladderTopped = false;
     this.spotValveNext = false;
     this.highWaterReady = false;

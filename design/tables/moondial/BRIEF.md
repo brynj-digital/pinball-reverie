@@ -47,6 +47,10 @@ The reward shape is deliberate: a qualifying plunge rolls BACK to the
 saddle, so the skill shot banks its award and hands you the real
 plunge — the observatory rewards patience.
 
+**ALIGN THE SCOPE** (DMD pass, 2026-07-17): the table's video mode, lit
+by completing the sightings list and played on the next telescope
+capture (`rules.alignScope`).
+
 ## Suite results
 
 Simcheck: full moondial suite + 6 new checks (gnomon up/recover/down,

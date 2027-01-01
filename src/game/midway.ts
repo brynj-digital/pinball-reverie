@@ -204,6 +204,7 @@ export class MidwayLogic implements TableLogic {
     this.gondolas = 0;
     this.wheelTurns = 0;
     this.prizeIdx = 0;
+    this.bellLit = false;
     this.boothLit = false;
     this.chickenLit = false;
     this.stampLit = false;

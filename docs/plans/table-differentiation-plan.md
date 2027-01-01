@@ -1,6 +1,6 @@
 # Table differentiation plan
 
-**Status: COMPLETE through Phase 4 (2026-07-17).** Phase 0 + retrofits: PRs #10–#16; M13 The Sump: #17; M14 Glasshouse: #18; M15 Summit: #19. Every phase's deltas live in its table's BRIEF; the lineup summary in CLAUDE.md. Remaining: Thunderhead stays gated in backlog (§8) pending the player feel sign-off its brief demands. Companion briefs:
+**Status: COMPLETE through Phase 4 (2026-07-17).** Phase 0 + retrofits: PRs #10–#16; M13 The Sump: #17; M14 Glasshouse: #18; M15 Summit: #19. Every phase's deltas live in its table's BRIEF; the lineup summary in CLAUDE.md. Thunderhead (§8) passed its feel gate and shipped as M16 the same day: PRs #24 and #25. Companion briefs:
 `design/tables/{sump,glasshouse,summit,thunderhead}/BRIEF.md`. This plan
 covers (A) a **retrofit pass** giving each built table a structural
 differentiator, and (B) **tables 6–9**, each of which breaks one piece
@@ -203,14 +203,14 @@ z-bands as-is. Standard envelope. Size: **M** (small seam, delicate
 authoring). Exit criteria: Terrace dwell-time distribution, Launch-vs-
 dribble rate, cable-car ride rate.
 
-## 8. Backlog — Thunderhead (table 9, gated)
+## 8. M16: Thunderhead (table 9), DONE 2026-07-17 (PRs #24 and #25)
 
 Bumperless + magnet chaos + staggered flippers. Full design in
 `design/tables/thunderhead/BRIEF.md`. **Hard gate before any art or
 guide amendment:** a grey-box staggered-funnel prototype with explicit
 player sign-off on flipper feel (the Milestone-1 bar). Fallback if the
-stagger fails: level flippers, keep bumperless + charge cells. Not
-scheduled; revisit after M15 ships.
+stagger fails: level flippers, keep bumperless + charge cells. The
+player signed the stagger off on 2026-07-17, so the fallback was not needed.
 
 ## 9. Sequencing & rationale
 

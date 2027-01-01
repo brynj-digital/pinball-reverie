@@ -9,8 +9,9 @@
  *     halves, plunger in the bottom corner over them).
  *   - Touch actually reaches Input: holding a flipper zone sets its `active`
  *     state and a flipper tap in attract opens the table browser.
- *   - The plunger zone captures only while the ball rests in the lane (inert in
- *     attract, inert after launch), and the charge meter shows while pulling.
+ *   - The plunger zone is live in attract (holding it starts the game) and while
+ *     the ball rests in the lane, inert after launch, and the charge meter
+ *     shows while pulling.
  *   - Portrait reflow renders and no console/page errors fire in either layout.
  * Screenshots land in the OS temp dir; their paths print at the end.
  *
@@ -140,7 +141,7 @@ try {
         "plunger zone is bottom-right",
         info.plunger.right >= info.vw - 2 && info.plunger.bottom >= info.vh - 2,
       );
-      check("plunger zone is inert in attract (no ball to launch)", info.plungerInert);
+      check("plunger zone is live in attract (it starts the game)", !info.plungerInert);
     }
 
     // holding a flipper zone sets its state (pointerdown handler ran → Input
@@ -157,7 +158,7 @@ try {
     check("holding a flipper zone marks it active", active);
 
     // a flipper tap in attract opens the table browser → the tap reached Game
-    // (the touch route into play now that the corner is inert in attract)
+    // (the plunger corner starts a game; the rest of the screen browses)
     await page.touchscreen.tap(info.vw * 0.25, info.vh * 0.8);
     await page.waitForTimeout(700);
     const browserOpen = await page.evaluate(() => {

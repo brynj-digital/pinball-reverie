@@ -21,6 +21,9 @@ shared kit, STYLE-GUIDE §4 no-copy-paste rule):
   `sensor-skill-sounding` y 440–500 in the shooter lane, ≤ 0.75 m/s,
   pays 15,000 + one spotted D-I-V-E lane, once per ball. Same
   probe-verified separation as Moondial's FIRST LIGHT (identical lane).
+- **SONAR SWEEP** (DMD pass, 2026-07-17): the video mode, lit by
+  completing the haul list and played on the next dive bell capture
+  (`rules.sonar`).
 
 Deltas from the concept, found during clearance-solving
 and simcheck/soak:
@@ -179,7 +182,7 @@ tuning, not commitments:
 - **Escape Hatch:** kickback lit per D-I-V-E completion (one save).
   **Trench Gutter:** lit at the Dive Bell; unlit = drain.
 
-## 4. Palette & style (pending style-guide amendment)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **cyan** (already in the neon family — bioluminescence is
 what cyan-on-dark-field is for), with restrained magenta for deep-sea

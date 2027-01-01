@@ -32,6 +32,9 @@ from the concept, found during clearance-solving and simcheck/soak:
   valve reach/return ride + relight/8 trap drops/level/skill); the
   return ride carries the ball to y 0.61 (the left inlane) and the
   relit gate is proven by the loose ball's second descent.
+- **PRESSURE TEST** (DMD pass, 2026-07-17): the video mode, lit by the
+  MASTER VALVE and played on the next pump house capture
+  (`rules.pressureTest`).
 
 See `docs/plans/table-differentiation-plan.md` for the plan context.
 
@@ -187,7 +190,7 @@ Same `rules.json` shape as the lineup (base points + bonus units + combo
   to 1.
 - **THE GRATE:** left-outlane kickback, lit per S-U-M-P completion.
 
-## 4. Palette & style (style-guide amendment required at build)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **flood-warning red** — a NEW neon pair (`--red-400/600`,
 to be added to the guide with this table): gauge needles past the line,

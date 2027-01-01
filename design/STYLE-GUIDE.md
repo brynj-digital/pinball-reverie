@@ -1,7 +1,7 @@
 # Pinball Reverie — Global Style Guide (plan §5a)
 
 The single design system every visual inherits from: table art, the ball, the
-DMD, backglass, UI, and all four future tables. No individual asset is
+DMD, backglass, UI, and every table in the lineup. No individual asset is
 authored except from this document. Canonical color values live in
 [tokens.css](tokens.css); rendered specimens live in [previews/](previews/).
 
@@ -28,7 +28,8 @@ kept deliberately:
 See [tokens.css](tokens.css) and [previews/colors.html](previews/colors.html).
 Families: **field** (playfield darks), **steel** (blue structure), **chrome**
 (ball/rails/bezels), **brass** (flippers, warm mechanicals), **neon** accents
-(magenta / cyan / green / violet + alert red), **DMD amber** (5-level ramp), and
+(magenta / cyan / green / violet / amber / red / rose / ice / yellow, plus
+alert red), **DMD amber** (5-level ramp), and
 **debug** (green bodies / orange sensors — engineering overlay only, never in
 shipped art; these exact values are what the in-game debug overlay draws).
 
@@ -46,7 +47,13 @@ plum dusk) with magenta as its feature color; The Night Mail uses the
 as its feature color; Small Hours uses the **rooftop** ramp
 (`--rooftop-700/800/900`, sodium-washed asphalt umber — added 2026-07-16
 per the table 5 brief) with **transmitter amber** (`--amber-400/600`) as
-its feature color; Thunderhead uses the **stratus** ramp
+its feature color; The Sump uses the **culvert** ramp
+(`--culvert-700/800/900`, wet brick and iron) with **flood red**
+(`--red-400/600`); Glasshouse uses the **conservatory** ramp
+(`--conservatory-700/800/900`, leaf green-black) with **orchid rose**
+(`--rose-400/600`); Summit uses the **alpine** ramp
+(`--alpine-700/800/900`, granite and old snow) with **aurora ice**
+(`--ice-400/600`); Thunderhead uses the **stratus** ramp
 (`--stratus-700/800/900`, moonlit grey-violet cloud-deck — added
 2026-07-17 per the table 9 brief, the only field variant that is a
 *surface of weather* rather than ground) with **storm yellow**
@@ -55,8 +62,8 @@ tokens here first, keeps `--ink`/steel/chrome/brass unchanged, and stays
 within the §1 saturation discipline.
 
 **Transmitter amber** (added 2026-07-16 for table 5): `--amber-400/600`,
-the fifth neon family — sodium-vapour orange-amber, claimed by Night
-Waves the way each earlier table claimed one hue. Amber is **lit electric
+the fifth neon family — sodium-vapour orange-amber, claimed by Small
+Hours the way each earlier table claimed one hue. Amber is **lit electric
 signage** (the ON AIR sign, dial pointers, insert arrows, lit-lane runs).
 It is not brass (brass stays ball-touch metal only) and not marquee bulb
 (incandescent white-gold points): the three warm families never
@@ -110,8 +117,10 @@ translucent wash (~0.15) spanning the full rail-to-rail interior along
 the height profiles — semi-transparent fluorescent ramp plastic. **The
 glass TINT is per-table, matching the field variant** (amended 2026-07-05
 by direction): DAYGLO green (`--green-400` #39ff14) is the default —
-Moondial and Midway use it — while Tidebreaker's glass is abyssal
-`--cyan-400` #2fc9d6 Thunderhead's is storm `--yellow-400` #f4f491,
+Moondial, Midway, The Night Mail and The Sump use it — while
+Tidebreaker's glass is abyssal `--cyan-400` #2fc9d6, Glasshouse's is
+orchid `--rose-400` #ff8fae, Summit's is aurora `--ice-400` #b8e6ff,
+Thunderhead's is storm `--yellow-400` #f4f491,
 and Small Hours' is transmitter `--amber-400`
 #ffa028 (2026-07-16, per the table 5 brief). The SVG wash and `TableSpec.theme.rampGlass3d` must
 carry the same hue. Renderers composite the
@@ -128,9 +137,10 @@ translucent bed ribbon riding each layer-1 height profile.
   0.575 × 1.05 m. The SVG→fixture parser divides by 1000 — no other scale
   factor anywhere. *(Amended 2026-07-17 for table 6: the envelope is
   per-table data — The Sump runs `575 × 1250`, its sump chamber occupying
-  the extra 200 mm below the lineup's usual floor. The invariants are the
-  1 unit = 1 mm scale and the 0..520 / 520..575 playfield/lane split, not
-  the height.)*
+  the extra 200 mm below the lineup's usual floor. The invariant is the
+  1 unit = 1 mm scale. The 0..520 / 520..575 playfield/lane split and the
+  x = 260 centring below hold for every table except Glasshouse (table 7):
+  `660 × 1050`, left-hand lane at 0..55, flippers centred on x = 357.5.)*
 - **The launch lane lives outside the playfield** (Pinball Fantasies
   convention): the playfield proper is `0..520`; the plunger lane occupies
   `520..575` and meets the playfield only through the orbit at the top.
@@ -149,14 +159,16 @@ translucent bed ribbon riding each layer-1 height profile.
 
 The playfield SVG is the single source of truth for table shape. The parser
 (`src/table/SvgCollision.ts`, milestone 3.5) consumes elements by `id`/label
-prefix; everything else is art. Curves are flattened to ≤1 mm chord error.
+prefix; everything else is art. Collision paths must be polylines (M/L/Z):
+flatten curves in the master to ≤1 mm chord error, because the parser throws
+on curve commands.
 
 | Prefix | Meaning | Geometry read |
 |---|---|---|
 | `collision-wall-<name>` | solid open chain | path polyline + stroke-width |
 | `collision-loop-<name>` | solid closed chain | closed path polyline + stroke-width |
 | `collision-diverter-<id>-<blade>` | diverter blade (M12): swappable — one blade of `<id>` solid at a time, owned by the Diverter entity | path polyline + data-width |
-| `sensor-<kind>-<name>` | non-solid scoring zone | closed path → sensor fixture |
+| `sensor-<kind>-<name>` | non-solid scoring zone | `<rect>` → sensor fixture |
 | `anchor-<entity>[-<which>]` | placement point for a code-defined body | circle center |
 | `art-…` or unprefixed | visual only | ignored by parser |
 
@@ -171,10 +183,11 @@ body / 6.5 steel-300 / 2.2 chrome-200 core) where the 12 mm body is the
 physical width.
 
 Sensor kinds: `drain`, `ramp-entry`, `ramp-exit`, `rollover`, `lane`,
-`kicker`, `spinner`, `target`, `subway`, `lift`. Required anchors per table:
-`anchor-flipper-left`, `anchor-flipper-right`, `anchor-plunger`,
-`anchor-spawn`; dynamic elements (bumpers, drop targets, spinner) each get a
-numbered anchor (`anchor-bumper-1`); placed M12 entities are anchor-checked
+`kicker`, `spinner`, `target`, `subway`, `lift`, `skill`. Required anchors
+per table: `anchor-flipper-left`, `anchor-flipper-right`, `anchor-spawn`; every bumper
+gets a numbered anchor (`anchor-bumper-1`) and every kicker one by id
+(`anchor-kicker-<id>`), while the plunger, drop targets and spinner are placed
+by the table's defs alone; placed M12 entities are anchor-checked
 too (`anchor-magnet-<id>` at the core, `anchor-disc-<id>` at the centre).
 
 M12 entity conventions (added 2026-07-15, built ahead of table 4 per the
@@ -262,6 +275,11 @@ sensors; entry and exit are geometry.
 - Subways stay scripted transits below the field (no surface, no walls).
 - An upper (third) flipper is placed by **`anchor-flipper-upper`**; its
   side/pivot lives in the table's defs like the lower pair.
+- A second lower pair is placed by `anchor-flipper-mini-left` and
+  `anchor-flipper-mini-right` (The Sump). An upper flipper on a raised
+  platform carries a height band in its defs (`flippers.upper.z`, Summit),
+  and a left-hand launch lane is declared with `table.plungerSide`
+  (Glasshouse).
 - The two invariants above apply **per height stratum**: gaps are measured
   between surfaces the ball can touch at the same height, and simcheck/soak
   must be able to flag a ball trapped on a ramp or in a subway.
@@ -274,7 +292,7 @@ sensors; entry and exit are geometry.
   `TableLogic.onSkillShot(id, speed)` with the ball's speed at that
   instant; a soft plunge arrives slow near its apex, a full plunge rips
   through fast, and the qualifying threshold lives in the table's rules
-  (`skillMaxSpeed`, typically ~1.2 m/s — probe per table). One skill sensor
+  (`skill.maxSpeed`, 0.75 m/s on all nine tables; probe per table). One skill sensor
   per table, named for its fiction (`firstlight`, `sounding`, `signal`, …).
   Pure SVG + rules — every table should carry one.
 - **No copy-paste kit.** New tables must NOT inherit another table's sling
@@ -297,8 +315,8 @@ See [previews/typography.html](previews/typography.html).
 - **UI text:** pixel-grotesk voice; in code, `ui-monospace` stack at 12/16 px
   with 10 px captions and 13 px letter-spaced uppercase headers, `--steel-300`
   on dark, `--chrome-200` for emphasis.
-- **DMD text:** bitmap fonts only — `DIGITS 5×7` for score, `SMALL 3×5` for
-  status lines. Glyphs are part of this system (defined in the DMD preview);
+- **DMD text:** bitmap fonts only — `BIG_DIGITS` 8×12 for score, `FONT_5X7` for
+  everything else. Glyphs are part of this system (defined in the DMD preview);
   scenes never render vector type onto the dot grid.
 
 ## 6. The DMD (plan §5b/§5c)
@@ -306,14 +324,16 @@ See [previews/typography.html](previews/typography.html).
 See [previews/dmd.html](previews/dmd.html) — the rendered reference.
 
 - **Grid 128 × 32**, round dots, dot diameter 0.72 of cell pitch.
-- **5 states per dot:** off, dim, mid, lit, hi(core) — exactly the token ramp.
-  Scenes are authored in these 5 levels; no intermediate colors.
-- Lit dots bloom: soft halo ~40% of dot diameter (shader recreates this
+- **4 levels per dot (0 to 3):** off, dim, mid, lit. `--dmd-hi` is only the hot
+  core drawn inside a lit dot, never a level of its own. Scenes are authored
+  in these 4 levels; no intermediate colours.
+- Lit dots bloom: soft halo ~40% of dot diameter (the LED dot sprites add this
   in-game; bake plain levels, not pre-bloomed art).
 - Panel sits behind smoked glass (`--dmd-bg`) in a `--steel-700` bezel with a
   1 mm `--chrome-400` top rim.
-- Authoring pipeline: scene authored at 128×32 logical → baked to sprite-sheet
-  frames at build time → LED shader at runtime. Never live SVG/DOM at 60 fps.
+- Authoring pipeline: scene authored at 128×32 logical → quantised to dot
+  frames once at load (`src/render/dmd/bake.ts`) → LED dot sprites at
+  runtime. Never live SVG/DOM at 60 fps.
 
 ## 7. Materials & lighting
 
@@ -366,7 +386,8 @@ See [previews/materials.html](previews/materials.html).
 
 See [previews/layouts.html](previews/layouts.html).
 
-- **The table never stretches.** Native aspect 575:1050 at all times (the
+- **The table never stretches.** Each table keeps its native aspect (575:1050
+  standard, 575:1250 The Sump, 660:1050 Glasshouse) at all times (the
   visible table includes the launch lane); the camera scrolls vertically
   identically in every layout.
 - **Portrait:** DMD strip (4:1) full-width at top, table below at native
@@ -384,9 +405,10 @@ See [previews/layouts.html](previews/layouts.html).
   2026-07-14). The plunger zone (hold to charge, release to launch) sits over
   the corner of a flipper zone and **captures pointers only while the ball
   rests in the shooter lane** — exactly when a hold could pull the spring —
-  plus initials entry, where it confirms a letter. Otherwise corner touches
-  fall through to the flipper beneath it; attract's touch route is the table
-  browser (any flipper tap opens it, tapping its card plays). Two conventions
+  plus initials entry, where it confirms a letter, and attract, where holding
+  it starts the game and charges the spring in one gesture. Otherwise corner
+  touches fall through to the flipper beneath it; in attract a flipper tap
+  opens the table browser, where tapping the lit card plays. Two conventions
   beyond the coarse zones above: the **right flipper zone also works the
   upper flipper** where a table has one (Midway's mallet), mirroring the
   default keyboard wiring; and a **flick in the top 60% = nudge** (dominant
@@ -412,9 +434,9 @@ See [previews/layouts.html](previews/layouts.html).
   while charging. It used to be a bar in the 2D renderer's bottom-right HUD
   corner, which meant it did not exist in 3D and sat under the player's
   plunger thumb on touch; as chrome it reads identically in both renderers.
-- **Landscape:** table in a full-height center column; left panel carries the
-  table logo + DMD; right panel carries score, ball number, bonus, and tilt
-  lamps. Panels are `--field-700` cards on `--void` with steel rules.
+- **Landscape:** table in a full-height center column; the left void carries
+  the DMD with the backglass beneath it; score, ball number, bonus and tilt
+  all read on the DMD, and the right void stays empty.
 - Surplus space is always `--void` with the standard vignette.
 - **Table select (added 2026-07-05, M10):** the backglass IS the table's
   selection card — the attract-mode table browser shows one backglass per
@@ -432,7 +454,7 @@ Before any asset ships into the game:
 3. Key light from top-left (§7).
 4. Playfield elements: collision/sensor/anchor layers named per §4 and
    verified against the in-game debug overlay.
-5. DMD scenes: 128×32, 5 levels, bitmap type only (§6).
+5. DMD scenes: 128×32, 4 levels, bitmap type only (§6).
 6. Original IP — evokes the era, copies nothing.
 7. App icon: the master is `design/app-icon.svg` (512, full-bleed void
    field, subject inside the central 80% maskable-safe circle — one master

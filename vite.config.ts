@@ -21,7 +21,7 @@ export default defineConfig(({ command, isPreview }) => ({
         name: "Pinball Reverie",
         short_name: "Pinball",
         description:
-          "Retro pinball in the spirit of the classics — four tables, real physics, DMD and chiptunes.",
+          "Retro pinball in the spirit of the classics — nine tables, real physics, DMD and chiptunes.",
         display: "fullscreen",
         background_color: "#0c0d14",
         theme_color: "#0c0d14",

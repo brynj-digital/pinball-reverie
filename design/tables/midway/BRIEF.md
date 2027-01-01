@@ -28,6 +28,9 @@ Differentiation pass (2026-07-17, plan item 1.3):
 - **TEST YOUR STRENGTH** — the skill shot (STYLE-GUIDE §4):
   `sensor-skill-strength`, ≤ 0.75 m/s pays 15,000 + loads a gondola,
   once per ball.
+- **RING THE BELL** (DMD pass, 2026-07-17): the video mode, lit by
+  claiming the whole prize list and played on the next booth capture
+  (`rules.bellGame`).
 
 Deltas from the concept, found during clearance-solving and simcheck/soak:
 
@@ -313,7 +316,7 @@ scoop ladder + wizard mode). Values are tuning guesses, not commitments.
 - **Hand Stamp:** kickback, lit per P-A-R-K (one save). **Chicken Exit:**
   lit at the Prize Booth; unlit = drain.
 
-## 4. Palette & style (pending style-guide amendment)
+## 4. Palette & style (style-guide amendment shipped with this table)
 
 Feature colour: **magenta** — the one unclaimed neon (Moondial owns violet
 by way of the global signature, Tidebreaker owns cyan). Cyan appears as
