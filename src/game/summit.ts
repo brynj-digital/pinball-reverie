@@ -210,6 +210,7 @@ export class SummitLogic implements TableLogic {
     this.windbreakLit = false;
     this.galleryLit = false;
     this.rungIdx = 0;
+    this.cableLit = false;
     this.litRides = 0;
     this.multiballed = false;
     this.snowJackpoted = false;

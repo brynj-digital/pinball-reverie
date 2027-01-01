@@ -160,6 +160,7 @@ export class TidebreakerLogic implements TableLogic {
     this.trenchFloor = false;
     this.banks = 0;
     this.haulIdx = 0;
+    this.sonarLit = false;
     this.hatchLit = false;
     this.gutterLit = false;
     this.leviathanReady = false;

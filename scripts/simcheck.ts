@@ -34,7 +34,7 @@ import { GlasshouseLogic } from "../src/game/glasshouse";
 import { SummitLogic } from "../src/game/summit";
 import { ThunderheadLogic } from "../src/game/thunderhead";
 import { FLIPPER, onPlayfieldSide } from "../src/table/geometry";
-import { TABLE_SPECS, type TableId } from "../src/table/specs";
+import { TABLE_SPECS, TABLE_ORDER, type TableId } from "../src/table/specs";
 import { DEFAULT_TUNING } from "../src/tuning";
 import moondialRules from "../design/tables/moondial/rules.json";
 
@@ -101,6 +101,7 @@ function buildRig(id: TableId) {
     baked: () => undefined,
     holdScoop: (id, open) => {
       const k = kickers.find((k) => k.def.id === id);
+      if (open) state.videoModes++;
       if (open) k?.beginExtendedHold();
       else k?.release();
     },
@@ -115,6 +116,7 @@ function buildRig(id: TableId) {
     spins: 0,
     bankDone: false,
     modeEvents: [] as string[],
+    videoModes: 0, // times the logic asked for an extended scoop hold
   };
   // M11: support changes feed logic + resense touching banded sensors
   ball.height.onChange = (from, to) => {
@@ -2743,6 +2745,49 @@ function thunderheadSuite(): void {
   }
 }
 
+// ═══════════════════════════ NEW GAME ═══════════════════════════
+/**
+ * A DMD video mode lit but unplayed at game over must not carry into the next
+ * game. Topping the scoop ladder lights it; the control proves the next
+ * capture would have started it, then the same capture after resetGame must
+ * not. Glasshouse is absent: its mode starts on the spot and is never lit.
+ */
+const LIT_VIDEO_MODES: Partial<Record<TableId, { scoop: string; name: string }>> = {
+  moondial: { scoop: "telescope", name: "ALIGN THE SCOPE" },
+  tidebreaker: { scoop: "divebell", name: "SONAR SWEEP" },
+  midway: { scoop: "booth", name: "RING THE BELL" },
+  nightmail: { scoop: "sorting", name: "SIGNAL BOX" },
+  smallhours: { scoop: "phone", name: "REQUEST SHOW" },
+  sump: { scoop: "pump", name: "PRESSURE TEST" },
+  summit: { scoop: "bothy", name: "HOLD THE CABLE" },
+  thunderhead: { scoop: "nacelle", name: "LIGHTNING WATCH" },
+};
+
+function newGameSuite(): void {
+  console.log("\n── new game ──");
+  for (const id of TABLE_ORDER) {
+    const mode = LIT_VIDEO_MODES[id];
+    if (!mode || (which && which !== id)) continue;
+    const modesStarted = (newGame: boolean) => {
+      const rig = buildRig(id);
+      for (let i = 0; i < 4; i++) {
+        // Moondial's ladder runs off the sensor, every other table's off the capture
+        if (id === "moondial") rig.bus.emit("sensor", { kind: "kicker", id: mode.scoop });
+        else rig.logic.onCapture?.(mode.scoop);
+        rig.run(0.1);
+      }
+      if (newGame) {
+        rig.logic.resetGame();
+        rig.scoring.reset();
+      }
+      rig.logic.onCapture?.(mode.scoop);
+      return rig.state.videoModes;
+    };
+    check(`${id}: a full ladder lights ${mode.name}`, modesStarted(false) === 1);
+    check(`${id}: a new game clears a lit ${mode.name}`, modesStarted(true) === 0);
+  }
+}
+
 if (!which || which === "moondial") moondialSuite();
 if (!which || which === "tidebreaker") tidebreakerSuite();
 if (!which || which === "midway") midwaySuite();
@@ -2752,6 +2797,7 @@ if (!which || which === "sump") sumpSuite();
 if (!which || which === "glasshouse") glasshouseSuite();
 if (!which || which === "summit") summitSuite();
 if (!which || which === "thunderhead") thunderheadSuite();
+newGameSuite();
 
 console.log(failures === 0 ? "\nsimcheck: all checks passed" : `\nsimcheck: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

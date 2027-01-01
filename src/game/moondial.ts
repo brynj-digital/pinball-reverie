@@ -193,6 +193,7 @@ export class MoondialLogic implements TableLogic {
     this.banks = 0;
     this.orbits = 0;
     this.sightingIdx = 0;
+    this.scopeLit = false;
     this.eclipseReady = false;
   }
 
