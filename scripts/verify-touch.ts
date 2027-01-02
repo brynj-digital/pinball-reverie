@@ -284,6 +284,26 @@ try {
     check("no console/page errors in landscape", errs.length === 0, errs.slice(0, 3).join(" | "));
     await ctx.close();
   }
+
+  // ── the opening tap mid-screen, where the cards appear ─────────────────────
+  {
+    const ctx = await withShim(await browser.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true }));
+    await ctx.addInitScript(() => localStorage.setItem("pinball-table-v1", "summit"));
+    const page = await ctx.newPage();
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.waitForTimeout(2500);
+    await page.touchscreen.tap(150, 450);
+    await page.waitForTimeout(600);
+    const lit = await page.evaluate(() => {
+      const r = document.querySelector(".tablesel-card.focused")?.getBoundingClientRect();
+      return {
+        name: document.querySelector(".tablesel-card.focused .tablesel-name")?.textContent ?? "",
+        inView: !!r && r.width > 0 && r.left >= 0 && r.right <= window.innerWidth,
+      };
+    });
+    check("the tap that opens the table browser picks no card", lit.name.toUpperCase() === "SUMMIT" && lit.inView, JSON.stringify(lit));
+    await ctx.close();
+  }
 } catch (e) {
   check("verify-touch ran without throwing", false, String(e).split("\n")[0]);
 } finally {

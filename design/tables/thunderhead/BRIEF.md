@@ -143,13 +143,37 @@ field variant that is a *surface of weather* rather than ground.
 
 ## 5–6. DMD & audio (sketch)
 
-Scenes: **barograph** (the needle jags — idle), **charge** (arc climbs
-between pylons), **strike** (frame whites out from one quadrant),
-**squall** (rain bands cross, looped), **eye** (the clouds open on
-calm — wizard; attract closer). ChipMusic: **~140 BPM**, the lineup's
-fastest — "Riding the Cell": driving arpeggio bass, storm-siren lead,
-the breather is the eye (near-silence, one held tone); SFX are hums,
-arcs, canvas thunder, and the magnet fling as a rising zap.
+The display (engine v2, 2027-01-02) is one story told from the bridge: the
+ship, number 09, the cloud she watches, and what comes out of it. The book is
+`src/render/dmd/scenes/thunderhead.ts`, the sprites are
+`design/dmd-scenes/thunderhead.svg`. The cloud is solid, heaped up in puffs and
+lit from inside by its own lightning, so nearly every picture has weather moving
+in it, and each event has a place of its own:
+
+- The four G-A-L-E flags are torn off their wire by the wind. Current climbs a
+  gap until the cell holds, and the cell that grabs the ball throws it at the
+  glass.
+- The STORM ROUTE has a view for each leg over its four numbered lamps: up the
+  spine between its rails, round the rim, into the mouth of the nacelle. A route
+  shot plays first with its own points, then ROUTE HOLDS with the points for the
+  leg; too slow, and two walls of cloud shut on the light.
+- A **strike** is the whole panel: leader, white-out, forked bolt, afterglow.
+- Each rung of the nacelle ladder is an instrument reading the weather as it
+  worsens: wind cups, barograph, the lamp on the cloud base, the turning warning
+  light.
+- SQUALL brings her out of the cloud straight at us. THE EYE opens on a round of
+  stars; when it ends its walls roll in, she slips out past us, and the total
+  stands over a clear sky with the ship sailing home under it.
+
+Behind the score the cloud drifts past and mutters. It becomes rain in the
+SQUALL, the eye wall in THE EYE, and falling cloud while the ballast is gone. The
+countdown also serves the route and the ballast, naming the shot to make and what
+it pays. LIGHTNING WATCH hangs her nose on between two clouds: the one to call
+lights up with its side written on it, and the bar under it is the time left.
+The score factor shown for SQUALL, THE EYE and the ballast is the one in
+`rules.json` that all three are paid by.
+
+The music and the effects are described under Audio direction, below.
 
 ## 7. Engine requirements & THE GATE
 
@@ -231,6 +255,27 @@ stuck). G-A-L-E 38 hits, 3 completions. Cells 4 engagements. Nacelle 5,
 keel 6, spine pays, skill fires. Zero bumpers throughout — nothing in
 the engine assumed a nest.
 
+## Audio direction (2027-01-02)
+
+Written for the sampled engine; conventions in STYLE-GUIDE §10. Song: **"Riding
+the Cell"**, F minor, 140 BPM (`src/audio/music/thunderhead.ts`). One gesture
+carries it, a siren's wail: a note that slides up a third and falls back. The
+verse mutters it low, the chorus is the same call an octave up in saw, and THE EYE
+ends with its third turned major. The chords lean on E flat minor and G flat, a
+half step above home, so the air never settles. LIGHTNING WATCH sounds its calls
+from the sides and in the spacing of the strikes.
+
+SQUALL runs at 154 BPM in two halves: the verse, then a tune found nowhere else on
+the table, which starts at the top and comes down where the siren starts low and
+climbs, over a bass in octaves. THE EYE opens on two bars of calm, one glass tone
+over a heartbeat, about 4 dB under the main music; four bars of clearing sky lead
+into the finale, which is the part that repeats.
+
+Charge brings in a second voice, a power-chord engine, then toms and sparks.
+Effects are hums, arcs, canvas and rope, with thunder just behind each flash; the
+magnet fling is a rising zap, and the spinner is a barograph needle ticking on
+glass, quiet enough for a long spin.
+
 ## Painted playfield (2027-01-01)
 
 A riveted copper storm-watch airship of our own design hangs in front of a
@@ -242,12 +287,22 @@ island town.
 The storm route is numbered 1 to 4 on the field: cells, spine, circuit,
 nacelle. The spine is yellow storm glass between copper rails, the nacelle
 is a pod round the scoop, and the ballast targets each have a plain sandbag:
-numbers belong to the storm route alone. Barometer and compass dials sit
+the only numbers on the field are the route's 1 to 4 and the ship's own 09.
+Barometer and compass dials sit
 outside the arch, with a barograph strip at the drain.
 
 Palette: `--paint-thunderhead-*` in `design/tokens.css`. Geometry is untouched: every
 collision, sensor, anchor and height profile element is identical to the
 previous master.
+
+**Ship's number (2027-01-02):** the airship carries 09 on her hull, on the
+playfield and the backglass alike, in the block figures she wears on the
+display. It is drawn over the hull's own curve, without a ring; on the
+playfield it slopes forward a little, or the slant of the hull turns the 0
+into a D. It replaces a
+lightning bolt in a ring, which was too close to a well known comic book
+emblem; the STORM WATCH badge has the number between its wings for the same
+reason. Keep bolts to the weather, the gauges and the STATIC plate.
 
 **Backglass (2027-01-01):** The airship from below in three-quarter view as a
 forked bolt runs along its lightning rod, its searchlight on the little lit

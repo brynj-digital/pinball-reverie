@@ -1,5 +1,20 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+/** The SVG masters are written to be read: notes and indentation are for the
+ * people who edit them, so the build leaves both out of the download. */
+const slimMasters: Plugin = {
+  name: "slim-svg-masters",
+  apply: "build",
+  transform: {
+    filter: { id: /\.svg\?raw$/ },
+    handler(code) {
+      const svg = JSON.parse(code.slice(code.indexOf('"'), code.lastIndexOf('"') + 1)) as string;
+      const slim = svg.replace(/<!--[\s\S]*?-->/g, "").replace(/>\s+</g, "><").replace(/\s+/g, " ").trim();
+      return { code: `export default ${JSON.stringify(slim)}`, map: null };
+    },
+  },
+};
 
 // GitHub Pages serves a project site from a subpath
 // (https://brynj-digital.github.io/pinball-reverie/), so assets must be
@@ -13,6 +28,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // would be moved to a bundle it cannot parse. Raise this on purpose only.
   build: { target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"] },
   plugins: [
+    slimMasters,
     // Installable PWA: manifest + Workbox service worker, both scoped under
     // the Pages base. `display: fullscreen` is the point — launched from the
     // home screen there is no browser chrome (iOS downgrades to standalone).
@@ -25,7 +41,7 @@ export default defineConfig(({ command, isPreview }) => ({
         name: "Pinball Reverie",
         short_name: "Pinball",
         description:
-          "Retro pinball in the spirit of the classics — nine tables, real physics, DMD and chiptunes.",
+          "Retro pinball in the spirit of the classics: nine tables, real physics, a dot matrix display and a soundtrack for each.",
         display: "fullscreen",
         background_color: "#0c0d14",
         theme_color: "#0c0d14",

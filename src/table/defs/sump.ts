@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { SumpLogic } from "../../game/sump";
@@ -121,9 +122,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const SUMP_SPEC: TableSpec = {
-  id: "sump",
-  name: "THE SUMP",
-  tagline: "UNDER THE CITY",
+  ...CATALOGUE.sump,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new SumpLogic(ctx),
@@ -131,7 +130,6 @@ export const SUMP_SPEC: TableSpec = {
     ["DROP THE SLUICE", "OPEN THE FLOODGATE"],
     ["THE DRAIN IS", "THE WAY IN"],
   ],
-  highScoreKey: "pinball-highscores-sump-v1",
   // iron-green masonry rails; flood-red element lamps (STYLE-GUIDE §2/§7)
   theme: {
     rail3d: 0x2b3a35,
@@ -141,3 +139,5 @@ export const SUMP_SPEC: TableSpec = {
     accentDeep: 0xb01226,
   },
 };
+
+export default SUMP_SPEC;

@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { SmallHoursLogic } from "../../game/smallhours";
@@ -141,9 +142,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const SMALLHOURS_SPEC: TableSpec = {
-  id: "smallhours",
-  name: "SMALL HOURS",
-  tagline: "ON AIR TILL DAWN",
+  ...CATALOGUE.smallhours,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new SmallHoursLogic(ctx),
@@ -151,7 +150,6 @@ export const SMALLHOURS_SPEC: TableSpec = {
     ["TUNE IN THEN", "RIDE THE AERIAL"],
     ["THREE CALLERS", "PUT YOU ON AIR"],
   ],
-  highScoreKey: "pinball-highscores-smallhours-v1",
   // warm asphalt field walls (rooftop-500/300 blend); the aerial run stays
   // chrome; ramp glass is transmitter amber (STYLE-GUIDE §2, table 5)
   theme: {
@@ -164,3 +162,5 @@ export const SMALLHOURS_SPEC: TableSpec = {
     bumperDeep: 0xb01226,
   },
 };
+
+export default SMALLHOURS_SPEC;

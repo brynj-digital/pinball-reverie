@@ -219,25 +219,27 @@ the top → brick junction arches and pipe runs mid-field → the gauge wall
 and pump house at the slings → below the throat, the chamber in its own
 pool of work-lamp light. Same moon, seen in slices through the grates.
 
-## 5. DMD scenes (masters in `design/dmd-scenes/`, baked as always)
+## 5. The display
 
-1. **gauge** — the water-level needle climbs past graduations, quivers.
-   Level advances; the table's idle personality.
-2. **gate** — the floodgate wheel spins, the gate grinds open, water
-   pours through the frame. FLOODGATE lit / sump entry.
-3. **valve** — a hand-wheel turns, a bolt of flow bursts along a pipe
-   diagram. Valve hits; all three = the diagram lights end to end.
-4. **outflow** — the ball silhouette rides the pipe up and out, arcing
-   back into the field. OUTFLOW award.
-5. **pumps** — pistons hammering, the frame flooding bottom-up. The
-   chamber flood warning.
-6. **highwater** — the whole junction cross-section fills, needles all
-   past red, then the pumps win and it drains. Wizard start/end; attract
-   closer.
+Rebuilt 2027-01-02 on display engine v2: sprites in
+`design/dmd-scenes/sump.svg`, scenes in `src/render/dmd/scenes/sump.ts`.
+Every event the rules show has a picture of its own, all from the painted
+table: the floodgate and the breaker with the ball on its crest, the
+chamber whirlpool, hand-wheels, pump pistons, the boat rising up the
+level board, the grate from underneath, the caged beacon. Behind the
+score, street light falls through a grating on to black water; in HIGH
+WATER the water stands round the score, which shows the next shot and
+what it pays. PRESSURE TEST draws the needle the rules judge, and the
+safe zone lights with the word FLIP for exactly as long as a flip would
+count. Once all three gauges are judged the held ones blow off steam in
+turn and the missed ones leak until the time is up. Hand-wheels belong to
+the valves: the pumps have pistons and an impeller, the test has dials.
+Light goes down only behind words, so the picture stays alive beside them.
+The panel has one colour, so its words say SAFE and never green.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~92 BPM, straight time, dub-spaced** — the lineup's
+Original brief: **~92 BPM, straight time, dub-spaced** — the lineup's
 most reverberant song (long echo on the lead, huge gaps): "Under the
 City". A deep pulse bass like distant pumps, a sparse lead that answers
 itself in echo; the chorus doubles the pulse when the floodgate opens;
@@ -248,6 +250,24 @@ room); HIGH WATER stacks everything over hammering pistons. SFX: bumpers
 valves = squeaking hand-wheels, floodgate = a grinding rumble + rush,
 return pipe = pressurized whoosh, kickback = the grate slamming, tilt =
 a dropped tool ringing on stone.
+
+Rebuilt 2027-01-02 on the sampled engine as **"Under the City"**: a dub in
+C minor at 92 BPM, 84 bars, one-drop drums with the kick on beat three and a
+bass that is never there when it lands. The old chorus motif is the hook
+(C Eb, a hole, C, then Bb G on the drop) and the old verse's long C is the
+tune between; melodica leads, a struck pipe and an organ answer, and the
+trombone takes the bridge and the pump hall. Each water level adds a layer,
+toms first. SUMP PLAY is the same hook clipped short with no echo or reverb
+at all; HIGH WATER climbs four bars of pistons into the hook in three voices.
+`melodica`, `dubBass` and `pipe` were added to the bank for it. The effects
+keep the list above: iron for what the ball hits, a pipe for what it earns,
+drips for anything small, with S, U, M, P as four depths of water. The
+flow meter comes thirty ticks at a time, so one tick is next to nothing:
+thirty of them at 60 ms measure -25 LUFS, 5 under the music. Loudness follows
+worth, from a lane through a pump rung and the water level up to an outflow
+and HIGH WATER. The pumps starting (and the last word before a tilt) is a
+motor taking up its load under three strokes, with no siren: the siren is
+kept for HIGH WATER, and a soft pair of the same notes says a lamp is lit.
 
 ## 7. Engine requirements & cut line
 

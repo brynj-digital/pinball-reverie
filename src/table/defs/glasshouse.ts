@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { GlasshouseLogic } from "../../game/glasshouse";
@@ -115,9 +116,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const GLASSHOUSE_SPEC: TableSpec = {
-  id: "glasshouse",
-  name: "GLASSHOUSE",
-  tagline: "THE NIGHT SHIFT BLOOMS",
+  ...CATALOGUE.glasshouse,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new GlasshouseLogic(ctx),
@@ -125,7 +124,6 @@ export const GLASSHOUSE_SPEC: TableSpec = {
     ["FOLLOW THE", "LIT LAMP"],
     ["FOUR RETURN LANES", "COUNT THE POLLEN"],
   ],
-  highScoreKey: "pinball-highscores-glasshouse-v1",
   // leaf ironwork rails; rose lamps; the vine's glass is rose too (§2)
   theme: {
     rail3d: 0x24382b,
@@ -137,3 +135,5 @@ export const GLASSHOUSE_SPEC: TableSpec = {
     bumperDeep: 0x24382b,
   },
 };
+
+export default GLASSHOUSE_SPEC;

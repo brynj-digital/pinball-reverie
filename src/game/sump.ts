@@ -1,48 +1,39 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/sump/rules.json";
 
-/**
- * PRESSURE TEST — the DMD video mode (SIGNAL BOX pattern: pure display;
- * the logic owns every timer and outcome, sim-safe).
- */
-export class PressureScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      needle: number; // 0..1
-      greenLo: number;
-      greenHi: number;
-      results: (boolean | null)[];
-    },
-  ) {}
-
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("PRESSURE TEST", 0, 3);
-    // the gauge arc: a horizontal band with the green zone brighter
-    const y = 18;
-    for (let x = 10; x <= 118; x++) {
-      const u = (x - 10) / 108;
-      dmd.set(x, y, u >= s.greenLo && u <= s.greenHi ? 3 : 1);
-    }
-    const nx = 10 + Math.round(s.needle * 108);
-    for (let k = 0; k < 6; k++) dmd.set(nx, y - 1 - k, 4);
-    s.results.forEach((r, i) => {
-      const bx = 54 + i * 10;
-      const lv = r === null ? 1 : r ? 4 : 2;
-      dmd.set(bx, 27, lv);
-      dmd.set(bx + 1, 27, lv);
-      dmd.set(bx, 28, lv);
-      dmd.set(bx + 1, 28, lv);
-    });
-    return false;
-  }
+/** What the PRESSURE TEST scene draws from, read every frame while it runs. */
+export interface PressureState {
+  /** Where the needle stands, 0 to 1. */
+  needle: number;
+  /** Safe from here to here, both ends included. */
+  greenLo: number;
+  greenHi: number;
+  /** One for each gauge, in order: null until it is judged. */
+  results: readonly (boolean | null)[];
+  /** Where the needle stood when each was judged. */
+  stops: readonly number[];
+  /** Seconds into the mode, and when the latest gauge was judged. */
+  t: number;
+  judgedAt: number;
+  /** When the needle begins to move, and when the hatch lets go. */
+  start: number;
+  ends: number;
+  /** Seconds left to stop this one, and the most there can be. */
+  left: number;
+  every: number;
+  /** Points won so far. */
+  points: number;
 }
+
+/** The needle rests this long, while the instructions are up. */
+const PT_START_S = 1.6;
+/** Then a gauge is lost every time this runs out. */
+const PT_EVERY_S = 2.6;
+
+/** The display scene for each entry of rules.pump.rungs, in order. */
+const RUNG_SCENES = ["gauge", "grease", "overhaul", "master-valve"];
 
 /** Entry→exit (either direction) within this window counts as an Outflow. */
 const OUTFLOW_PAIR_WINDOW = 3.5;
@@ -90,6 +81,12 @@ export class SumpLogic implements TableLogic {
   private ptStart = 0;
   private ptGauge = 0;
   private ptResults: (boolean | null)[] = [];
+  /** The display's view of the test, one object reused. */
+  private readonly pressure = {
+    needle: 0, greenLo: rules.pressureTest.greenLo, greenHi: rules.pressureTest.greenHi,
+    results: this.ptResults as readonly (boolean | null)[], stops: [] as number[],
+    t: 0, judgedAt: 0, start: PT_START_S, ends: rules.pressureTest.durationS, left: 0, every: PT_EVERY_S, points: 0,
+  };
   private highWaterStartTotal = 0;
   // sump play
   private inChamber = false;
@@ -115,21 +112,40 @@ export class SumpLogic implements TableLogic {
       else if (kind === "target" && id === "valves") this.onValve();
     });
     ctx.bus.on("bankComplete", () => {
-      if (this.gateLit) return;
+      if (this.gateLit) {
+        if (!ctx.scoring.muted)
+          ctx.push(ctx.scene("sluice", { caption: "SLUICE DOWN", value: ctx.scoring.payout(rules.points.bankComplete) }));
+        return;
+      }
       this.gateLit = true;
-      this.ctx.sfx("bank");
-      const frames = this.ctx.baked("gate");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "FLOODGATE OPEN")
-          : new MessageScene([["FLOODGATE OPEN", "SHOOT THE DRAIN"]], 1.6, true),
-        2,
-      );
+      this.ctx.sfx("lit");
+      this.ctx.push(this.ctx.scene("floodgate", { caption: "FLOODGATE OPEN", sub: "SHOOT THE DRAIN" }), 2);
     });
+  }
+
+  /** Put up what one event brought about, in order: pushed one by one, only the
+   * last would ever be seen. */
+  private show(scenes: (DmdScene | undefined)[]): void {
+    const due = scenes.filter((scene) => scene !== undefined);
+    if (due.length) this.ctx.push(due.length > 1 ? new SequenceScene(due) : due[0], 2);
   }
 
   get highWaterActive(): boolean {
     return this.now < this.highWaterUntil;
+  }
+
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    return this.highWaterActive ? "wizard" : this.inChamber || this.ptActive ? "mode" : "main";
+  }
+
+  /** How high the water is. */
+  intensity(): number {
+    return this.highWaterReady ? 1 : (this.stage / rules.waterLevel.stages.length) * 0.9;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, this.highWaterUntil - this.now);
   }
 
   update(dt: number): void {
@@ -140,10 +156,11 @@ export class SumpLogic implements TableLogic {
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "highWaterEnd" });
       this.ctx.push(
-        new MessageScene(
-          [["THE PUMPS WIN", "LEVEL FALLS"], ["HIGH WATER TOTAL", fmtScore(this.ctx.scoring.total - this.highWaterStartTotal)]],
-          1.4,
-        ),
+        this.ctx.scene("pumps-win", {
+          caption: "THE PUMPS WIN",
+          sub: "HIGH WATER TOTAL",
+          value: this.ctx.scoring.total - this.highWaterStartTotal,
+        }),
         2,
       );
       // the water table wins in the end: the mode drains the level back
@@ -156,18 +173,12 @@ export class SumpLogic implements TableLogic {
       if (!this.pumpsWarned && this.chamberT > S.pumpS) {
         this.pumpsWarned = true;
         this.ctx.sfx("warning");
-        const frames = this.ctx.baked("pumps");
-        this.ctx.push(
-          frames
-            ? new BakedDmdScene(frames, 9, "THE PUMPS ARE ON")
-            : new MessageScene([["THE PUMPS ARE ON"]], 1.2, true),
-          2,
-        );
+        this.ctx.push(this.ctx.scene("pumps", { caption: "THE PUMPS ARE ON" }), 2);
       }
       if (this.chamberT > S.floodS && !this.returnLit) {
         // flooding: the escape is offered free — never forced
         this.returnLit = true;
-        this.ctx.push(new MessageScene([["CHAMBER FLOODING", "RETURN PIPE OPEN"]], 1.4, true), 2);
+        this.ctx.push(this.ctx.scene("flooding", { caption: "CHAMBER FLOODING", sub: "RETURN PIPE OPEN" }), 2);
       }
     }
   }
@@ -204,26 +215,24 @@ export class SumpLogic implements TableLogic {
 
   /** S-U-M-P lanes: all four raise the water level + light the grate. */
   onRollover(id: string): void {
-    this.spotLane(id);
+    this.show(this.spotLane(id));
   }
 
-  private spotLane(id: string): void {
+  /** Light a letter; the scenes are for what it completes. */
+  private spotLane(id: string): (DmdScene | undefined)[] {
     this.litLanes.add(id);
-    if (this.litLanes.size === 4) {
-      this.litLanes.clear();
-      const W = rules.waterLevel;
-      this.stage = Math.min(this.stage + 1, W.stages.length);
-      this.ctx.scoring.multiplier = Math.min(this.stage + 1, W.maxMultiplier);
-      if (W.litsGrate) this.grateLit = true;
-      this.ctx.sfx("multiplier");
-      const caption = `${W.stages[this.stage - 1]}  X${this.ctx.scoring.multiplier}`;
-      const frames = this.ctx.baked("gauge");
-      this.ctx.push(
-        frames ? new BakedDmdScene(frames, 8, caption) : new MessageScene([[caption]], 1.4, true),
-        2,
-      );
-      this.checkReady();
-    }
+    if (this.litLanes.size < 4) return [];
+    this.litLanes.clear();
+    const W = rules.waterLevel;
+    this.stage = Math.min(this.stage + 1, W.stages.length);
+    this.ctx.scoring.multiplier = Math.min(this.stage + 1, W.maxMultiplier);
+    if (W.litsGrate) this.grateLit = true;
+    this.ctx.sfx("multiplier");
+    const text = { caption: W.stages[this.stage - 1], sub: `BONUS ×${this.ctx.scoring.multiplier}` };
+    const climb = this.stage === W.stages.length
+      ? this.ctx.scene("high-mark", text)
+      : this.ctx.scene("level", { ...text, marks: W.stages.map((_, i) => i < this.stage) });
+    return [climb, this.checkReady()];
   }
 
   /** Classic lane change: flippers rotate the collected letters. */
@@ -278,10 +287,10 @@ export class SumpLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "THE READING");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["THE READING", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    const reading = this.ctx.scene("reading", { caption: "THE READING", value: points });
     const unlit = LANE_IDS.find((m) => !this.litLanes.has(m));
-    if (unlit) this.spotLane(unlit);
+    this.show([reading, ...(unlit ? this.spotLane(unlit) : [])]);
   }
 
   /** Kicker/subway captures: the pump ladder, the grate, the return ride. */
@@ -295,7 +304,7 @@ export class SumpLogic implements TableLogic {
     if (id === "pump") this.onPump();
     else if (id === "grate") {
       this.grateLit = false;
-      this.ctx.push(new MessageScene([["THE GRATE", "BALL SAVED"]], 1.1), 2);
+      this.ctx.push(this.ctx.scene("grate", { caption: "THE GRATE", sub: "BALL SAVED" }), 2);
     } else if (id === "return") this.onOutflowRide();
   }
 
@@ -305,23 +314,21 @@ export class SumpLogic implements TableLogic {
       return;
     }
     const R = rules.pump.rungs[this.rungIdx];
+    const picture = RUNG_SCENES[this.rungIdx] ?? "award";
     const topped = this.rungIdx === rules.pump.rungs.length - 1;
     this.rungIdx = (this.rungIdx + 1) % rules.pump.rungs.length;
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(R.points, R.name);
     this.ctx.scoring.bonusUnits += rules.pump.bonusUnit;
+    let ready: DmdScene | undefined;
     if (topped) {
       this.ladderTopped = true;
       this.spotValveNext = true;
       this.pressureLit = true; // the master valve wants a PRESSURE TEST
-      this.checkReady();
+      ready = this.checkReady();
     }
-    const frames = this.ctx.baked("gauge");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `${R.name} ${fmtScore(points)}`)
-        : new MessageScene([[R.name, fmtScore(points)]], 1.5, true),
-      2,
-    );
+    const sub = topped ? "PRESSURE TEST LIT" : undefined;
+    this.show([this.ctx.scene(picture, { caption: R.name, value: points, sub }), ready]);
   }
 
   /** The gated descent fired: SUMP PLAY begins (the drain that wasn't). */
@@ -338,39 +345,35 @@ export class SumpLogic implements TableLogic {
     const level = Math.max(1, this.stage);
     if (!this.highWaterActive) this.ctx.scoring.eclipseFactor = level;
     const points = this.ctx.scoring.award(rules.floodgate.descentPoints, "SUMP PLAY");
-    this.ctx.sfx("scoop");
+    this.ctx.sfx("modeStart");
     this.ctx.shake(0.004);
-    const frames = this.ctx.baked("gate");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 9, `SUMP PLAY X${level}`)
-        : new MessageScene([["SUMP PLAY", `SCORES X${level} ${fmtScore(points)}`]], 1.6, true),
-      2,
-    );
+    const factor = this.ctx.scoring.eclipseFactor;
+    const sub = factor > 1 ? `SCORES ×${factor}` : "HIT THE VALVES";
+    this.ctx.push(this.ctx.scene("sump-play", { caption: "SUMP PLAY", sub, value: points }), 2);
     this.ctx.bus.emit("mode", { kind: "sumpPlayStart" });
   }
 
   private onValve(): void {
     if (!this.inChamber || this.ctx.scoring.muted) return;
     if (this.returnLit) {
+      this.ctx.sfx("special");
       this.ctx.scoring.award(rules.sumpPlay.valvePoints, "VALVE");
       return;
     }
     this.valveCount++;
     const points = this.ctx.scoring.award(rules.sumpPlay.valvePoints, `VALVE ${this.valveCount}`);
-    this.ctx.sfx("target");
+    this.ctx.sfx("special");
     if (this.valveCount >= rules.sumpPlay.valveHits) {
       this.returnLit = true;
-      const frames = this.ctx.baked("valve");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "OUTFLOW OPEN")
-          : new MessageScene([["OUTFLOW OPEN", "RIDE THE PIPE"]], 1.5, true),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("outflow-open", { caption: "OUTFLOW OPEN", sub: "RIDE THE PIPE", value: points }), 2);
     } else {
+      const H = rules.sumpPlay.valveHits;
       this.ctx.push(
-        new MessageScene([[`VALVE ${this.valveCount} OF ${rules.sumpPlay.valveHits}`, fmtScore(points)]], 1.1),
+        this.ctx.scene("valve", {
+          caption: `VALVE ${this.valveCount} OF ${H}`,
+          value: points,
+          marks: Array.from({ length: H }, (_, i) => i < this.valveCount),
+        }),
         1,
       );
     }
@@ -386,15 +389,8 @@ export class SumpLogic implements TableLogic {
     // the gate re-lights at "half price": the sluice walls stay down, one
     // fresh completion is not required — carried as a free relight
     this.gateLit = true;
-    this.ctx.sfx("kickout");
-    const frames = this.ctx.baked("outflow");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 9, `OUTFLOW ${fmtScore(points)}`)
-        : new MessageScene([["OUTFLOW", fmtScore(points)]], 1.5, true),
-      2,
-    );
-    this.checkReady();
+    this.ctx.sfx("awardBig");
+    this.show([this.ctx.scene("return", { caption: "OUTFLOW", value: points }), this.checkReady()]);
   }
 
   private exitChamber(): void {
@@ -426,13 +422,14 @@ export class SumpLogic implements TableLogic {
         : 1;
     this.lastOutflowAt = this.now;
     const factor = 2 ** (this.outflowStep - 1);
-    this.ctx.scoring.award(
-      rules.points.orbit * factor,
-      factor > 1 ? `OUTFLOW ×${factor}` : "THE OUTFLOW",
-    );
+    this.ctx.sfx("combo");
+    const caption = factor > 1 ? `OUTFLOW ×${factor}` : "THE OUTFLOW";
+    const points = this.ctx.scoring.award(rules.points.orbit * factor, caption);
+    if (points) this.ctx.push(this.ctx.scene("outflow", { caption, value: points }));
   }
 
-  private checkReady(): void {
+  /** Light HIGH WATER if all is ready, and return the scene that says so. */
+  private checkReady(): DmdScene | undefined {
     if (
       !this.highWaterReady &&
       !this.highWaterActive &&
@@ -442,9 +439,10 @@ export class SumpLogic implements TableLogic {
     ) {
       this.highWaterReady = true;
       this.ctx.bus.emit("mode", { kind: "highWaterReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["HIGH WATER IS LIT", "SHOOT THE PUMP HOUSE"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      return this.ctx.scene("high-water-lit", { caption: "HIGH WATER IS LIT", sub: "SHOOT THE PUMP HOUSE" });
     }
+    return undefined;
   }
 
   private startHighWater(): void {
@@ -456,23 +454,36 @@ export class SumpLogic implements TableLogic {
     this.highWaterWasActive = true;
     this.ctx.scoring.eclipseFactor = rules.highWater.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "highWaterStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("highwater");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "ALL SCORES X2", 1.0)
-        : new MessageScene([["HIGH WATER", "GATE LOCKED OPEN  X2"]], 1.6, true),
-      3,
-    );
+    this.ctx.push(this.ctx.scene("high-water", { caption: "HIGH WATER", sub: `ALL SCORES ×${rules.highWater.scoreFactor}` }), 3);
   }
 
   /** Live ticker for the score readout (DMD pass). */
   dmdStatus(): string | undefined {
     if (this.highWaterActive) return `HIGH WATER ${Math.ceil(this.highWaterUntil - this.now)}`;
     if (this.inChamber) return `SUMP PLAY  VALVES ${this.valveCount}/${rules.sumpPlay.valveHits}`;
-    const letters = ["S", "U", "M", "P"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
+    const letters = ["S", "U", "M", "P"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
     return `${letters}  LVL ${this.stage}/5${this.gateLit ? "  GATE" : ""}`;
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus). */
+  dmdMode(): DmdMode | undefined {
+    if (!this.highWaterActive) return undefined;
+    // the next shot on the way round: down the drain, the valves, the pipe home
+    const L = rules.sumpPlay.outflowLadder;
+    const [label, worth] = !this.inChamber
+      ? ["DRAIN", rules.floodgate.descentPoints]
+      : this.returnLit
+        ? ["OUTFLOW", L[Math.min(this.outflowIdx, L.length - 1)]]
+        : ["VALVE", rules.sumpPlay.valvePoints];
+    return {
+      title: "HIGH WATER",
+      left: this.highWaterUntil - this.now,
+      total: rules.highWater.durationS,
+      value: this.ctx.scoring.payout(worth),
+      label,
+    };
   }
 
   /** Both-flipper progress readout (DMD pass). */
@@ -485,12 +496,12 @@ export class SumpLogic implements TableLogic {
   }
 
   // ─────────────── PRESSURE TEST (DMD video mode) ───────────────
-  // The needle sweeps 0..1 and back; a flipper press locks the gauge —
-  // inside the green arc scores. An unswung window judges as a miss. Ends
+  // The needle sweeps 0..1 and back; a flipper press locks the gauge:
+  // inside the safe arc scores. An unswung window judges as a miss. Ends
   // at pressureTest.durationS (sim-safe).
 
   private ptNeedle(): number {
-    const t = this.now - this.ptStart - 1.6;
+    const t = this.now - this.ptStart - PT_START_S;
     if (t < 0) return 0;
     const u = (t * 0.7) % 2;
     return u < 1 ? u : 2 - u;
@@ -500,14 +511,31 @@ export class SumpLogic implements TableLogic {
     if (this.ptGauge >= this.ptResults.length || this.ptResults[this.ptGauge] !== null) return;
     const n = this.ptNeedle();
     const ok = n >= rules.pressureTest.greenLo && n <= rules.pressureTest.greenHi;
-    this.ptResults[this.ptGauge] = ok;
+    this.judge(ok, n);
     if (ok) {
-      this.ctx.scoring.award(rules.pressureTest.gaugeValue, "IN THE GREEN");
-      this.ctx.sfx("rollover");
+      this.pressure.points += this.ctx.scoring.award(rules.pressureTest.gaugeValue, "IN THE GREEN");
+      this.ctx.sfx("hit");
     } else {
-      this.ctx.sfx("target");
+      this.ctx.sfx("miss");
     }
     this.ptGauge++;
+  }
+
+  private judge(ok: boolean, needle: number): void {
+    this.ptResults[this.ptGauge] = ok;
+    this.pressure.stops[this.ptGauge] = needle;
+    this.pressure.judgedAt = this.now - this.ptStart;
+  }
+
+  /** What the scene shows is what a press would be judged on. */
+  private pressureState(): PressureState {
+    const p = this.pressure;
+    p.t = this.now - this.ptStart;
+    // once the last gauge is judged the needle stays where it was stopped
+    const open = this.ptGauge < this.ptResults.length;
+    p.needle = open ? this.ptNeedle() : p.stops[p.stops.length - 1];
+    p.left = open ? PT_START_S + (this.ptGauge + 1) * PT_EVERY_S - p.t : 0;
+    return p;
   }
 
   private startPressureTest(): void {
@@ -517,33 +545,24 @@ export class SumpLogic implements TableLogic {
     this.ptGauge = 0;
     this.ptResults = Array.from({ length: rules.pressureTest.gauges }, () => null);
     this.ctx.holdScoop?.("pump", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
+    Object.assign(this.pressure, { results: this.ptResults, stops: this.ptResults.map(() => 0), judgedAt: 0, points: 0 });
     this.ctx.push(
-      new SequenceScene([
-        (() => {
-          const f = this.ctx.baked("pressure");
-          return f
-            ? new BakedDmdScene(f, 9, "FLIP IN THE GREEN")
-            : new MessageScene([["PRESSURE TEST", "FLIP IN THE GREEN"]], 1.4, true);
-        })(),
-        new PressureScene(() => ({
-          active: this.ptActive,
-          needle: this.ptNeedle(),
-          greenLo: rules.pressureTest.greenLo,
-          greenHi: rules.pressureTest.greenHi,
-          results: this.ptResults,
-        })),
-      ]),
+      this.ctx.scene("pressure-game", {
+        caption: "PRESSURE TEST",
+        sub: "FLIP IN THE SAFE ZONE",
+        live: () => (this.ptActive ? this.pressureState() : undefined),
+      }),
       3,
     );
   }
 
   private updatePressureTest(): void {
     const t = this.now - this.ptStart;
-    const windowEnd = 1.6 + (this.ptGauge + 1) * 2.6;
+    const windowEnd = PT_START_S + (this.ptGauge + 1) * PT_EVERY_S;
     if (this.ptGauge < this.ptResults.length && t >= windowEnd) {
-      this.ptResults[this.ptGauge] = false;
-      this.ctx.sfx("target");
+      this.judge(false, this.ptNeedle());
+      this.ctx.sfx("miss");
       this.ptGauge++;
     }
     if (t >= rules.pressureTest.durationS) this.endPressureTest(false);
@@ -554,11 +573,11 @@ export class SumpLogic implements TableLogic {
     this.ctx.holdScoop?.("pump", false);
     if (abandoned) return;
     const greens = this.ptResults.filter(Boolean).length;
-    if (greens === this.ptResults.length) {
-      this.ctx.push(new MessageScene([["ALL IN THE GREEN", "A VALVE IS SPOTTED"]], 1.5, true), 3);
-      this.spotValveNext = true;
-    } else {
-      this.ctx.push(new MessageScene([[`${greens} IN THE GREEN`]], 1.3), 3);
-    }
+    const all = greens === this.ptResults.length;
+    if (all) this.spotValveNext = true;
+    const marks = this.ptResults;
+    const caption = all ? "ALL GAUGES SAFE" : `${greens || "NO"} GAUGE${greens === 1 ? "" : "S"} SAFE`;
+    const verdict = this.ctx.scene("gauges", { caption, value: this.pressure.points || undefined, marks });
+    this.ctx.push(all ? new SequenceScene([verdict, this.ctx.scene("valve-spotted", { caption: "VALVE SPOTTED" })]) : verdict, 3);
   }
 }

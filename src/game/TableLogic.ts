@@ -1,7 +1,8 @@
 import type { EventBus } from "../core/EventBus";
 import type { Scoring } from "./Scoring";
-import type { SfxName } from "../audio/AudioEngine";
+import type { SfxName, SfxOpts } from "../audio/sfx";
 import type { DmdScene } from "../render/dmd/DmdScene";
+import type { DmdMode, SceneText } from "../render/dmd/book";
 
 /**
  * The seam between the generic Game shell and a table's ruleset (M10).
@@ -13,13 +14,21 @@ import type { DmdScene } from "../render/dmd/DmdScene";
 export interface TableLogicCtx {
   bus: EventBus;
   scoring: Scoring;
-  sfx: (name: SfxName) => void;
+  /** Play a sound by name; `id` picks a palette's variant of it. */
+  sfx: (name: SfxName, o?: SfxOpts) => void;
   /** Camera shake (cabinet-moved moments only, per the juice rule). */
   shake: (mag: number) => void;
   /** Push a DMD scene (priority as DmdQueue). */
   push: (scene: DmdScene, prio?: number) => void;
-  /** Baked per-table DMD frames by scene key (undefined until loaded). */
-  baked: (key: string) => Uint8Array[] | undefined;
+  /**
+   * A DMD scene by name, with live words and points to show in it: from the
+   * table's book (src/render/dmd/scenes/<table>.ts), else a shared one (award,
+   * jackpot, skill: dmd/shared.ts), else the words alone, which is also what a
+   * table gets until its book has loaded. Push the result. Write the name as a
+   * literal here, or in an array whose name ends in _SCENES: simcheck reads
+   * both and fails on a name that has no scene.
+   */
+  scene: (key: string, text?: SceneText) => DmdScene;
   /**
    * Extended kicker hold (M12 video modes): `open` keeps the named scoop's
    * hold alive past its holdS until called again with false — the ball sits
@@ -54,6 +63,9 @@ export interface TableLogicCtx {
    */
   saverActive?: () => boolean;
 }
+
+/** What the music can be asked for during play (src/audio/notation.ts). */
+export type MusicState = "main" | "mode" | "multiball" | "wizard";
 
 export interface TableLogic {
   update(dt: number): void;
@@ -112,6 +124,13 @@ export interface TableLogic {
    */
   dmdStatus?(): string | undefined;
   /**
+   * The timed mode or multiball now running, for the display's big countdown
+   * and bar (it replaces the status line). A read-only look at the rules;
+   * undefined when nothing is timed. The title fits in about 14 glyphs;
+   * `label` names the shot `value` is for, in up to eight letters.
+   */
+  dmdMode?(): DmdMode | undefined;
+  /**
    * Paged progress readout (DMD pass): shown when the player holds both
    * flippers ~2 s in play. Each page is [line1, line2?].
    */
@@ -125,4 +144,16 @@ export interface TableLogic {
   slingBoost?(): number;
   /** A rotating disc's spin rate, signed rad/s (M12; default 0 = parked). */
   discSpin?(id: string): number;
+  /**
+   * The mood of the moment, polled per frame by Game for the music. Read it
+   * from flags the rules already keep: no state, no side effects. Absent
+   * hook = always "main".
+   */
+  musicState?(): MusicState;
+  /** Progress toward the wizard mode, 0 to 1: layers join the main tune. */
+  intensity?(): number;
+  /** Seconds left of a timed mode: the last five tick. 0 when untimed. */
+  modeRemaining?(): number;
+  /** Detunes the music, in cents (Small Hours' record deck). */
+  musicBend?(): number;
 }

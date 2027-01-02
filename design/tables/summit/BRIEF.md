@@ -210,24 +210,31 @@ slab mid-field → the valley station, its lamps, and the tiny lit thread
 of the Night Mail crossing the plain at the slings. Same moon, small
 and hard in a thin sky.
 
-## 5. DMD scenes
+## 5. Display
 
-1. **wind** — the anemometer cups spin up; speed digits climb. Ridge
-   combos; idle personality (idle cups turn lazily).
-2. **car** — the gondola crosses the frame on its cable, dips at the
-   towers. Cable-car rides and lock parks.
-3. **read** — an instrument needle sweeps and settles; three stacked
-   dials fill left to right. Instrument reads / FORECAST.
-4. **avalanche** — the cornice line cracks and the slab runs the full
-   frame diagonally. Cornice completion.
-5. **launch** — ball silhouette arcs off the platform edge clear across
-   the frame. THE LAUNCH / SUMMIT JACKPOT.
-6. **aurora** — curtains of light sweep and fold over the ridge line.
-   Wizard, looped; attract closer.
+Redrawn on 2027-01-02 for the 16-level display: the sheet is
+`design/dmd-scenes/summit.svg`, the scenes are
+`src/render/dmd/scenes/summit.ts`, and every event the rules report has a
+picture of its own. The last car is the star: in close-up it swings on
+its rope for a ride, a gale, the skill shot and the video mode, and three
+of them climb towards the viewer for LAST CAR UP. P-E-A-K is four lamps
+lit one by one behind the windows of the weather station, and then the
+view draws back to the mountain (not pennants: Thunderhead has those).
+Each instrument is read in close-up (needle, falling column, spinning
+cups), and the third of a set shows its points on the FORECAST, beside
+the new bonus multiplier. The cornice cracks and buries the panel, THE
+LAUNCH is a ski jump into the night sky, and the aurora is a set of
+folding curtains worked out dot by dot. Behind the score the car creeps
+up to the peak; AVALANCHE, LAST CAR UP and THE AURORA each change that
+view. HOLD THE CABLE opens with a card on which a small car is blown out
+and batted back, then lights the bat to press, with a bar that runs down,
+for exactly as long as the rules would take the answer. Its result is a
+gloved hand shut round the rope, which has one strand for each gust held.
+Awards due at the same moment play one after the other.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~76 BPM, straight, wide** — the lineup's slowest and
+Original brief: **~76 BPM, straight, wide** — the lineup's slowest and
 most open song: "Thin Air". Long pedal bass notes, a lead that moves in
 whole phrases with real silence between them, fifths and fourths (cold
 intervals); the chorus is the cable car moving — a steady climbing
@@ -240,6 +247,29 @@ unlatched against wind, cornice = a deep crump, cable car = motor hum +
 cable sing, instrument reads = three distinct glass taps (a chord when
 the forecast completes), launch = a whip of wind, kickback = a canvas
 snap, tilt = a cable twanging.
+
+**Built (2027-01-02): "Thin Air"**, B minor, 76 BPM, 72 bars before main
+comes round (`src/audio/music/summit.ts`,
+`src/audio/palettes/summit.ts`). Two tunes from the table's first chip
+song carry everything: the CALL, a rising fifth on a mountain horn with
+a rest before each reply, and the CABLE, a note a beat and then a long
+one, over an arpeggio that gains one chord tone with every beat. The
+breather keeps the wind and adds only a low string and the tick of the
+cable, because wind by itself measured 20 dB under its neighbours, as if
+the music had stopped. LAST CAR UP is the CABLE at the same tempo with
+the grid twice as fine, THE AURORA is the CABLE in D major with the
+choir, which plays nowhere else except faintly once the aurora is ready,
+and the avalanche and the gust turn the CALL upside down. Two
+instruments were added for it: `alphorn` and `ridgeWind`. The title
+opens on one stroke of the station bell over a low string, with the bass
+in from the third bar, because wind and vibes by themselves were so quiet
+that they could be taken for broken sound. The effects follow the list
+above; THE LAUNCH and the plunger share the whip of wind, and the
+cornice's crump is the `bank` effect. They are ranked by what they are
+worth: a glass tap or a letter sits below the hut's award, that below
+P-E-A-K, THE LAUNCH and the forecast, and all of them below a jackpot.
+The cups climb ten steps of the scale in a long spin and no further, or
+they turn into a whistle.
 
 ## 7. Engine requirements & cut line
 

@@ -1,43 +1,35 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/tidebreaker/rules.json";
 
-/**
- * SONAR SWEEP — the DMD video mode (SIGNAL BOX pattern: pure display; the
- * logic owns every timer and outcome, sim-safe).
- */
-export class SonarScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      sweepX: number; // 0..1 across the display
-      contacts: number[]; // 0..1 positions
-      results: (boolean | null)[];
-    },
-  ) {}
+/** SONAR SWEEP: seconds before the sweep sets off, and seconds it takes. */
+const SONAR_LEAD_S = 1.6;
+const SONAR_SWEEP_S = rules.sonar.durationS - 3;
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("SONAR SWEEP", 0, 3);
-    for (let x = 4; x < 124; x += 3) dmd.set(x, 24, 1); // the scan floor
-    s.contacts.forEach((c, i) => {
-      const x = 8 + Math.round(c * 112);
-      const lv = s.results[i] === null ? 2 : s.results[i] ? 4 : 1;
-      dmd.set(x, 20, lv);
-      dmd.set(x - 1, 21, lv);
-      dmd.set(x + 1, 21, lv);
-      dmd.set(x, 22, lv);
-    });
-    const sx = 8 + Math.round(s.sweepX * 112);
-    for (let y = 9; y <= 24; y++) dmd.set(sx, y, 3);
-    dmd.set(sx, 8, 4);
-    return false;
-  }
+/** SONAR SWEEP as the display sees it, asked for every frame. */
+export interface SonarState {
+  /** Seconds since the sweep set off (below 0 before that). */
+  at: number;
+  /** Seconds it takes to cross. */
+  sweepS: number;
+  /** Where the contacts lie, 0 to 1 along the sweep, in order. */
+  contacts: readonly number[];
+  results: readonly (boolean | null)[];
+  /** How many seconds before the sweep reaches a contact a flip counts. */
+  window: number;
+  /** A flip made now is certain to catch the next contact. */
+  open: boolean;
+  /** The next contact has already been flipped for, in time. */
+  caught: boolean;
+  /** Seconds since the last flip. */
+  pressed: number;
+  /** Points won so far. */
+  points: number;
 }
+
+/** The display scene for each entry of rules.diveBell.hauls, in order. */
+const HAUL_SCENES = ["compass", "crate", "safe", "motherlode"];
 
 /** Entry→exit (either direction) within this window counts as a Current loop. */
 const CURRENT_PAIR_WINDOW = 3.5;
@@ -85,6 +77,15 @@ export class TidebreakerLogic implements TableLogic {
   private snContacts: number[] = [];
   private snResults: (boolean | null)[] = [];
   private snLastPress = -Infinity;
+  private snPoints = 0;
+  /** Length of the latest frame: a contact is judged up to one frame late. */
+  private snFrame = 0;
+  /** When the sweep last ended, so that its result cannot hide a new haul. */
+  private snEnd = -Infinity;
+  private sonar = {
+    at: 0, sweepS: SONAR_SWEEP_S, contacts: this.snContacts, results: this.snResults,
+    window: rules.sonar.windowS, open: false, caught: false, pressed: Infinity, points: 0,
+  };
   private leviathanStartTotal = 0;
 
   /** A haul only counts when the ramp was boarded at the mouth (both ends
@@ -108,13 +109,11 @@ export class TidebreakerLogic implements TableLogic {
     ctx.bus.on("bankComplete", () => {
       if (this.ctx.scoring.muted) return;
       this.banks++;
-      const frames = this.ctx.baked("airlock");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "AIRLOCK CYCLED")
-          : new MessageScene([["AIRLOCK CYCLED"]], 1.2),
-      );
-      this.checkReady();
+      const points = this.ctx.scoring.payout(rules.points.bankComplete);
+      const cycled = this.ctx.scene("airlock", { caption: "AIRLOCK CYCLED", value: points });
+      const ready = this.checkReady();
+      if (ready) this.ctx.push(new SequenceScene([cycled, ready]), 2);
+      else this.ctx.push(cycled);
     });
   }
 
@@ -122,18 +121,33 @@ export class TidebreakerLogic implements TableLogic {
     return this.now < this.leviathanUntil;
   }
 
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    return this.leviathanActive ? "wizard" : this.snActive ? "mode" : "main";
+  }
+
+  /** How deep the dive is. */
+  intensity(): number {
+    return this.leviathanReady ? 1 : (this.stage / rules.depthGauge.stages.length) * 0.9;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, this.leviathanUntil - this.now);
+  }
+
   update(dt: number): void {
     this.now += dt;
-    if (this.snActive) this.updateSonar();
+    if (this.snActive) this.updateSonar(dt);
     if (this.leviathanWasActive && !this.leviathanActive) {
       this.leviathanWasActive = false;
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "leviathanEnd" });
       this.ctx.push(
-        new MessageScene(
-          [["IT RETURNS", "TO THE DEEP"], ["LEVIATHAN TOTAL", fmtScore(this.ctx.scoring.total - this.leviathanStartTotal)]],
-          1.4,
-        ),
+        this.ctx.scene("leviathan-over", {
+          caption: "BACK TO THE DEEP",
+          sub: "LEVIATHAN TOTAL",
+          value: this.ctx.scoring.total - this.leviathanStartTotal,
+        }),
         2,
       );
     }
@@ -171,7 +185,9 @@ export class TidebreakerLogic implements TableLogic {
     this.spotLane(id);
   }
 
-  private spotLane(id: string): void {
+  /** `first` is a scene this lane came with: pushed on its own, it would be
+   * cut off by the gauge's. */
+  private spotLane(id: string, first?: DmdScene): void {
     this.litLanes.add(id);
     if (this.litLanes.size === 4) {
       this.litLanes.clear();
@@ -181,13 +197,15 @@ export class TidebreakerLogic implements TableLogic {
       this.ctx.scoring.multiplier = Math.min(this.stage + 1, G.maxMultiplier);
       this.hatchLit = true;
       this.ctx.sfx("multiplier");
-      const caption = `DEPTH ${G.stages[this.stage - 1]}  X${this.ctx.scoring.multiplier}`;
-      const frames = this.ctx.baked("sonar");
-      this.ctx.push(
-        frames ? new BakedDmdScene(frames, 8, caption) : new MessageScene([[caption]], 1.4, true),
-        2,
-      );
-      this.checkReady();
+      const depth = this.ctx.scene("depth", {
+        caption: G.stages[this.stage - 1],
+        sub: `BONUS ×${this.ctx.scoring.multiplier}`,
+        marks: G.stages.map((_, i) => i < this.stage),
+      });
+      const show = first ? [first, depth] : [depth];
+      const ready = this.checkReady();
+      if (ready) show.push(ready);
+      this.ctx.push(new SequenceScene(show), 2);
     }
   }
 
@@ -203,11 +221,12 @@ export class TidebreakerLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "SOUNDING");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["SOUNDING", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    const sounding = this.ctx.scene("sounding", { caption: "SOUNDING", value: points });
+    this.ctx.push(sounding, 2);
     // spot one unlit D-I-V-E lane (completion logic shared with onRollover)
     const unlit = ["1", "2", "3", "4"].find((m) => !this.litLanes.has(m));
-    if (unlit) this.spotLane(unlit);
+    if (unlit) this.spotLane(unlit, sounding);
   }
 
   /** Depth-gauge inserts g1..g5 lit up to the reached stage; the outlane
@@ -240,32 +259,16 @@ export class TidebreakerLogic implements TableLogic {
     if (id === "divebell") this.onHaul();
     else if (id === "trench") {
       if (this.ctx.scoring.muted) return;
-      this.ctx.scoring.award(rules.trench.points, "TRENCH RUN");
+      this.ctx.sfx("award");
+      const points = this.ctx.scoring.award(rules.trench.points, "TRENCH RUN");
       this.ctx.scoring.bonusUnits += rules.trench.bonusUnit;
-      const frames = this.ctx.baked("trench");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 10, `TRENCH RUN ${fmtScore(rules.trench.points)}`)
-          : new MessageScene([["TRENCH RUN"]], 1.0),
-      );
+      this.ctx.push(this.ctx.scene("trench", { caption: "TRENCH RUN", value: points }));
     } else if (id === "hatch") {
       this.hatchLit = false;
-      const frames = this.ctx.baked("hatch");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 10, "BALLAST BLOWN")
-          : new MessageScene([["ESCAPE HATCH", "BALLAST BLOWN"]], 1.2),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("hatch", { caption: "BALLAST", sub: "BLOWN" }), 2);
     } else if (id === "gutter") {
       this.gutterLit = false;
-      const frames = this.ctx.baked("gutter");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "TRENCH GUTTER")
-          : new MessageScene([["TRENCH GUTTER", "RIDING THE FLOW"]], 1.2),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("gutter", { caption: "TRENCH GUTTER", sub: "RIDING THE FLOW" }), 2);
     }
   }
 
@@ -274,41 +277,35 @@ export class TidebreakerLogic implements TableLogic {
     if (this.ctx.scoring.muted) return; // tilted: no haul, no progression
     const B = rules.diveBell;
     const haul = B.hauls[this.haulIdx];
+    const picture = HAUL_SCENES[this.haulIdx] ?? "award";
     const last = B.lastSpotsLeviathan && this.haulIdx === B.hauls.length - 1;
     this.haulIdx = (this.haulIdx + 1) % B.hauls.length;
     if (this.haulIdx === 0) this.sonarLit = true; // the manifest is full: sweep
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(haul.points, haul.name);
     this.ctx.scoring.bonusUnits += B.bonusUnit;
     this.gutterLit = true;
+    let ready: DmdScene | undefined;
     if (last && !this.leviathanReady && !this.leviathanActive) {
       this.banks++; // the motherlode counts as an airlock cycle
-      this.checkReady();
+      ready = this.checkReady();
     }
     this.ctx.bus.emit("telescope", { name: haul.name, points, spotted: last });
     // the ball sits captive in the bell while this plays
-    const frames = this.ctx.baked("divebell");
-    const reveal = frames
-      ? new BakedDmdScene(frames, 8, `${haul.name} ${fmtScore(points)}`)
-      : new MessageScene([[haul.name, fmtScore(points)]], 1.6, true);
-    this.ctx.push(
-      last
-        ? new SequenceScene([reveal, new MessageScene([["SOMETHING STIRS"]], 1.0)])
-        : reveal,
-      2,
-    );
+    const reveal = this.ctx.scene(picture, { caption: haul.name, value: points });
+    const then = ready ?? (last ? this.ctx.scene("stirs", { caption: "SOMETHING STIRS" }) : undefined);
+    // the ball can drop straight back in while the sweep's result (3) is up
+    const over = this.now - this.snEnd < 2 ? 3 : 2;
+    this.ctx.push(then ? new SequenceScene([reveal, then]) : reveal, over);
   }
 
   /** Full winch ramp + habitrail trip completed (rail-out sensor). */
   private onWinch(): void {
     if (this.ctx.scoring.muted) return;
-    this.ctx.scoring.award(rules.winch.points, "WINCH HAUL");
+    this.ctx.sfx("rampComplete");
+    const points = this.ctx.scoring.award(rules.winch.points, "WINCH HAUL");
     this.ctx.scoring.bonusUnits += rules.winch.bonusUnit;
-    const frames = this.ctx.baked("winch");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 11, `WINCH ${fmtScore(rules.winch.points)}`)
-        : new MessageScene([["WINCH HAUL"]], 1.0),
-    );
+    this.ctx.push(this.ctx.scene("winch", { caption: "WINCH HAUL", value: points }));
   }
 
   private currentEnd(end: "entry" | "exit"): void {
@@ -325,13 +322,9 @@ export class TidebreakerLogic implements TableLogic {
 
   private onCurrent(): void {
     if (this.leviathanActive) {
-      this.ctx.scoring.award(rules.leviathan.currentValue, "LEVIATHAN CURRENT");
-      const frames = this.ctx.baked("leviathan");
-      if (frames)
-        this.ctx.push(
-          new BakedDmdScene(frames, 9, `JACKPOT ${fmtScore(rules.leviathan.currentValue)}`),
-          2,
-        );
+      this.ctx.sfx("jackpot");
+      const jackpot = this.ctx.scoring.award(rules.leviathan.currentValue, "LEVIATHAN CURRENT");
+      this.ctx.push(this.ctx.scene("bite", { caption: "JACKPOT", value: jackpot }), 2);
       return;
     }
     const combo = rules.currentCombo;
@@ -343,19 +336,21 @@ export class TidebreakerLogic implements TableLogic {
     const factor = 2 ** (this.currentStep - 1);
     const points = rules.points.orbit * factor;
     const label = factor > 1 ? `CURRENT X${factor}` : "CURRENT";
-    if (this.ctx.scoring.award(points, label) > 0) {
-      const frames = this.ctx.baked("current");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 11, `${label} ${fmtScore(points)}`)
-          : new MessageScene([[label, fmtScore(points)]], 1.2),
-        1,
-      );
+    const paid = this.ctx.scoring.award(points, label);
+    const wakes = this.leviathanReady;
+    let ridden: DmdScene | undefined;
+    if (paid > 0) {
+      this.ctx.sfx("combo");
+      const caption = factor > 1 ? `CURRENT ×${factor}` : "THE CURRENT";
+      ridden = this.ctx.scene("current", { caption, value: paid, loopS: wakes ? 1.05 : undefined });
+      if (!wakes) this.ctx.push(ridden, 1);
     }
-    if (this.leviathanReady) this.startLeviathan();
+    if (wakes) this.startLeviathan(ridden);
   }
 
-  private checkReady(): void {
+  /** Light Leviathan if all is ready, and return the scene that says so: a
+   * scene pushed beside a more important one would never be seen. */
+  private checkReady(): DmdScene | undefined {
     if (
       !this.leviathanReady &&
       !this.leviathanActive &&
@@ -364,12 +359,15 @@ export class TidebreakerLogic implements TableLogic {
     ) {
       this.leviathanReady = true;
       this.ctx.bus.emit("mode", { kind: "leviathanReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["LEVIATHAN LURKS", "SHOOT THE CURRENT"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      return this.ctx.scene("lurks", { caption: "LEVIATHAN LURKS", sub: "SHOOT THE CURRENT" });
     }
+    return undefined;
   }
 
-  private startLeviathan(): void {
+  /** `first` is the Current that woke it: pushed on its own, its points would
+   * never be seen. */
+  private startLeviathan(first?: DmdScene): void {
     this.leviathanReady = false;
     this.banks = 0;
     this.trenchFloor = false;
@@ -378,23 +376,36 @@ export class TidebreakerLogic implements TableLogic {
     this.leviathanWasActive = true;
     this.ctx.scoring.eclipseFactor = rules.leviathan.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "leviathanStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("leviathan");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `ALL SCORES X${rules.leviathan.scoreFactor}`, 1.0)
-        : new MessageScene([["LEVIATHAN", `ALL SCORES X${rules.leviathan.scoreFactor}`]], 1.5, true),
-      3,
-    );
+    const rises = this.ctx.scene("leviathan", {
+      caption: "LEVIATHAN",
+      sub: `ALL SCORES ×${rules.leviathan.scoreFactor}`,
+      loopS: first ? 2.2 : undefined,
+    });
+    this.ctx.push(first ? new SequenceScene([first, rises]) : rises, 3);
   }
 
   /** Live ticker for the score readout (DMD pass). */
   dmdStatus(): string | undefined {
     if (this.leviathanActive) return `LEVIATHAN ${Math.ceil(this.leviathanUntil - this.now)}`;
     if (this.leviathanReady) return "SHOOT THE CURRENT";
-    const letters = ["D", "I", "V", "E"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
-    return `${letters}  DEPTH ${this.stage}/5`;
+    const letters = ["D", "I", "V", "E"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
+    return `${this.litLanes.size ? letters : "SPELL DIVE"}  DEPTH ${this.stage}/5`;
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus). */
+  dmdMode(): DmdMode | undefined {
+    if (this.leviathanActive) {
+      return {
+        title: "LEVIATHAN",
+        left: this.leviathanUntil - this.now,
+        total: rules.leviathan.durationS,
+        value: this.ctx.scoring.payout(rules.leviathan.currentValue),
+        label: "CURRENT",
+      };
+    }
+    return undefined;
   }
 
   /** Both-flipper progress readout (DMD pass). */
@@ -426,39 +437,48 @@ export class TidebreakerLogic implements TableLogic {
     );
     this.snResults = this.snContacts.map(() => null);
     this.snLastPress = -Infinity;
+    this.snPoints = 0;
     this.ctx.holdScoop?.("divebell", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        (() => {
-          const f = this.ctx.baked("sonarsweep");
-          return f
-            ? new BakedDmdScene(f, 9, "FLIP ON EACH CONTACT")
-            : new MessageScene([["SONAR SWEEP", "FLIP ON EACH CONTACT"]], 1.4, true);
-        })(),
-        new SonarScene(() => ({
-          active: this.snActive,
-          sweepX: Math.min(1, Math.max(0, (this.now - this.snStart - 1.6) / (rules.sonar.durationS - 3))),
-          contacts: this.snContacts,
-          results: this.snResults,
-        })),
-      ]),
+      // pure display: the timers and outcomes are all below
+      this.ctx.scene("sonar-game", {
+        caption: "SONAR SWEEP",
+        sub: "FLIP ON EACH CONTACT",
+        live: () => (this.snActive ? this.sonarState() : undefined),
+      }),
       3,
     );
   }
 
-  private updateSonar(): void {
+  private sonarState(): SonarState {
+    const { sonar } = this;
+    sonar.at = this.now - this.snStart - SONAR_LEAD_S;
+    sonar.contacts = this.snContacts;
+    sonar.results = this.snResults;
+    sonar.pressed = this.now - this.snLastPress;
+    sonar.points = this.snPoints;
+    // how long until the next contact is judged, at the latest
+    const next = this.snResults.indexOf(null);
+    const due = next < 0 ? Infinity : this.snContacts[next] * SONAR_SWEEP_S - sonar.at + this.snFrame;
+    sonar.open = due <= rules.sonar.windowS;
+    sonar.caught = due + sonar.pressed <= rules.sonar.windowS;
+    return sonar;
+  }
+
+  private updateSonar(dt: number): void {
+    this.snFrame = dt;
     const t = this.now - this.snStart;
-    const sweep = Math.min(1, Math.max(0, (t - 1.6) / (rules.sonar.durationS - 3)));
+    const sweep = Math.min(1, Math.max(0, (t - SONAR_LEAD_S) / SONAR_SWEEP_S));
     this.snContacts.forEach((c, i) => {
       if (this.snResults[i] === null && sweep >= c) {
         const ok = this.now - this.snLastPress <= rules.sonar.windowS;
         this.snResults[i] = ok;
         if (ok) {
-          this.ctx.scoring.award(rules.sonar.pingValue, "CONTACT");
-          this.ctx.sfx("rollover");
+          this.snPoints += this.ctx.scoring.award(rules.sonar.pingValue, "CONTACT");
+          this.ctx.sfx("hit");
         } else {
-          this.ctx.sfx("target");
+          this.ctx.sfx("miss");
         }
       }
     });
@@ -467,15 +487,18 @@ export class TidebreakerLogic implements TableLogic {
 
   private endSonar(abandoned: boolean): void {
     this.snActive = false;
+    this.snEnd = this.now;
     this.ctx.holdScoop?.("divebell", false);
     if (abandoned) return;
     const hits = this.snResults.filter(Boolean).length;
+    const all = hits === this.snResults.length;
+    const found = this.ctx.scene("contacts", {
+      caption: all ? "FULL CONTACT" : `${hits || "NO"} CONTACT${hits === 1 ? "" : "S"}`,
+      value: this.snPoints || undefined,
+      marks: this.snResults,
+    });
     this.ctx.push(
-      new MessageScene(
-        [hits === this.snResults.length ? ["FULL CONTACT", "THE TRENCH ANSWERS"] : [`${hits} CONTACTS`]],
-        1.4,
-        hits === this.snResults.length,
-      ),
+      all ? new SequenceScene([found, this.ctx.scene("stirs", { caption: "THE TRENCH ANSWERS" })]) : found,
       3,
     );
   }

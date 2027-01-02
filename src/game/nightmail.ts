@@ -1,7 +1,7 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
 import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import { SequenceScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/nightmail/rules.json";
 
 /** Entry→exit (either direction) within this window counts as an Express run. */
@@ -9,59 +9,39 @@ const EXPRESS_PAIR_WINDOW = 3.5;
 /** Points auto-return to MAIN this long after a mode ends (never mid-mode). */
 const LANE_IDS = ["1", "2", "3", "4"] as const;
 
-/**
- * SIGNAL BOX — the M12 DMD video mode. Pure display: NightMailLogic owns
- * every timer and outcome (the headless sims have no DMD, so the mode must
- * resolve without this scene ever updating). The scene draws the junction
- * ladder, the little train, and the lever state from the logic's state.
- */
-export class SignalBoxScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      progress: number; // 0..1 across the ladder
-      lever: "left" | "right";
-      required: ("left" | "right")[];
-      results: (boolean | null)[]; // per junction, null = not reached yet
-      cleared: number;
-    },
-  ) {}
+/** SIGNAL BOX: junction i is judged this long after the start, plus i times the
+ * next. */
+const BOX_FIRST_S = 2.2;
+const BOX_EVERY_S = 1.6;
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    // NB: text/set take dot LEVELS 0–4 (dim→hi), not font sizes — level 1
-    // is near-black on the smoked glass; keep everything readable at 2+
-    // (an early draft at 1/2 made the whole mode look like a dead panel)
-    dmd.centerText("SIGNAL BOX", 0, 3);
-    // the line: a dotted track with 5 junctions; the train is a 3-dot block
-    const y = 16;
-    for (let x = 6; x < 122; x += 2) dmd.set(x, y, 2);
-    const n = s.required.length;
-    for (let i = 0; i < n; i++) {
-      const jx = 14 + Math.round((i * 100) / (n - 1));
-      const res = s.results[i];
-      // junction glyph: switch blade up (left) or down (right); brightness
-      // shows the outcome once passed (missed goes dim, cleared goes hot)
-      const lv = res === null ? 3 : res ? 4 : 1;
-      const dir = s.required[i] === "left" ? -1 : 1;
-      for (let k = 0; k <= 3; k++) dmd.set(jx + k, y + k * dir, lv);
-    }
-    const tx = 6 + Math.round(s.progress * 112);
-    for (let k = -2; k <= 2; k++) dmd.set(tx + k, y - 5, 4);
-    dmd.set(tx + 3, y - 5, 2); // lamp at the front
-    // the lever, as a fat arrow at the left edge — flipper presses must
-    // visibly DO something or the whole hold reads as a hang
-    const ly = s.lever === "left" ? 9 : 23;
-    for (let k = 0; k < 3; k++) {
-      dmd.set(1 + k, ly - k, 4);
-      dmd.set(1 + k, ly + k, 4);
-    }
-    dmd.centerText(`LEVER ${s.lever === "left" ? "UP" : "DOWN"}  ${s.cleared} CLEAR`, 25, 3);
-    return false;
-  }
+/** What the SIGNAL BOX scene draws from: the same numbers the rules judge by. */
+export interface SignalBoxState {
+  /** Seconds since the mode began; when the first junction is judged; and how
+   * long between one and the next. */
+  t: number;
+  first: number;
+  every: number;
+  /** The road the points are set for, and when (on `t`) they last moved. */
+  lever: "left" | "right";
+  thrown: number;
+  required: readonly ("left" | "right")[];
+  /** One for each junction: null until the train has reached it. */
+  results: readonly (boolean | null)[];
 }
+
+/** The display scene for each entry of rules.sorting.items, in order. */
+const SORTING_SCENES = ["postcard", "letters", "parcel", "strongbox"] as const;
+
+/** As the opening to DEPARTURE these two are cut short, and so is DEPARTURE. */
+const LAST_WAGON_S = 1.1;
+const AWAY_S = 1.9;
+/** The strongbox stays open longer when there is a bonus in it too. */
+const STRONGBOX_BONUS_S = 2.2;
+/** How long the ticker says which road the points were thrown to. */
+const ROAD_NEWS_S = 3.5;
+
+/** DEPARTURE's three jackpot shots, and the one picture THE CONNECTION has. */
+const JACKPOT_SCENES = ["express-jackpot", "branch-jackpot", "coupling-jackpot", "dawn-jackpot"] as const;
 
 /**
  * The Night Mail ruleset (M12; design truth in the table's BRIEF.md),
@@ -106,6 +86,7 @@ export class NightMailLogic implements TableLogic {
   private terminus = false;
   // points
   private blade: "main" | "branch" = "main";
+  private thrownAt = -Infinity;
   // exchange
   private spins = 0;
   private exchangeLit = false;
@@ -133,8 +114,15 @@ export class NightMailLogic implements TableLogic {
   private sbRequired: ("left" | "right")[] = [];
   private sbResults: (boolean | null)[] = [];
   private sbCleared = 0;
+  private sbPoints = 0;
+  private box: SignalBoxState = {
+    t: 0, first: BOX_FIRST_S, every: BOX_EVERY_S, lever: "left", thrown: -Infinity, required: [], results: [],
+  };
   private departureStartTotal = 0;
   private connectionStartTotal = 0;
+  /** The scenes a mode is opening with. A jackpot won meanwhile joins the end
+   * of them: pushed alone it would rank below them and never be seen. */
+  private opening: DmdScene[] = [];
 
   constructor(private ctx: TableLogicCtx) {
     ctx.bus.on("sensor", ({ kind, id }) => {
@@ -144,25 +132,27 @@ export class NightMailLogic implements TableLogic {
     });
     ctx.bus.on("hit", ({ kind }) => {
       // every signal lever pulled throws the points — the table's brain
-      if (kind === "target") this.blade = this.blade === "main" ? "branch" : "main";
+      if (kind !== "target") return;
+      this.blade = this.blade === "main" ? "branch" : "main";
+      this.thrownAt = this.now;
+      // priority 0: news, never in the way of an award or a mode's countdown
+      if (!this.ctx.scoring.muted && !this.modeActive)
+        this.ctx.push(this.ctx.scene("points", { caption: this.roadName() }), 0);
     });
     ctx.bus.on("spinnerTick", () => {
       if (this.exchangeLit || this.ctx.scoring.muted) return;
       this.spins++;
       if (this.spins >= rules.exchange.spinsToLight) {
         this.exchangeLit = true;
-        this.ctx.sfx("multiplier");
-        this.ctx.push(new MessageScene([["EXCHANGE IS SET", "CATCH THE MAILS"]], 1.3, true), 1);
+        this.ctx.sfx("lit");
+        this.ctx.push(this.ctx.scene("exchange-lit", { caption: "EXCHANGE IS SET", sub: "CATCH THE MAILS" }), 1);
       }
     });
     ctx.bus.on("bankComplete", () => {
       if (this.ctx.scoring.muted) return;
       this.lockLit = true;
-      const frames = this.ctx.baked("gantry");
       this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "LOCK IS LIT")
-          : new MessageScene([["SIGNALS CLEARED", "LOCK IS LIT"]], 1.3),
+        this.ctx.scene("gantry", { caption: "LOCK IS LIT", value: this.ctx.scoring.payout(rules.points.bankComplete) }),
         1,
       );
     });
@@ -176,6 +166,25 @@ export class NightMailLogic implements TableLogic {
     return this.now < this.connectionUntil;
   }
 
+  private get modeActive(): boolean {
+    return this.departureActive || this.connectionActive;
+  }
+
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    if (this.connectionActive) return "wizard";
+    return this.departureActive ? "multiball" : this.sbActive ? "mode" : "main";
+  }
+
+  /** How far down the line the train is. */
+  intensity(): number {
+    return this.connectionReady ? 1 : (this.station / rules.timetable.stations.length) * 0.9;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, Math.max(this.connectionUntil, this.departureUntil) - this.now);
+  }
+
   update(dt: number): void {
     this.now += dt;
     if (this.sbActive) this.updateSignalBox();
@@ -183,30 +192,23 @@ export class NightMailLogic implements TableLogic {
       this.departureWasActive = false;
       if (!this.connectionActive) this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "departureEnd" });
-      this.ctx.push(
-        new MessageScene(
-          [
-            ["RIGHT AWAY", "DRIVER"],
-            ["DEPARTURE TOTAL", fmtScore(this.ctx.scoring.total - this.departureStartTotal)],
-          ],
-          1.4,
-        ),
-        2,
-      );
-      this.checkConnectionReady();
+      const over = this.ctx.scene("departure-over", {
+        caption: "RIGHT AWAY",
+        sub: "DEPARTURE TOTAL",
+        value: this.ctx.scoring.total - this.departureStartTotal,
+      });
+      this.show(over, this.checkConnectionReady());
     }
     if (this.connectionWasActive && !this.connectionActive) {
       this.connectionWasActive = false;
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "connectionEnd" });
       this.ctx.push(
-        new MessageScene(
-          [
-            ["THE MAILS", "GO THROUGH"],
-            ["CONNECTION TOTAL", fmtScore(this.ctx.scoring.total - this.connectionStartTotal)],
-          ],
-          1.6,
-        ),
+        this.ctx.scene("connection-over", {
+          caption: "THE MAILS GO THROUGH",
+          sub: "CONNECTION TOTAL",
+          value: this.ctx.scoring.total - this.connectionStartTotal,
+        }),
         2,
       );
     }
@@ -238,6 +240,7 @@ export class NightMailLogic implements TableLogic {
     this.station = 0;
     this.terminus = false;
     this.blade = "main";
+    this.thrownAt = -Infinity;
     this.spins = 0;
     this.exchangeLit = false;
     this.snags = 0;
@@ -251,12 +254,34 @@ export class NightMailLogic implements TableLogic {
     this.connectionReady = false;
   }
 
-  /** M-A-I-L lanes: all four advance the timetable + light the banker. */
-  onRollover(id: string): void {
-    this.spotLetter(id);
+  /** Two scenes due at once go up as one: pushed apart, only the second would
+   * ever be seen. */
+  private show(first: DmdScene, then: DmdScene | undefined): void {
+    this.ctx.push(then ? new SequenceScene([first, then]) : first, 2);
   }
 
-  private spotLetter(id: string): void {
+  /** The timetable, one station further on. */
+  private stationScene(): DmdScene {
+    return this.ctx.scene("board", {
+      caption: rules.timetable.stations[this.station - 1],
+      sub: `BONUS ×${this.ctx.scoring.multiplier}`,
+      value: this.station,
+    });
+  }
+
+  /** M-A-I-L lanes: all four advance the timetable + light the banker. */
+  onRollover(id: string): void {
+    const fresh = !this.litLanes.has(id);
+    const news = this.spotLetter(id);
+    if (news) this.ctx.push(news, 2);
+    else if (fresh && !this.modeActive) {
+      const marks = LANE_IDS.map((lane) => this.litLanes.has(lane));
+      this.ctx.push(this.ctx.scene("mail", { marks, value: Number(id) }), 0);
+    }
+  }
+
+  /** Returns what to show if that completes the set. */
+  private spotLetter(id: string): DmdScene | undefined {
     this.litLanes.add(id);
     if (this.litLanes.size === 4) {
       this.litLanes.clear();
@@ -266,14 +291,11 @@ export class NightMailLogic implements TableLogic {
       this.ctx.scoring.multiplier = Math.min(this.station + 1, T.maxMultiplier);
       this.bankerLit = true;
       this.ctx.sfx("multiplier");
-      const caption = `${T.stations[this.station - 1]}  X${this.ctx.scoring.multiplier}`;
-      const frames = this.ctx.baked("board");
-      this.ctx.push(
-        frames ? new BakedDmdScene(frames, 8, caption) : new MessageScene([[caption]], 1.4, true),
-        2,
-      );
-      this.checkConnectionReady();
+      const board = this.stationScene();
+      const ready = this.checkConnectionReady();
+      return ready ? new SequenceScene([board, ready]) : board;
     }
+    return undefined;
   }
 
   /** THE SIGNAL: soft plunge peaking in the lane band. Once per ball. */
@@ -284,16 +306,17 @@ export class NightMailLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "THE SIGNAL");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["THE SIGNAL", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    const clear = this.ctx.scene("signal", { caption: "THE SIGNAL", value: points });
     // spot one uncollected timetable letter (shared completion logic)
     const unlit = ["1", "2", "3", "4"].find((m) => !this.litLanes.has(m));
-    if (unlit) this.spotLetter(unlit);
+    this.show(clear, unlit ? this.spotLetter(unlit) : undefined);
   }
 
   /** Classic lane change: flippers rotate the collected letters. */
   onFlipper(side: "left" | "right"): void {
     if (this.sbActive) {
+      if (side !== this.sbLever) this.box.thrown = this.now - this.sbStart;
       this.sbLever = side;
       return;
     }
@@ -345,28 +368,17 @@ export class NightMailLogic implements TableLogic {
     if (id === "sorting") this.onSorting();
     else if (id === "incline") {
       if (this.ctx.scoring.muted) return;
-      this.ctx.scoring.award(rules.incline.points, "BANKING ENGINE");
+      const points = this.ctx.scoring.award(rules.incline.points, "BANKING ENGINE");
       this.ctx.scoring.bonusUnits += rules.incline.bonusUnit;
-      const frames = this.ctx.baked("incline");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "BANKING ENGINE ON")
-          : new MessageScene([["BANKING ENGINE", "COUPLED ON"]], 1.2),
-      );
+      this.ctx.push(this.ctx.scene("incline", { caption: "BANKING ENGINE", value: points }));
     } else if (id === "hook") this.onSnag();
     else if (id === "siding") this.onSiding();
     else if (id === "banker") {
       this.bankerLit = false;
-      this.ctx.push(new MessageScene([["THE BANKER", "SHOVES YOU CLEAR"]], 1.2), 2);
+      this.ctx.push(this.ctx.scene("banker", { caption: "THE BANKER", sub: "SHOVES YOU CLEAR" }), 2);
     } else if (id === "loop") {
       this.loopLit = false;
-      const frames = this.ctx.baked("loop");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "THE LOOP LINE")
-          : new MessageScene([["THE LOOP LINE", "ROUND THE ROUNDHOUSE"]], 1.2),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("loop", { caption: "LOOP LINE", sub: "BACK IN PLAY" }), 2);
     }
   }
 
@@ -374,11 +386,13 @@ export class NightMailLogic implements TableLogic {
   private onBranch(): void {
     if (this.ctx.scoring.muted) return;
     if (this.departureActive || this.connectionActive) {
-      this.jackpot("BRANCH JACKPOT");
+      this.jackpot("BRANCH JACKPOT", "branch-jackpot");
       return;
     }
-    this.ctx.scoring.award(rules.branch.points, "THE BRANCH");
+    this.ctx.sfx("combo");
+    const points = this.ctx.scoring.award(rules.branch.points, "THE BRANCH");
     this.ctx.scoring.bonusUnits += rules.branch.bonusUnit;
+    this.ctx.push(this.ctx.scene("branch", { caption: "THE BRANCH", value: points }), 1);
   }
 
   /** The mail hook snagged the ball at speed. */
@@ -389,17 +403,14 @@ export class NightMailLogic implements TableLogic {
     this.snags++;
     const step = Math.max(1, this.expressStep);
     const points = rules.exchange.snagPoints * step;
-    this.ctx.scoring.award(points, step > 1 ? `SNAG X${step}` : "MAIL SNAGGED");
+    this.ctx.sfx("awardBig");
+    const paid = this.ctx.scoring.award(points, step > 1 ? `SNAG X${step}` : "MAIL SNAGGED");
     this.ctx.scoring.bonusUnits += rules.exchange.bonusUnit;
     this.sortIdx = (this.sortIdx + 1) % rules.sorting.items.length; // spots a rung
-    const frames = this.ctx.baked("exchange");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 10, `ON THE FLY ${fmtScore(points)}`)
-        : new MessageScene([["MAIL SNAGGED", fmtScore(points)]], 1.4),
-      2,
+    this.show(
+      this.ctx.scene("exchange", { caption: step > 1 ? `ON THE FLY ×${step}` : "ON THE FLY", value: paid }),
+      this.checkConnectionReady(),
     );
-    this.checkConnectionReady();
   }
 
   /** Sorting Office capture: wizard start > video mode > mailbag ladder. */
@@ -416,28 +427,26 @@ export class NightMailLogic implements TableLogic {
     }
     const S = rules.sorting;
     const item = S.items[this.sortIdx];
+    const picture = SORTING_SCENES[this.sortIdx];
     const strongbox = this.sortIdx === S.items.length - 1;
     this.sortIdx = (this.sortIdx + 1) % S.items.length;
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(item.points, item.name);
     this.ctx.scoring.bonusUnits += S.bonusUnit;
+    let bonus: { sub?: string; loopS?: number } = {};
+    let then: DmdScene | undefined;
     if (strongbox) {
       const T = rules.timetable;
+      const before = this.ctx.scoring.multiplier;
       this.station = Math.min(this.station + 1, T.stations.length);
       if (this.station === T.stations.length) this.terminus = true;
       this.ctx.scoring.multiplier = Math.min(this.station + 1, T.maxMultiplier);
+      if (this.ctx.scoring.multiplier > before)
+        bonus = { sub: `BONUS ×${this.ctx.scoring.multiplier}`, loopS: STRONGBOX_BONUS_S };
       this.signalBoxLit = true;
-      this.checkConnectionReady();
+      then = this.checkConnectionReady() ?? this.ctx.scene("box-lit", { caption: "SIGNAL BOX", sub: "IS LIT" });
     }
-    const frames = this.ctx.baked("sorting");
-    const reveal = frames
-      ? new BakedDmdScene(frames, 8, `${item.name} ${fmtScore(points)}`)
-      : new MessageScene([[item.name, fmtScore(points)]], 1.6, true);
-    this.ctx.push(
-      strongbox
-        ? new SequenceScene([reveal, new MessageScene([["SIGNAL BOX", "IS LIT"]], 1.0, true)])
-        : reveal,
-      2,
-    );
+    this.show(this.ctx.scene(picture, { caption: item.name, value: points, ...bonus }), then);
   }
 
   /** A lit siding arrival: couple a wagon (or pay jackpot mid-DEPARTURE).
@@ -447,7 +456,7 @@ export class NightMailLogic implements TableLogic {
   private onSiding(): void {
     if (this.ctx.scoring.muted) return;
     if (this.departureActive) {
-      this.jackpot("COUPLING JACKPOT");
+      this.jackpot("COUPLING JACKPOT", "coupling-jackpot");
       return;
     }
     this.lockLit = false;
@@ -457,15 +466,15 @@ export class NightMailLogic implements TableLogic {
       const berth = { x: 0.15, y: 0.362 - 0.032 * (this.wagons - 1) };
       this.ctx.lockBall?.("siding", berth);
     }
-    const frames = this.ctx.baked("coupling");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 9, `WAGON ${this.wagons} COUPLED`)
-        : new MessageScene([[`WAGON ${this.wagons}`, "COUPLED"]], 1.3),
-      2,
-    );
+    const last = this.wagons >= rules.departure.wagonsRequired;
+    const coupled = this.ctx.scene("coupling", {
+      caption: `WAGON ${this.wagons}`,
+      sub: "COUPLED",
+      loopS: last ? LAST_WAGON_S : undefined,
+    });
+    if (!last) this.ctx.push(coupled, 2);
     this.ctx.shake(0.003);
-    if (this.wagons >= rules.departure.wagonsRequired) this.startDeparture();
+    if (last) this.startDeparture(coupled);
   }
 
   private expressEnd(end: "entry" | "exit"): void {
@@ -482,7 +491,7 @@ export class NightMailLogic implements TableLogic {
 
   private onExpress(): void {
     if (this.departureActive || this.connectionActive) {
-      this.jackpot(this.connectionActive ? "CONNECTION JACKPOT" : "EXPRESS JACKPOT");
+      this.jackpot(this.connectionActive ? "CONNECTION JACKPOT" : "EXPRESS JACKPOT", "express-jackpot");
       return;
     }
     const combo = rules.expressCombo;
@@ -494,12 +503,11 @@ export class NightMailLogic implements TableLogic {
     const factor = 2 ** (this.expressStep - 1);
     const points = rules.points.orbit * factor;
     const label = factor > 1 ? `EXPRESS X${factor}` : "EXPRESS RUN";
-    if (this.ctx.scoring.award(points, label) > 0) {
-      const frames = this.ctx.baked("tunnel");
+    const paid = this.ctx.scoring.award(points, label);
+    if (paid > 0) {
+      this.ctx.sfx("combo");
       this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 11, `${label} ${fmtScore(points)}`)
-          : new MessageScene([[label, fmtScore(points)]], 1.2),
+        this.ctx.scene("tunnel", { caption: factor > 1 ? `EXPRESS ×${factor}` : "EXPRESS RUN", value: paid }),
         1,
       );
     }
@@ -507,18 +515,24 @@ export class NightMailLogic implements TableLogic {
 
   /** Mode jackpot: pays, and the Points throw themselves — the shot you
    * just made becomes the other shot (the DEPARTURE/CONNECTION mechanic). */
-  private jackpot(label: string): void {
+  private jackpot(label: string, picture: (typeof JACKPOT_SCENES)[number]): void {
     const value = this.connectionActive ? rules.connection.jackpot : rules.departure.jackpot;
-    this.ctx.scoring.award(value, label);
+    const points = this.ctx.scoring.award(value, label);
     this.blade = this.blade === "main" ? "branch" : "main";
-    this.ctx.sfx("bank");
-    const frames = this.ctx.baked("connection");
-    if (frames && this.connectionActive)
-      this.ctx.push(new BakedDmdScene(frames, 9, `JACKPOT ${fmtScore(value)}`), 2);
-    else this.ctx.push(new MessageScene([[label, fmtScore(value)]], 1.1), 2);
+    this.ctx.sfx("jackpot");
+    const won = this.ctx.scene(this.connectionActive ? "dawn-jackpot" : picture, { caption: "JACKPOT", value: points });
+    this.opening.push(won); // heard of no more if the opening is over
+    this.ctx.push(won, 2); // turned away if it is not
   }
 
-  private startDeparture(): void {
+  /** A mode's opening scenes, ahead of everything but the SIGNAL BOX game. */
+  private open(...scenes: DmdScene[]): void {
+    this.opening = scenes;
+    this.ctx.push(new SequenceScene(scenes), 3);
+  }
+
+  /** `first` is what coupled the last wagon, shown before the train pulls out. */
+  private startDeparture(first: DmdScene): void {
     this.wagons = 0;
     this.departures++;
     this.departureStartTotal = this.ctx.scoring.total;
@@ -532,22 +546,18 @@ export class NightMailLogic implements TableLogic {
     if (released < 2) this.ctx.addBalls?.(2 - released, { x: 0.095, y: 0.375 }, { x: 0.5, y: 1.4 });
     this.ctx.scoring.eclipseFactor = rules.departure.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "departureStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("multiballStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("coupling");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `DEPARTURE  X${rules.departure.scoreFactor}`, 1.0)
-        : new MessageScene(
-            [["DEPARTURE", `ALL SCORES X${rules.departure.scoreFactor}`]],
-            1.5,
-            true,
-          ),
-      3,
-    );
+    const away = this.ctx.scene("departure", {
+      caption: "DEPARTURE",
+      sub: `ALL SCORES ×${rules.departure.scoreFactor}`,
+      loopS: AWAY_S,
+    });
+    this.open(first, away);
   }
 
-  private checkConnectionReady(): void {
+  /** Light THE CONNECTION if all is done, and return the scene that says so. */
+  private checkConnectionReady(): DmdScene | undefined {
     if (
       !this.connectionReady &&
       !this.connectionActive &&
@@ -557,12 +567,10 @@ export class NightMailLogic implements TableLogic {
     ) {
       this.connectionReady = true;
       this.ctx.bus.emit("mode", { kind: "connectionReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(
-        new MessageScene([["THE DAWN TRAIN WAITS", "SHOOT THE SORTING OFFICE"]], 1.6, true),
-        2,
-      );
+      this.ctx.sfx("lit");
+      return this.ctx.scene("connection-ready", { caption: "DAWN TRAIN", sub: "SORTING IS LIT" });
     }
+    return undefined;
   }
 
   private startConnection(): void {
@@ -575,25 +583,20 @@ export class NightMailLogic implements TableLogic {
     this.connectionWasActive = true;
     this.ctx.scoring.eclipseFactor = rules.connection.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "connectionStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("connection");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `THE CONNECTION  X${rules.connection.scoreFactor}`, 1.0)
-        : new MessageScene(
-            [["THE CONNECTION", `ALL SCORES X${rules.connection.scoreFactor}`]],
-            1.5,
-            true,
-          ),
-      3,
+    this.open(
+      this.ctx.scene("connection", {
+        caption: "THE CONNECTION",
+        sub: `ALL SCORES ×${rules.connection.scoreFactor}`,
+      }),
     );
   }
 
   // ─────────────────── SIGNAL BOX (M12 video mode) ───────────────────
-  // Timer-driven: junction i resolves at sbStart + 2.2 + i×1.6 (the first
-  // AFTER the 1.4 s intro card — the player must see the ladder before it
-  // starts judging); the whole mode ends at rules.signalBox.durationS
+  // Timer-driven: junction i resolves at sbStart + BOX_FIRST_S + i × BOX_EVERY_S
+  // (the first after the instructions have gone: the player must see the line
+  // before it starts judging); the whole mode ends at rules.signalBox.durationS
   // regardless of the DMD, so the headless sims (no DotMatrix) release the
   // held ball on schedule.
 
@@ -603,40 +606,45 @@ export class NightMailLogic implements TableLogic {
     this.sbStart = this.now;
     this.sbLever = "left";
     this.sbCleared = 0;
+    this.sbPoints = 0;
+    this.box.thrown = -Infinity;
     const n = rules.signalBox.junctions;
     this.sbRequired = Array.from({ length: n }, () => (Math.random() < 0.5 ? "left" : "right"));
     this.sbResults = Array.from({ length: n }, () => null);
     this.ctx.holdScoop?.("sorting", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        // 21 glyphs max on the second row: 128 dots / 6-per-glyph
-        new MessageScene([["SIGNAL BOX", "FLIPPERS SET THE ROAD"]], 1.4, true),
-        new SignalBoxScene(() => ({
-          active: this.sbActive,
-          progress: Math.min(1, Math.max(0, (this.now - this.sbStart - 2.2) / (1.6 * (rules.signalBox.junctions - 1) + 0.8))),
-          lever: this.sbLever,
-          required: this.sbRequired,
-          results: this.sbResults,
-          cleared: this.sbCleared,
-        })),
-      ]),
+      // pure display: the timers and outcomes are all below
+      this.ctx.scene("box-game", {
+        caption: "SIGNAL BOX",
+        sub: "FLIPPERS SET THE ROAD",
+        live: () => (this.sbActive ? this.boxState() : undefined),
+      }),
       3,
     );
+  }
+
+  private boxState(): SignalBoxState {
+    const { box } = this;
+    box.t = this.now - this.sbStart;
+    box.lever = this.sbLever;
+    box.required = this.sbRequired;
+    box.results = this.sbResults;
+    return box;
   }
 
   private updateSignalBox(): void {
     const t = this.now - this.sbStart;
     for (let i = 0; i < this.sbRequired.length; i++) {
-      if (this.sbResults[i] === null && t >= 2.2 + i * 1.6) {
+      if (this.sbResults[i] === null && t >= BOX_FIRST_S + i * BOX_EVERY_S) {
         const ok = this.sbLever === this.sbRequired[i];
         this.sbResults[i] = ok;
         if (ok) {
           this.sbCleared++;
-          this.ctx.scoring.award(rules.signalBox.junctionValue, "JUNCTION CLEAR");
-          this.ctx.sfx("rollover");
+          this.sbPoints += this.ctx.scoring.award(rules.signalBox.junctionValue, "JUNCTION CLEAR");
+          this.ctx.sfx("hit");
         } else {
-          this.ctx.sfx("target");
+          this.ctx.sfx("miss");
         }
       }
     }
@@ -649,16 +657,23 @@ export class NightMailLogic implements TableLogic {
     if (abandoned) return;
     const all = this.sbCleared === this.sbRequired.length;
     if (all && rules.signalBox.clearAllWagon) {
-      this.ctx.push(
-        new MessageScene([["ALL SIGNALS CLEAR", "WAGON COUPLED"]], 1.5, true),
-        3,
-      );
       this.lockLit = false;
       this.wagons++;
-      if (this.wagons >= rules.departure.wagonsRequired) this.startDeparture();
+      const clear = this.ctx.scene("box-clear", {
+        caption: "ALL SIGNALS CLEAR",
+        sub: `WAGON ${this.wagons} COUPLED`,
+        value: this.sbPoints,
+        marks: this.sbResults,
+      });
+      if (this.wagons >= rules.departure.wagonsRequired) this.startDeparture(clear);
+      else this.ctx.push(clear, 3);
     } else {
       this.ctx.push(
-        new MessageScene([[`${this.sbCleared} JUNCTIONS`, "CLEARED"]], 1.3),
+        this.ctx.scene("box-done", {
+          caption: `${this.sbCleared || "NO"} ROAD${this.sbCleared === 1 ? "" : "S"} CLEAR`,
+          value: this.sbPoints || undefined,
+          marks: this.sbResults,
+        }),
         3,
       );
     }
@@ -669,8 +684,42 @@ export class NightMailLogic implements TableLogic {
     if (this.connectionActive) return `CONNECTION ${Math.ceil(this.connectionUntil - this.now)}`;
     if (this.connectionReady) return "SHOOT THE SORTING";
     if (this.departureActive) return `DEPARTURE ${Math.ceil(this.departureUntil - this.now)}`;
-    const letters = ["M", "A", "I", "L"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
+    if (this.now - this.thrownAt < ROAD_NEWS_S) return `ROAD SET  ${this.roadName()}`;
+    const letters = ["M", "A", "I", "L"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
     return `${letters}  WAGONS ${this.wagons}/${rules.departure.wagonsRequired}`;
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus). */
+  dmdMode(): DmdMode | undefined {
+    if (this.connectionActive) {
+      return {
+        title: "CONNECTION",
+        left: this.connectionUntil - this.now,
+        total: rules.connection.durationS,
+        value: this.ctx.scoring.payout(rules.connection.jackpot),
+        label: this.road(),
+      };
+    }
+    if (this.connectionReady) return undefined; // the ticker says where to shoot
+    if (this.departureActive) {
+      return {
+        title: "DEPARTURE",
+        left: this.departureUntil - this.now,
+        total: rules.departure.durationS,
+        value: this.ctx.scoring.payout(rules.departure.jackpot),
+        label: this.road(),
+      };
+    }
+    return undefined;
+  }
+
+  private roadName(): string {
+    return this.blade === "main" ? "MAIN LINE" : "BRANCH";
+  }
+
+  /** The jackpot shot the points are set for: every jackpot throws them. */
+  private road(): string {
+    return this.blade === "main" ? "EXPRESS" : "BRANCH";
   }
 
   /** Both-flipper progress readout (DMD pass). */

@@ -245,12 +245,14 @@
   --paint-thunderhead-bruised-teal: #2a8c98; /* open sea and the sky under the cloud base */
   --paint-thunderhead-circuit-teal: #1a6a7c; /* orbit track; near shades in the dial faces and launch lane */
 
-  /* DMD — amber plasma, 4 brightness levels + off */
-  --dmd-hi: #ffe29a; /* level 3 core */
-  --dmd-lit: #ffb637; /* level 3 */
-  --dmd-mid: #c4671b; /* level 2 */
-  --dmd-dim: #4a2410; /* level 1 */
-  --dmd-off: #1a0e08; /* unlit dot */
+  /* DMD: amber plasma, 16 levels. These are the stops; the levels between
+     them are mixed in src/render/dmd/DotMatrix.ts */
+  --dmd-hot: #fff0be; /* level 15 */
+  --dmd-hi: #ffd066; /* level 14 */
+  --dmd-lit: #ffa82c; /* level 12 */
+  --dmd-mid: #b45a18; /* level 8 */
+  --dmd-dim: #5a2a10; /* level 4 */
+  --dmd-off: #1a0e08; /* level 0, an unlit dot */
   --dmd-bg: #0f0805; /* panel glass */
 
   /* debug overlay — engineering only, never in shipped art */

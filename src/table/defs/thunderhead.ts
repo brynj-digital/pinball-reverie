@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { ThunderheadLogic } from "../../game/thunderhead";
@@ -148,17 +149,14 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const THUNDERHEAD_SPEC: TableSpec = {
-  id: "thunderhead",
-  name: "THUNDERHEAD",
-  tagline: "HOLDING STATION",
+  ...CATALOGUE.thunderhead,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new ThunderheadLogic(ctx),
   attractTips: [
-    ["CHARGE THE CELLS", "THE STORM COMES ABOARD"],
+    ["CHARGE THE CELLS", "THE STORM COMES IN"],
     ["RIDE THE ROUTE", "BANK THE STRIKES"],
   ],
-  highScoreKey: "pinball-highscores-thunderhead-v1",
   // storm iron rails, chrome rigging; storm-yellow glass + accents
   // (stratus/yellow tokens — STYLE-GUIDE §2, amended with the master art)
   theme: {
@@ -169,3 +167,5 @@ export const THUNDERHEAD_SPEC: TableSpec = {
     accentDeep: 0x9fa02c,
   },
 };
+
+export default THUNDERHEAD_SPEC;

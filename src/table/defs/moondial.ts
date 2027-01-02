@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { MoondialLogic } from "../../game/moondial";
@@ -99,18 +100,14 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const MOONDIAL_SPEC: TableSpec = {
-  id: "moondial",
-  name: "MOONDIAL",
-  tagline: "A NIGHT OBSERVATORY",
+  ...CATALOGUE.moondial,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new MoondialLogic(ctx),
-  // pre-M10 key, kept so existing players' scores survive the multi-table move
   attractTips: [
     ["SPOT SIGHTINGS", "AT THE TELESCOPE"],
     ["BANKS + ORBITS", "LIGHT THE ECLIPSE"],
   ],
-  highScoreKey: "pinball-highscores-v2",
   // steel + chrome, dayglo glass; violet element lamps (the Reverie signature)
   theme: {
     rail3d: 0xaebcd0,
@@ -120,3 +117,5 @@ export const MOONDIAL_SPEC: TableSpec = {
     accentDeep: 0x4e37a8,
   },
 };
+
+export default MOONDIAL_SPEC;

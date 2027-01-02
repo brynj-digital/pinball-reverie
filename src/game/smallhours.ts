@@ -1,61 +1,84 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import type { Cut } from "../render/dmd/cuts";
+import { fmtScore, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/smallhours/rules.json";
 
 /** Entry→exit (either direction) within this window counts as a City Sweep. */
 const SWEEP_PAIR_WINDOW = 3.5;
 const LANE_IDS = ["1", "2", "3", "4"] as const;
 
-/**
- * REQUEST SHOW — the DMD video mode (the SIGNAL BOX pattern). Pure display:
- * SmallHoursLogic owns every timer and outcome (the headless sims have no
- * DMD, so the mode must resolve without this scene ever updating). The
- * scene draws the groove, the five requests, the needle, and the cue lever.
- */
-class RequestShowScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      progress: number; // 0..1 across the groove
-      lever: "left" | "right";
-      required: ("left" | "right")[];
-      results: (boolean | null)[]; // per request, null = not reached yet
-      cleared: number;
-    },
-  ) {}
+/** REQUEST SHOW: seconds to the first needle drop, and between them. The first
+ * leaves time to read the instructions. */
+const REQUEST_FIRST_S = 2.2;
+const REQUEST_EVERY_S = 1.6;
+/** What each rung of the phone ladder looks like on the display. */
+const PHONE_SCENES = ["request", "shoutout", "dedication", "bside"];
+/** Seconds on the display for a scene that shares its moment with another: each
+ * can still be read, and the pair runs little longer than one of them. */
+const PAIRED_S = { hour: 1.2, caller: 0.95, played: 1.2, onAir: 1.75, showOver: 1.65, chorusReady: 1.6 };
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    // NB: text/set take dot LEVELS 0-4 (dim -> hi), not font sizes — level 1
-    // is near-black on the smoked glass; keep everything readable at 2+
-    // (the SIGNAL BOX shipped that way once and read as a dead panel)
-    dmd.centerText("REQUEST SHOW", 0, 3);
-    // the groove: a dotted line with 5 requests; the needle is a 3-dot block
-    const y = 16;
-    for (let x = 6; x < 122; x += 2) dmd.set(x, y, 2);
-    const n = s.required.length;
-    for (let i = 0; i < n; i++) {
-      const jx = 14 + Math.round((i * 100) / (n - 1));
-      const res = s.results[i];
-      // request glyph: side A cued up (left) or side B cued down (right);
-      // brightness shows the outcome once the needle has passed
-      const lv = res === null ? 3 : res ? 4 : 1;
-      const dir = s.required[i] === "left" ? -1 : 1;
-      for (let k = 0; k <= 3; k++) dmd.set(jx + k, y + k * dir, lv);
-    }
-    const nx = 6 + Math.round(s.progress * 112);
-    for (let k = -2; k <= 2; k++) dmd.set(nx + k, y - 5, 4);
-    dmd.set(nx + 3, y - 5, 2); // the stylus tip
-    // the cued side as a bright letter at the left edge — flipper presses
-    // must visibly DO something or the whole hold reads as a hang
-    dmd.text(s.lever === "left" ? "A" : "B", 1, s.lever === "left" ? 7 : 19, 4);
-    dmd.centerText(`CUE SIDE ${s.lever === "left" ? "A" : "B"}  ${s.cleared} RIGHT`, 25, 3);
-    return false;
+/**
+ * The scenes on the display now, and the ones waiting behind them. Awards come
+ * in bursts here (a launch tunes the dial and then finishes the sweep, a ride
+ * falls through the lanes), and a scene pushed over another is the only one of
+ * the two that can be read.
+ */
+class Reel implements DmdScene {
+  exit: Cut | undefined;
+  private scenes: DmdScene[] = [];
+  private seen: number;
+
+  constructor(private clock: () => number) {
+    this.seen = clock();
   }
+
+  get enter(): Cut | undefined {
+    return this.scenes[0]?.enter;
+  }
+
+  /** False once it is over, or something else has taken the panel from it. */
+  get playing(): boolean {
+    return this.scenes.length > 0 && this.clock() - this.seen < 0.25;
+  }
+
+  /** At most two wait, so a run of jackpots never falls far behind the ball. */
+  add(scene: DmdScene): void {
+    if (this.scenes.length > 2) this.scenes.splice(1, 1);
+    this.scenes.push(scene);
+  }
+
+  invalidate(): void {
+    this.scenes[0]?.invalidate?.();
+  }
+
+  update(...[dt, dmd]: Parameters<DmdScene["update"]>): boolean {
+    this.seen = this.clock();
+    while (this.scenes.length) {
+      if (!this.scenes[0].update(dt, dmd)) return false;
+      this.exit = this.scenes[0].exit;
+      this.scenes.shift();
+      if (this.scenes.length) dmd.cut(this.scenes[0].enter ?? "wipe");
+    }
+    return true;
+  }
+}
+
+/** REQUEST SHOW as the display sees it, asked for every frame. */
+export interface RequestState {
+  /** Seconds into the mode. */
+  t: number;
+  /** When the first request is judged, and how far apart they are. */
+  first: number;
+  every: number;
+  /** The side that is cued right now, and how long it has been. */
+  lever: "left" | "right";
+  flipped: number;
+  required: readonly ("left" | "right")[];
+  /** Per request: null until the needle drops on it. */
+  results: readonly (boolean | null)[];
+  /** What the right ones have paid so far. */
+  points: number;
 }
 
 /**
@@ -141,11 +164,18 @@ export class SmallHoursLogic implements TableLogic {
   private rsRequired: ("left" | "right")[] = [];
   private rsResults: (boolean | null)[] = [];
   private rsCleared = 0;
+  private rsPoints = 0;
+  private rsFlippedAt = 0;
+  /** One object, handed to the display every frame while the mode runs. */
+  private readonly request: RequestState = {
+    t: 0, first: REQUEST_FIRST_S, every: REQUEST_EVERY_S, lever: "left", flipped: 0, required: [], results: [], points: 0,
+  };
   // dead air
   private daArmed = false;
   private daLastScoreAt = 0;
   private daWarned = false;
   private daNextLossAt = 0;
+  private reel: Reel | undefined;
 
   constructor(private ctx: TableLogicCtx) {
     ctx.bus.on("sensor", ({ kind }) => {
@@ -166,20 +196,14 @@ export class SmallHoursLogic implements TableLogic {
       this.spins++;
       if (this.spins >= rules.dial.spinsToTune) {
         this.tuned = true;
-        this.ctx.sfx("multiplier");
-        const frames = this.ctx.baked("dial");
-        this.ctx.push(
-          frames
-            ? new BakedDmdScene(frames, 9, "TUNED IN")
-            : new MessageScene([["TUNED IN", "RIDE THE AERIAL"]], 1.3, true),
-          1,
-        );
+        this.ctx.sfx("lit");
+        this.show(1, this.ctx.scene("tuned", { caption: "TUNED IN", sub: "RIDE THE AERIAL" }));
       }
     });
     ctx.bus.on("bankComplete", () => {
       if (this.ctx.scoring.muted) return;
       this.callerLit = true;
-      this.ctx.push(new MessageScene([["FADERS UP", "CALLER IS LIT"]], 1.3), 1);
+      this.show(1, this.ctx.scene("faders", { caption: "FADERS UP", sub: "CALLER IS LIT" }));
     });
     // dead air runs on the score clock: any points reset (and arm) it
     ctx.bus.on("score", () => {
@@ -197,6 +221,26 @@ export class SmallHoursLogic implements TableLogic {
     return this.now < this.chorusUntil;
   }
 
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    if (this.chorusActive) return "wizard";
+    return this.onAirActive ? "multiball" : this.rsActive ? "mode" : "main";
+  }
+
+  /** How near the dawn is. */
+  intensity(): number {
+    return this.chorusReady ? 1 : (this.hour / rules.clock.hours.length) * 0.9;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, Math.max(this.chorusUntil, this.onAirUntil) - this.now);
+  }
+
+  /** The record deck drives the music: in dead air it runs down, in cents. */
+  musicBend(): number {
+    return this.daWarned ? -90 : 0;
+  }
+
   update(dt: number): void {
     this.now += dt;
     if (this.rsActive) this.updateRequestShow();
@@ -205,36 +249,32 @@ export class SmallHoursLogic implements TableLogic {
       this.onAirWasActive = false;
       if (!this.chorusActive) this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "onairEnd" });
-      this.ctx.push(
-        new MessageScene(
-          [
-            ["AND THAT IS THE SHOW", "STAY TUNED"],
-            ["ON AIR TOTAL", fmtScore(this.ctx.scoring.total - this.onAirStartTotal)],
-          ],
-          1.4,
-        ),
-        2,
-      );
-      this.checkChorusReady();
+      const ready = this.checkChorusReady();
+      const over = this.ctx.scene("show-over", {
+        caption: "THAT IS THE SHOW",
+        sub: "ON AIR TOTAL",
+        value: this.ctx.scoring.total - this.onAirStartTotal,
+        loopS: ready && PAIRED_S.showOver,
+      });
+      this.show(2, over, ready);
     }
     if (this.chorusWasActive && !this.chorusActive) {
       this.chorusWasActive = false;
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "chorusEnd" });
-      this.ctx.push(
-        new MessageScene(
-          [
-            ["THE CITY WOKE", "WITH THE RADIO ON"],
-            ["DAWN CHORUS TOTAL", fmtScore(this.ctx.scoring.total - this.chorusStartTotal)],
-          ],
-          1.6,
-        ),
+      this.show(
         2,
+        this.ctx.scene("chorus-over", {
+          caption: "THE CITY WOKE",
+          sub: "DAWN CHORUS TOTAL",
+          value: this.ctx.scoring.total - this.chorusStartTotal,
+        }),
       );
     }
   }
 
   endBall(): void {
+    this.reel = undefined;
     this.skillUsed = false;
     this.sweepStep = 0;
     this.lastSweepAt = -Infinity;
@@ -288,15 +328,29 @@ export class SmallHoursLogic implements TableLogic {
       this.ctx.scoring.multiplier = Math.min(this.hour + 1, C.maxMultiplier);
       this.generatorLit = true;
       this.ctx.sfx("multiplier");
-      const caption = `${C.hours[this.hour - 1]}  X${this.ctx.scoring.multiplier}`;
-      this.ctx.push(new MessageScene([[caption, this.dawn ? "DAWN IS COMING" : "THE NIGHT ROLLS ON"]], 1.4, true), 2);
-      this.checkChorusReady();
+      const ready = this.checkChorusReady();
+      const hour = this.ctx.scene("hour", {
+        caption: `${C.hours[this.hour - 1]} ×${this.ctx.scoring.multiplier}`,
+        sub: this.dawn ? "DAWN IS NEAR" : "KICKBACK LIT",
+        marks: C.hours.map((_, i) => i < this.hour),
+        loopS: ready && PAIRED_S.hour,
+      });
+      this.show(2, hour, ready);
     }
+  }
+
+  /** Put scenes on the display in the order they came, behind any of this
+   * table's that is still playing. Only a mode (priority 3) does not wait. */
+  private show(priority: number, ...scenes: (DmdScene | undefined)[]): void {
+    if (priority > 2 || !this.reel?.playing) this.reel = new Reel(() => this.now);
+    for (const scene of scenes) if (scene) this.reel.add(scene);
+    this.ctx.push(this.reel, priority);
   }
 
   /** Classic lane change: flippers rotate the collected letters. */
   onFlipper(side: "left" | "right"): void {
     if (this.rsActive) {
+      if (this.rsLever !== side) this.rsFlippedAt = this.now;
       this.rsLever = side;
       return;
     }
@@ -344,10 +398,10 @@ export class SmallHoursLogic implements TableLogic {
     else if (id === "switchboard") this.onSwitchboard();
     else if (id === "generator") {
       this.generatorLit = false;
-      this.ctx.push(new MessageScene([["THE GENERATOR", "KICKS THE POWER OVER"]], 1.2), 2);
+      this.show(2, this.ctx.scene("generator", { caption: "GENERATOR", sub: "KICKS IN" }));
     } else if (id === "sidedoor") {
       this.sidedoorLit = false;
-      this.ctx.push(new MessageScene([["THE SIDE DOOR", "DOWN THE BACK STAIRS"]], 1.2), 2);
+      this.show(2, this.ctx.scene("side-door", { caption: "THE SIDE DOOR", sub: "OUT ON THE LEFT" }));
     }
   }
 
@@ -364,8 +418,8 @@ export class SmallHoursLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "NIGHT OWLS");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["NIGHT OWLS", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    this.show(2, this.ctx.scene("night-owls", { caption: "NIGHT OWLS", value: points }));
   }
 
   /** A completed Aerial Run ride: SIGNAL, or the tuned SIGNAL BOOST. */
@@ -381,21 +435,18 @@ export class SmallHoursLogic implements TableLogic {
       this.boosts++;
       const step = Math.max(1, this.sweepStep);
       const points = rules.dial.boostPoints * step;
-      this.ctx.scoring.award(points, step > 1 ? `BOOST X${step}` : "SIGNAL BOOST");
+      this.ctx.sfx("awardBig");
+      const paid = this.ctx.scoring.award(points, step > 1 ? `BOOST X${step}` : "SIGNAL BOOST");
       this.ctx.scoring.bonusUnits += rules.dial.bonusUnit;
       this.phoneIdx = (this.phoneIdx + 1) % rules.phone.items.length; // spots a rung
-      const frames = this.ctx.baked("mast");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 10, `SIGNAL BOOST ${fmtScore(points)}`)
-          : new MessageScene([["SIGNAL BOOST", fmtScore(points)]], 1.4),
-        2,
-      );
-      this.checkChorusReady();
+      const boost = this.ctx.scene("signal-boost", { caption: step > 1 ? `BOOST ×${step}` : "SIGNAL BOOST", value: paid });
+      this.show(2, boost, this.checkChorusReady());
       return;
     }
-    this.ctx.scoring.award(rules.aerial.points, "AERIAL RUN");
+    this.ctx.sfx("rampComplete");
+    const points = this.ctx.scoring.award(rules.aerial.points, "AERIAL RUN");
     this.ctx.scoring.bonusUnits += rules.aerial.bonusUnit;
+    this.show(1, this.ctx.scene("aerial", { caption: "AERIAL RUN", value: points }));
   }
 
   /** Phone capture: wizard start > video mode > the request ladder. */
@@ -412,28 +463,23 @@ export class SmallHoursLogic implements TableLogic {
     }
     const P = rules.phone;
     const item = P.items[this.phoneIdx];
+    const picture = PHONE_SCENES[this.phoneIdx] ?? "request";
     const bside = this.phoneIdx === P.items.length - 1;
     this.phoneIdx = (this.phoneIdx + 1) % P.items.length;
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(item.points, item.name);
     this.ctx.scoring.bonusUnits += P.bonusUnit;
+    let next: DmdScene | undefined;
     if (bside) {
       const C = rules.clock;
       this.hour = Math.min(this.hour + 1, C.hours.length);
       if (this.hour === C.hours.length) this.dawn = true;
       this.ctx.scoring.multiplier = Math.min(this.hour + 1, C.maxMultiplier);
       this.requestShowLit = true;
-      this.checkChorusReady();
+      // the chorus comes first at the phone, so it is the one to announce
+      next = this.checkChorusReady() ?? this.ctx.scene("request-lit", { caption: "REQUEST SHOW", sub: "PHONE IS LIT" });
     }
-    const frames = this.ctx.baked("caller");
-    const reveal = frames
-      ? new BakedDmdScene(frames, 8, `${item.name} ${fmtScore(points)}`)
-      : new MessageScene([[item.name, fmtScore(points)]], 1.6, true);
-    this.ctx.push(
-      bside
-        ? new SequenceScene([reveal, new MessageScene([["REQUEST SHOW", "IS LIT"]], 1.0, true)])
-        : reveal,
-      2,
-    );
+    this.show(2, this.ctx.scene(picture, { caption: item.name, value: points }), next);
   }
 
   /** A lit switchboard arrival: a caller on hold (or CALLER JACKPOT).
@@ -453,15 +499,16 @@ export class SmallHoursLogic implements TableLogic {
       const berth = { x: 0.132, y: 0.335 - 0.03 * (this.callers - 1) };
       this.ctx.lockBall?.("switchboard", berth);
     }
-    const frames = this.ctx.baked("caller");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 9, `CALLER ${this.callers} ON HOLD`)
-        : new MessageScene([[`CALLER ${this.callers}`, "ON HOLD"]], 1.3),
-      2,
-    );
+    const full = this.callers >= rules.onAir.callersRequired;
+    const caller = this.ctx.scene("caller", {
+      caption: `CALLER ${this.callers}`,
+      sub: "ON HOLD",
+      marks: Array.from({ length: rules.onAir.callersRequired }, (_, i) => i < this.callers),
+      loopS: full ? PAIRED_S.caller : undefined,
+    });
     this.ctx.shake(0.003);
-    if (this.callers >= rules.onAir.callersRequired) this.startOnAir();
+    if (full) this.startOnAir(caller);
+    else this.show(2, caller);
   }
 
   private sweepEnd(end: "entry" | "exit"): void {
@@ -488,14 +535,10 @@ export class SmallHoursLogic implements TableLogic {
     const factor = 2 ** (this.sweepStep - 1);
     const points = rules.points.orbit * factor;
     const label = factor > 1 ? `SWEEP X${factor}` : "CITY SWEEP";
-    if (this.ctx.scoring.award(points, label) > 0) {
-      const frames = this.ctx.baked("mast");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 11, `${label} ${fmtScore(points)}`)
-          : new MessageScene([[label, fmtScore(points)]], 1.2),
-        1,
-      );
+    const paid = this.ctx.scoring.award(points, label);
+    if (paid > 0) {
+      this.ctx.sfx("combo");
+      this.show(1, this.ctx.scene("sweep", { caption: factor > 1 ? `SWEEP ×${factor}` : "CITY SWEEP", value: paid }));
     }
   }
 
@@ -503,9 +546,10 @@ export class SmallHoursLogic implements TableLogic {
    * a clean segue is the whole craft of the small hours. */
   private jackpot(label: string, shot: "aerial" | "sweep" | null): void {
     const value = this.chorusActive ? rules.dawnChorus.jackpot : rules.onAir.jackpot;
-    this.ctx.scoring.award(value, label);
-    this.ctx.sfx("bank");
+    const paid = this.ctx.scoring.award(value, label);
+    this.ctx.sfx("jackpot");
     let segue = false;
+    let bonus = 0;
     if (shot) {
       segue =
         this.lastJackpotShot !== null &&
@@ -513,22 +557,20 @@ export class SmallHoursLogic implements TableLogic {
         this.now - this.lastJackpotAt < rules.onAir.segueS;
       this.lastJackpotShot = shot;
       this.lastJackpotAt = this.now;
-      if (segue) this.ctx.scoring.award(rules.onAir.segueBonus, "PERFECT SEGUE");
+      if (segue) {
+        bonus = this.ctx.scoring.award(rules.onAir.segueBonus, "PERFECT SEGUE");
+        this.ctx.sfx("superJackpot");
+      }
     }
-    const frames = this.ctx.baked("mast");
-    if (segue) {
-      this.ctx.push(
-        new MessageScene([["PERFECT SEGUE", fmtScore(rules.onAir.segueBonus)]], 1.2, true),
-        2,
-      );
-    } else if (frames) {
-      this.ctx.push(new BakedDmdScene(frames, 9, `${label} ${fmtScore(value)}`), 2);
-    } else {
-      this.ctx.push(new MessageScene([[label, fmtScore(value)]], 1.1), 2);
-    }
+    // one scene for the shot, so a segue shows both of its awards together
+    if (segue) this.show(2, this.ctx.scene("segue", { caption: "PERFECT SEGUE", value: paid + bonus }));
+    else if (shot === "aerial") this.show(2, this.ctx.scene("aerial-jackpot", { caption: label, value: paid }));
+    else if (shot === "sweep") this.show(2, this.ctx.scene("sweep-jackpot", { caption: label, value: paid }));
+    else this.show(2, this.ctx.scene("caller-jackpot", { caption: label, value: paid }));
   }
 
-  private startOnAir(): void {
+  /** `cause` is the scene for whatever filled the last line: it plays first. */
+  private startOnAir(cause: DmdScene): void {
     this.callers = 0;
     this.onAirs++;
     this.onAirStartTotal = this.ctx.scoring.total;
@@ -543,18 +585,19 @@ export class SmallHoursLogic implements TableLogic {
     if (released < 2) this.ctx.addBalls?.(2 - released, { x: 0.132, y: 0.4 }, { x: 0.5, y: 1.2 });
     this.ctx.scoring.eclipseFactor = rules.onAir.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "onairStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("multiballStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("onair");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `ON AIR  X${rules.onAir.scoreFactor}`, 1.0)
-        : new MessageScene([["ON AIR", `ALL SCORES X${rules.onAir.scoreFactor}`]], 1.5, true),
-      3,
-    );
+    const sign = this.ctx.scene("on-air", {
+      caption: "ON AIR",
+      sub: `ALL SCORES ×${rules.onAir.scoreFactor}`,
+      loopS: PAIRED_S.onAir,
+    });
+    this.show(3, cause, sign);
   }
 
-  private checkChorusReady(): void {
+  /** Lights THE DAWN CHORUS when all three parts are in. Returns its scene, to
+   * be shown after whatever brought the last one. */
+  private checkChorusReady(): DmdScene | undefined {
     if (
       !this.chorusReady &&
       !this.chorusActive &&
@@ -564,12 +607,10 @@ export class SmallHoursLogic implements TableLogic {
     ) {
       this.chorusReady = true;
       this.ctx.bus.emit("mode", { kind: "chorusReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(
-        new MessageScene([["THE SUN IS COMING UP", "ANSWER THE PHONE"]], 1.6, true),
-        2,
-      );
+      this.ctx.sfx("lit");
+      return this.ctx.scene("chorus-ready", { caption: "DAWN BREAKS", sub: "ANSWER THE PHONE", loopS: PAIRED_S.chorusReady });
     }
+    return undefined;
   }
 
   private startChorus(): void {
@@ -583,19 +624,9 @@ export class SmallHoursLogic implements TableLogic {
     this.lastJackpotShot = null;
     this.ctx.scoring.eclipseFactor = rules.dawnChorus.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "chorusStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("dawn");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `THE DAWN CHORUS  X${rules.dawnChorus.scoreFactor}`, 1.0)
-        : new MessageScene(
-            [["THE DAWN CHORUS", `ALL SCORES X${rules.dawnChorus.scoreFactor}`]],
-            1.5,
-            true,
-          ),
-      3,
-    );
+    this.show(3, this.ctx.scene("chorus", { caption: "DAWN CHORUS", sub: `ALL SCORES ×${rules.dawnChorus.scoreFactor}` }));
   }
 
   // ─────────────────── DEAD AIR ───────────────────
@@ -611,32 +642,23 @@ export class SmallHoursLogic implements TableLogic {
       this.daWarned = true;
       this.daNextLossAt = this.daLastScoreAt + DA.warnS + DA.drainS;
       this.ctx.sfx("warning");
-      const frames = this.ctx.baked("static");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 10, "DEAD AIR")
-          : new MessageScene([["DEAD AIR", "SAY SOMETHING"]], 1.3, true),
-        2,
-      );
+      this.show(2, this.ctx.scene("dead-air", { caption: "DEAD AIR", sub: "SAY SOMETHING" }));
     }
     if (this.daWarned && this.now >= this.daNextLossAt) {
       this.daNextLossAt += DA.drainS;
       const loss = Math.floor(this.ctx.scoring.bonusUnits * DA.lossFraction);
       if (loss > 0) {
         this.ctx.scoring.bonusUnits -= loss;
-        this.ctx.sfx("target");
-        this.ctx.push(
-          new MessageScene([[`${fmtScore(loss)} LISTENERS`, "TUNED OUT"]], 1.2),
-          1,
-        );
+        this.ctx.sfx("miss");
+        this.show(1, this.ctx.scene("tuned-out", { caption: `${fmtScore(loss)} LISTENERS`, sub: "TUNED OUT" }));
       }
     }
   }
 
   // ─────────────────── REQUEST SHOW (video mode) ───────────────────
-  // Timer-driven: request i resolves at rsStart + 2.2 + i×1.6 (the first
-  // AFTER the 1.4 s intro card — the player must see the groove before it
-  // starts judging); the whole mode ends at rules.requestShow.durationS
+  // Timer-driven: request i resolves at rsStart + REQUEST_FIRST_S +
+  // i×REQUEST_EVERY_S, on whichever side is cued at that moment (the picture
+  // lands the needle then); the whole mode ends at rules.requestShow.durationS
   // regardless of the DMD, so the headless sims (no DotMatrix) release
   // the held ball on schedule.
 
@@ -650,39 +672,43 @@ export class SmallHoursLogic implements TableLogic {
     this.rsRequired = Array.from({ length: n }, () => (Math.random() < 0.5 ? "left" : "right"));
     this.rsResults = Array.from({ length: n }, () => null);
     this.ctx.holdScoop?.("phone", true);
-    this.ctx.sfx("multiplier");
-    this.ctx.push(
-      new SequenceScene([
-        // 21 glyphs max on the second row: 128 dots / 6-per-glyph
-        new MessageScene([["REQUEST SHOW", "FLIPPERS CUE A AND B"]], 1.4, true),
-        new RequestShowScene(() => ({
-          active: this.rsActive,
-          progress: Math.min(
-            1,
-            Math.max(0, (this.now - this.rsStart - 2.2) / (1.6 * (rules.requestShow.requests - 1) + 0.8)),
-          ),
-          lever: this.rsLever,
-          required: this.rsRequired,
-          results: this.rsResults,
-          cleared: this.rsCleared,
-        })),
-      ]),
+    this.ctx.sfx("modeStart");
+    this.rsPoints = 0;
+    this.rsFlippedAt = this.now - 1;
+    this.show(
       3,
+      // pure display: the timers and outcomes are all below
+      this.ctx.scene("request-game", {
+        caption: "REQUEST SHOW",
+        sub: "FLIPPERS CUE A AND B",
+        live: () => (this.rsActive ? this.requestState() : undefined),
+      }),
     );
+  }
+
+  private requestState(): RequestState {
+    const { request } = this;
+    request.t = this.now - this.rsStart;
+    request.lever = this.rsLever;
+    request.flipped = this.now - this.rsFlippedAt;
+    request.required = this.rsRequired;
+    request.results = this.rsResults;
+    request.points = this.rsPoints;
+    return request;
   }
 
   private updateRequestShow(): void {
     const t = this.now - this.rsStart;
     for (let i = 0; i < this.rsRequired.length; i++) {
-      if (this.rsResults[i] === null && t >= 2.2 + i * 1.6) {
+      if (this.rsResults[i] === null && t >= REQUEST_FIRST_S + i * REQUEST_EVERY_S) {
         const ok = this.rsLever === this.rsRequired[i];
         this.rsResults[i] = ok;
         if (ok) {
           this.rsCleared++;
-          this.ctx.scoring.award(rules.requestShow.requestValue, "RIGHT SIDE");
-          this.ctx.sfx("rollover");
+          this.rsPoints += this.ctx.scoring.award(rules.requestShow.requestValue, "RIGHT SIDE");
+          this.ctx.sfx("hit");
         } else {
-          this.ctx.sfx("target");
+          this.ctx.sfx("miss");
         }
       }
     }
@@ -694,14 +720,21 @@ export class SmallHoursLogic implements TableLogic {
     this.ctx.holdScoop?.("phone", false);
     if (abandoned) return;
     const all = this.rsCleared === this.rsRequired.length;
-    if (all && rules.requestShow.clearAllCaller) {
-      this.ctx.push(new MessageScene([["EVERY CUE CLEAN", "CALLER ON THE LINE"]], 1.5, true), 3);
+    const joins = all && rules.requestShow.clearAllCaller;
+    const full = joins && this.callers + 1 >= rules.onAir.callersRequired;
+    const played = this.ctx.scene("played", {
+      caption: all ? "EVERY CUE CLEAN" : this.rsCleared ? `${this.rsCleared} PLAYED RIGHT` : "NONE RIGHT",
+      sub: joins && !full ? "CALLER ON HOLD" : "",
+      value: this.rsPoints || undefined,
+      marks: this.rsResults,
+      loopS: full ? PAIRED_S.played : undefined,
+    });
+    if (joins) {
       this.callerLit = false;
       this.callers++;
-      if (this.callers >= rules.onAir.callersRequired) this.startOnAir();
-    } else {
-      this.ctx.push(new MessageScene([[`${this.rsCleared} REQUESTS`, "PLAYED RIGHT"]], 1.3), 3);
     }
+    if (full) this.startOnAir(played);
+    else this.show(3, played);
   }
 
   /** Live ticker for the score readout (DMD pass). */
@@ -709,8 +742,41 @@ export class SmallHoursLogic implements TableLogic {
     if (this.chorusActive) return `DAWN CHORUS ${Math.ceil(this.chorusUntil - this.now)}`;
     if (this.chorusReady) return "START AT THE PHONE";
     if (this.onAirActive) return `ON AIR ${Math.ceil(this.onAirUntil - this.now)}`;
-    const letters = ["W", "A", "V", "E"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
+    const letters = ["W", "A", "V", "E"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
     return `${letters}  CALLERS ${this.callers}/${rules.onAir.callersRequired}`;
+  }
+
+  /** While a segue is on, the shot that completes it. */
+  private segueShot(): string | undefined {
+    if (!this.lastJackpotShot || this.now - this.lastJackpotAt >= rules.onAir.segueS) return undefined;
+    return this.lastJackpotShot === "aerial" ? "SWEEP" : "AERIAL";
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus).
+   * For as long as a segue is on it names that shot and both its awards. */
+  dmdMode(): DmdMode | undefined {
+    const segue = this.segueShot();
+    const bonus = segue ? this.ctx.scoring.payout(rules.onAir.segueBonus) : 0;
+    if (this.chorusActive) {
+      return {
+        title: "DAWN CHORUS",
+        left: this.chorusUntil - this.now,
+        total: rules.dawnChorus.durationS,
+        value: this.ctx.scoring.payout(rules.dawnChorus.jackpot) + bonus,
+        label: segue ?? "JACKPOT",
+      };
+    }
+    if (this.chorusReady) return undefined; // the ticker says where to shoot
+    if (this.onAirActive) {
+      return {
+        title: "ON AIR",
+        left: this.onAirUntil - this.now,
+        total: rules.onAir.durationS,
+        value: this.ctx.scoring.payout(rules.onAir.jackpot) + bonus,
+        label: segue ?? "JACKPOT",
+      };
+    }
+    return undefined;
   }
 
   /** Both-flipper progress readout (DMD pass). */

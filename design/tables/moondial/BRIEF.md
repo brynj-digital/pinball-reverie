@@ -14,6 +14,37 @@ the only flat one (no M11 strata) — the "classic" of the lineup by
 design, per the differentiation plan's principle that Moondial keeps its
 unique symmetric bottom rather than importing the shared kit.
 
+## 0. IP note (read first)
+
+Space is where the nearest neighbour lives: Pinball Dreams has a rocket
+launch table (Ignition). Moondial looks at the sky and never goes there.
+
+- **No naming overlap:** nothing launches, counts down, docks or lands. The
+  words are an observer's: sighting, first light, transit, totality.
+- **Original structure:** the sightings list, the moon lanes and the gnomon
+  are our own mechanics, not borrowed rules.
+- **Original art and music:** brass, glass and dusk, never chrome spacecraft;
+  no march or fanfare that recalls a space film, and no theremin.
+
+## Audio direction (2027-01-02)
+
+The pilot for the sampled engine; conventions in STYLE-GUIDE §10. Song:
+"First Light", A minor, 118 BPM, straight (`src/audio/music/moondial.ts`).
+Two figures carry it: the dial (E, C, D, falling to A) and the rise (F E C E in
+3+3+4+6). Nearly every chord of the verse holds an E while the others turn
+round it: the pole star.
+
+- **Sound:** slap bass and drums below, harp, music box and bells above, one
+  singing lead. The bass is deliberately dark: a brighter one crowded the tune.
+- **States:** ready ticks like a clock with the dial only hinted at; ALIGN THE
+  SCOPE is a held breath over a line that sinks by semitones; the eclipse is
+  choir and timpani, then the rise, broad and home in A major. There is no
+  multiball and no super jackpot, so neither has music.
+- **Toward the eclipse:** a flute descant over the verses and a horn line under
+  the chorus come first, then tom answers, then the shimmer.
+- **Effects:** clockwork and lenses. Three domes ring three notes of the chord
+  the tune is on; the telescope swings, clicks and holds.
+
 ## Differentiation pass (2026-07-17)
 
 **THE GNOMON** — the sundial's pointer, made physical: a retractable

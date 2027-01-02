@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { NightMailLogic } from "../../game/nightmail";
@@ -161,9 +162,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const NIGHTMAIL_SPEC: TableSpec = {
-  id: "nightmail",
-  name: "THE NIGHT MAIL",
-  tagline: "RACING THE DAWN",
+  ...CATALOGUE.nightmail,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new NightMailLogic(ctx),
@@ -171,7 +170,6 @@ export const NIGHTMAIL_SPEC: TableSpec = {
     ["THROW THE POINTS", "CATCH THE MAILS"],
     ["COUPLE WAGONS", "MAKE THE CONNECTION"],
   ],
-  highScoreKey: "pinball-highscores-nightmail-v1",
   // wet-slate field walls (smoke-500/300 blend); the incline wireform stays
   // chrome; ramp glass is the dayglo default (STYLE-GUIDE §2)
   theme: {
@@ -184,3 +182,5 @@ export const NIGHTMAIL_SPEC: TableSpec = {
     bumperDeep: 0xb35f0e,
   },
 };
+
+export default NIGHTMAIL_SPEC;

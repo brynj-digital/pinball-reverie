@@ -1148,6 +1148,7 @@ export class Renderer3D implements Renderer {
     this.hudAccum += dt;
     if (this.hudEl && this.hudAccum > 0.25) {
       this.hudAccum = 0;
+      if (snap.dmd) snap.fitDmd?.(snap.dmd.clientWidth * (window.devicePixelRatio || 1));
       const parts: string[] = [];
       if (snap.hudStats) parts.push(`${Math.round(snap.fps)} fps · js ${snap.jsMs.toFixed(1)}ms · 3D`);
       if (snap.hudKeys)

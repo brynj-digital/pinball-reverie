@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { MidwayLogic } from "../../game/midway";
@@ -138,9 +139,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const MIDWAY_SPEC: TableSpec = {
-  id: "midway",
-  name: "MIDNIGHT MIDWAY",
-  tagline: "RIDE EVERYTHING",
+  ...CATALOGUE.midway,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new MidwayLogic(ctx),
@@ -148,7 +147,6 @@ export const MIDWAY_SPEC: TableSpec = {
     ["RIDE EVERYTHING", "PUNCH THE PASS"],
     ["DING THE STRIKER", "FILL THE WHEEL"],
   ],
-  highScoreKey: "pinball-highscores-midway-v1",
   // dusk plum field walls (carnival-500/300 blend); wireforms stay chrome
   theme: {
     rail3d: 0x45215a,
@@ -158,3 +156,5 @@ export const MIDWAY_SPEC: TableSpec = {
     accentDeep: 0xb01860,
   },
 };
+
+export default MIDWAY_SPEC;

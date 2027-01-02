@@ -256,7 +256,7 @@ scoop ladder + wizard mode). Values are tuning guesses, not commitments.
   STRONGBOX 25,000`; the STRONGBOX spots one timetable station. Every
   second STRONGBOX lights **SIGNAL BOX** (video mode).
 - **SIGNAL BOX (DMD video mode):** the scoop holds the ball; on the DMD a
-  train runs left-to-right through a junction ladder and the **flippers
+  train runs through five junctions, seen from the cab, and the **flippers
   pull the levers** — set each set of points before the train reaches it,
   miss and it's a dead end. 5 junctions cleared = jackpot + a coupled
   wagon. Runs on the DmdQueue at top priority; ball ejects on completion.
@@ -308,27 +308,35 @@ signal gantries and the lit goods yard → the exchange apparatus mid-field
 ≤10% neon discipline holds (this is a quiet table); brightness is gas
 lamps, signal aspects, and the lit carriage windows of the train itself.
 
-## 5. DMD scenes (masters in `design/dmd-scenes/`, baked as always)
+## 5. The display
 
-1. **Departure board** — split-flap letters cycling and settling; the idle
-   score surround and every station advance. The DMD is diegetically
-   **the platform departure board** here — the flap cycle is its whole
-   personality.
-2. **The snag** — lineside apparatus POV: hook out, pouch snatched at
-   speed, whip-crack. For every Exchange.
-3. **Coupling** — buffer-view slam, chain drops, `WAGON 2 COUPLED`. Locks
-   and DEPARTURE start.
-4. **Tunnel run** — rails-POV rush into a tunnel mouth, lamp strobe.
-   Express combos and the Loop Line.
-5. **The dawn connection** — two headlamps converge on one platform, steam
-   clears, the guard's flag. THE CONNECTION; worth the most frames. Also
-   the attract-loop closer.
-6. **SIGNAL BOX** — the video-mode scene set: lever frame, junction
-   ladder, the little train. Interactive frames, not a strip (§7 item 6).
+Every event has its own small film, in `src/render/dmd/scenes/nightmail.ts`
+over the sprites in `design/dmd-scenes/nightmail.svg`. Three ideas hold it
+together: the green engine and its headlamp, which opens the show and comes
+back in every big moment; the mails themselves, as bag, letters, stamps and
+pigeonholes; and the platform departure board, whose flaps turn over for each
+station. Night is the ground state (moor, telegraph wires and a far train
+behind the score); DEPARTURE fills it with passing carriage windows, and only
+THE CONNECTION brings the sun up. In a mode the countdown names the jackpot
+road the points are set for, EXPRESS or BRANCH. SIGNAL BOX is seen from the
+cab: the fork reaches the foot of the panel at the instant the rules judge it,
+so what the player sees is the rule.
+
+Nothing the player wins is shown behind something else. The third wagon is
+announced (1.1 s) before DEPARTURE pulls out (1.9 s), in one sequence, whether
+the siding or the SIGNAL BOX coupled it. A jackpot won while a mode is still
+opening joins the end of that sequence; pushed alone it would rank below it and
+be lost. The strongbox shows the bonus multiplier it brings as well as its
+points. Points thrown by a lever are only news, so that scene gives way to any
+award, but the ticker names the road for 3.5 s (ROAD SET BRANCH).
+
+Each DEPARTURE jackpot keeps its own picture under the money: bulbs and rays
+for the Express, lit coaches running by for the branch, two vans buffering up
+to the figures for the coupling.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~132 BPM, driving 12/8** — wheel-clack ostinato bass
+Original brief: **~132 BPM, driving 12/8** — wheel-clack ostinato bass
 (the rhythm IS the train), a lonely two-note whistle motif (bent square
 lead) over it. A rhythmic density layer per timetable station, so the
 train audibly gathers speed as the night goes on; DEPARTURE adds the full
@@ -339,6 +347,25 @@ coupling = iron CLUNK, turntable = low bearing rumble while spinning,
 kickback = steam blast, points = mechanical ka-CHUNK (the most important
 sound on the table — the player must *hear* the setting change), tilt =
 emergency brake screech + the guard's whistle.
+
+**Built (2027-01-02)** for the sampled engine; conventions in STYLE-GUIDE §10.
+Song: "Racing the Dawn", E minor, 132 BPM, 12/8 (`src/audio/music/nightmail.ts`).
+The whistle is two notes, G falling to E, which stay put while the chords pass
+under them; the chorus is that whistle answered from down the valley, led by a
+cornet. When it comes back over the climbing bass, and again in DEPARTURE, the
+cornet answers the whistle upside down and goes up instead. The bass is round and
+dark in every state: a held sub and a thumbed string on one line, with no slap and
+next to nothing above 1.5 kHz. Two rims are the wheels, a steam whistle and an exhaust beat are the
+engine, and where the points are thrown the bar changes from four threes to six
+twos. Strings, horns, toms, an arpeggio with bells and at last a choir join main
+one station at a time. SIGNAL BOX plays one bar to each junction, its bass rising
+by semitones; DEPARTURE gallops; THE CONNECTION turns the G to G sharp and comes
+home in E major, the second time round by way of A minor and B, and the jackpot
+phrase lands there too (A7, B7, E). It is quicker (152) rather than double time, so the tune can
+still be sung. In the effects (`src/audio/palettes/nightmail.ts`) the points
+throw in two parts, lock off and lock home, and everything else makes way. The
+spinner is a small dry tick that stays under the music however long it runs, and
+awards, big awards and jackpots are each louder than the last.
 
 ## 7. Engine requirements & cut line
 

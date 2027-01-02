@@ -70,6 +70,19 @@ kinetic, and warm-lit-in-the-dark. Same night, other side of the horizon:
 the surface swell at the top of the playfield sits under the same moon
 Moondial is watching.
 
+## 0. IP note (read first)
+
+Deep water and sea monsters are old and belong to nobody, but other machines
+and films have used them, so the execution is ours:
+
+- **No borrowed names or creatures:** the leviathan is the biblical one, never
+  a named film or game monster; no shark with a two-note theme, no submarine
+  or captain from a book or a film.
+- **Original structure:** the depth gauge, the winch and habitrail circuit, the
+  haul ladder and the L-O-C-K airlock are our own mechanics.
+- **Original art and music:** a working salvage dive, in verdigris and lamp
+  light. The sonar ping is a single plain tone, not a quotation.
+
 ## 1. The three strata (height without 3D physics)
 
 Physics stays planar (plan §7). Height is a **collision-layer + render**
@@ -205,26 +218,55 @@ Art gradient down the table: moonlit swell → sunlit water → twilight zone �
 bioluminescent abyss → the wreck at the slings. Printed-art desaturation,
 key light, and ink rules per the guide as usual.
 
-## 5. DMD scenes (masters in `design/dmd-scenes/`, baked as always)
+## 5. Display (sheet in `design/dmd-scenes/tidebreaker.svg`, scenes in `src/render/dmd/scenes/tidebreaker.ts`)
 
-1. **Descent ticker** — depth gauge counting down between events.
-2. **Winch haul** — crate rising on a cable, for spinner rips and hauls.
-3. **Airlock cycle** — hatch wheel spin, bolts lighting.
-4. **Sonar ping** — expanding circle wipe; doubles as mode-start transition.
-5. **Leviathan pass** — a tail, then an eye, past the dive-bell porthole;
-   never the whole creature. Worth the most frames.
-
-The amber DMD reads as a sonar/instrument display here — it is diegetically
-the dive bell's console.
+The amber display is the diving bell's console, so everything on it is seen by
+lamplight or by sonar. Every event has its own scene: the sonar boat for the
+skill shot, the depth gauge, the airlock's handwheel, the winch, the trench (the
+ball falling between two walls of stepped rock and weed) and its gutter, and the
+ballast hatch, which blows off and sends the bell up to the surface. Each
+salvage haul has one too: the captain's safe opens on a combination dial, 17, 42,
+08. Leviathan is only ever seen in parts (head, flank, teeth, tail) until it goes for
+the ball at each jackpot. SOMETHING STIRS is its shadow, lit along the side,
+passing over a shoal that bolts; the eye is kept for the title and for LEVIATHAN
+itself, where the countdown sits in its pupil. Behind the score the bell goes
+down past the light, and now and then something longer goes by. At the end of
+the game its chain parts, and it settles on the bottom with its lamp still lit.
+SONAR SWEEP is drawn so that it can be played by eye: salvage drifts in from
+the right at a steady speed, the lit curtain is exactly as wide as the time in
+which a flip counts, and the judgement falls as the leading edge reaches the
+curtain's far side.
 
 ## 6. Audio direction
 
-ChipMusic brief: sparse low-tempo bassline around a sonar-ping motif (one
+Original brief: sparse low-tempo bassline around a sonar-ping motif (one
 high square-wave blip, long delay); density/tempo layer up as the depth
 gauge advances. LEVIATHAN drops the melody: sub-bass + the ping at half
 speed. SFX: bumpers = pings at different pitches, spinner = ratcheting
 reel, scoop = hatch clunk + pressure hiss, kickback = ballast blast,
 tilt = hull groan.
+
+**As built.** The song is "Something Answers", D minor, 92 BPM with a slight
+swing (`src/audio/music/tidebreaker.ts`). The sonar is the hook: one high D,
+and two beats later something answers, a little higher each bar (A, B flat, C,
+C sharp) while the D never moves. The verse sings the same question and answer
+and is the table's first chip tune. The haul is a work song in 3+2+3
+over a 3+3+2 bass: a heave from C up to F, then D and down to the sonar's A,
+then back up the chord; its third bar and its overall shape are the chip chorus's. Each stage of the depth gauge adds a layer, the last of them the
+Leviathan's own voice. In LEVIATHAN the floor drops a third at a time and the
+answer comes from underneath; then the bass climbs the scale and a figure
+in the haul's rhythm climbs with it. The jackpot is that climbing figure in
+D major, from A7 to D.
+
+No bass line, here or in any effect, rocks between two low notes a semitone or a
+tone apart: that is the sound of a famous film about a shark (section 0). The
+trench holds one D, the hull's riff in `pressure` leaps (D, F, A), and SONAR
+SWEEP and LEVIATHAN move by thirds and more where they once moved by semitones.
+Keep it so.
+
+In the effects
+(`src/audio/palettes/tidebreaker.ts`) a ping that rises is good news, one that
+slides down is trouble, and only the Leviathan bellows.
 
 ## 7. Engine requirements & cut line
 

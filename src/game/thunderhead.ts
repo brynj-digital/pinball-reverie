@@ -1,11 +1,15 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/thunderhead/rules.json";
 
 /** Entry→exit (either direction) within this window counts as a Circuit. */
 const CIRCUIT_PAIR_WINDOW = 3.5;
+/** How long a shot has the display when the route's next leg follows it. */
+const BRISK_S = 1.1;
+/** What every doubled mode multiplies scores by, as the display puts it: the
+ * modes share one factor (see `update`). */
+const DOUBLED = `×${rules.ballast.scoreFactor}`;
 
 const LANE_IDS = ["1", "2", "3", "4"] as const;
 
@@ -13,53 +17,27 @@ const LANE_IDS = ["1", "2", "3", "4"] as const;
 const ROUTE_STEPS = ["spine", "circuit", "nacelle"] as const;
 type RouteStep = (typeof ROUTE_STEPS)[number];
 
-/**
- * LIGHTNING WATCH — the DMD video mode (SIGNAL BOX pattern: pure display;
- * the logic owns every timer and outcome, sim-safe).
- */
-export class LightningScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      quadrant: "left" | "right" | null;
-      chargeT: number; // 0..1 while a strike charges
-      results: (boolean | null)[];
-    },
-  ) {}
+/** The picture for each rung of the nacelle ladder, in order. */
+const READING_SCENES = ["telltale", "barograph", "ceilometer", "storm-warning"];
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("LIGHTNING WATCH", 0, 3);
-    // the cloud deck
-    for (let x = 4; x <= 124; x += 3) dmd.set(x, 30, 1);
-    if (s.quadrant) {
-      const cx = s.quadrant === "left" ? 32 : 96;
-      // the charge arc builds down from the cloud line toward the deck
-      const depth = 8 + Math.round(s.chargeT * 16);
-      let y = 9;
-      let x = cx;
-      let flip = 1;
-      while (y < 9 + depth && y < 29) {
-        dmd.set(x, y, 4);
-        dmd.set(x + flip, y + 1, 3);
-        x += flip * 2;
-        flip = -flip;
-        y += 2;
-      }
-      dmd.centerText(s.quadrant === "left" ? "CALL PORT" : "CALL STARBOARD", 25, 3);
-    }
-    s.results.forEach((r, i) => {
-      const bx = 4 + i * 6;
-      const lv = r === null ? 1 : r ? 4 : 2;
-      dmd.set(bx, 3, lv);
-      dmd.set(bx + 1, 3, lv);
-      dmd.set(bx, 4, lv);
-      dmd.set(bx + 1, 4, lv);
-    });
-    return false;
-  }
+/** What the display is shown of LIGHTNING WATCH, one object for the whole mode. */
+export interface WatchState {
+  /** The side to call right now; null while no call would count. */
+  quadrant: "left" | "right" | null;
+  /** How far that strike has charged: it lands at 1. */
+  chargeT: number;
+  results: readonly (boolean | null)[];
+  sides: readonly ("left" | "right")[];
+  /** Strikes judged so far, so also which one is charging or next. */
+  strike: number;
+  /** Seconds into the mode, and since the last strike was judged. */
+  t: number;
+  since: number;
+  /** Seconds until the mode ends. */
+  left: number;
+  /** What the last call paid, and all of them together. */
+  worth: number;
+  points: number;
 }
 
 /**
@@ -132,6 +110,8 @@ export class ThunderheadLogic implements TableLogic {
   private lwStrike = 0;
   private lwQuadrants: ("left" | "right")[] = [];
   private lwResults: (boolean | null)[] = [];
+  private lwJudgedAt = -Infinity;
+  private watch: WatchState = { quadrant: null, chargeT: 0, results: [], sides: [], strike: 0, t: 0, since: 0, left: 0, worth: 0, points: 0 };
 
   constructor(private ctx: TableLogicCtx) {
     ctx.bus.on("sensor", ({ kind }) => {
@@ -159,6 +139,23 @@ export class ThunderheadLogic implements TableLogic {
     return this.now < this.eyeUntil;
   }
 
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    if (this.eyeActive) return "wizard";
+    return this.squallActive ? "multiball" : this.lwActive ? "mode" : "main";
+  }
+
+  /** How close the storm is. */
+  intensity(): number {
+    if (this.eyeReady) return 1;
+    const routes = Math.min(1, this.routes / rules.eye.routesRequired);
+    return (routes + this.charge / rules.charge.cellCharge + (this.squalled ? 1 : 0)) * 0.3;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, Math.max(this.eyeUntil, this.squallUntil) - this.now);
+  }
+
   update(dt: number): void {
     this.now += dt;
     if (this.lwActive) this.updateLightning();
@@ -170,13 +167,11 @@ export class ThunderheadLogic implements TableLogic {
       this.squallWasActive = false;
       this.ctx.bus.emit("mode", { kind: "squallEnd" });
       this.ctx.push(
-        new MessageScene(
-          [
-            ["THE SQUALL PASSES"],
-            ["SQUALL TOTAL", fmtScore(this.ctx.scoring.total - this.squallStartTotal)],
-          ],
-          1.3,
-        ),
+        this.ctx.scene("squall-over", {
+          caption: "THE SQUALL PASSES",
+          sub: "SQUALL TOTAL",
+          value: this.ctx.scoring.total - this.squallStartTotal,
+        }),
         2,
       );
     }
@@ -184,13 +179,11 @@ export class ThunderheadLogic implements TableLogic {
       this.eyeWasActive = false;
       this.ctx.bus.emit("mode", { kind: "eyeEnd" });
       this.ctx.push(
-        new MessageScene(
-          [
-            ["THE WALL CLOSES", "BACK INTO THE WEATHER"],
-            ["EYE TOTAL", fmtScore(this.ctx.scoring.total - this.eyeStartTotal)],
-          ],
-          1.5,
-        ),
+        this.ctx.scene("eye-over", {
+          caption: "THE WALL CLOSES",
+          sub: "EYE TOTAL",
+          value: this.ctx.scoring.total - this.eyeStartTotal,
+        }),
         2,
       );
     }
@@ -233,25 +226,29 @@ export class ThunderheadLogic implements TableLogic {
     this.eyeReady = false;
   }
 
+  /** Scenes due at the same moment play one after another: pushed separately,
+   * only one of them would ever be seen. */
+  private show(prio: number, ...scenes: (DmdScene | undefined)[]): void {
+    const due = scenes.filter((scene) => scene !== undefined);
+    if (due.length) this.ctx.push(due.length > 1 ? new SequenceScene(due) : due[0], prio);
+  }
+
   /** G-A-L-E: completion steps the bonus X and adds charge. */
   onRollover(id: string): void {
+    this.show(2, ...this.lightLane(id));
+  }
+
+  /** Light one lane; returns the scenes that say what came of it. */
+  private lightLane(id: string): (DmdScene | undefined)[] {
     this.litLanes.add(id);
-    if (this.litLanes.size === 4) {
-      this.litLanes.clear();
-      if (this.ctx.scoring.multiplier < rules.gale.maxMultiplier) this.ctx.scoring.multiplier++;
-      const points = this.ctx.scoring.award(rules.gale.points, "G-A-L-E");
-      this.addCharge(rules.charge.laneCharge);
-      this.ctx.sfx("multiplier");
-      const frames = this.ctx.baked("charge");
-      const caption = `G-A-L-E  X${this.ctx.scoring.multiplier}`;
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, caption)
-          : new MessageScene([[caption, fmtScore(points)]], 1.3, true),
-        2,
-      );
-      this.checkEyeReady();
-    }
+    if (this.litLanes.size !== 4) return [];
+    this.litLanes.clear();
+    if (this.ctx.scoring.multiplier < rules.gale.maxMultiplier) this.ctx.scoring.multiplier++;
+    const points = this.ctx.scoring.award(rules.gale.points, "G-A-L-E");
+    const charged = this.addCharge(rules.charge.laneCharge);
+    this.ctx.sfx("multiplier");
+    const flags = this.ctx.scene("gale", { caption: "G-A-L-E", sub: `BONUS ×${this.ctx.scoring.multiplier}`, value: points });
+    return [flags, charged, this.checkEyeReady()];
   }
 
   onFlipper(side: "left" | "right"): void {
@@ -322,10 +319,10 @@ export class ThunderheadLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "STORM GLASS");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["STORM GLASS", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    const glass = this.ctx.scene("storm-glass", { caption: "STORM GLASS", value: points });
     const unlit = LANE_IDS.find((l) => !this.litLanes.has(l));
-    if (unlit) this.onRollover(unlit);
+    this.show(2, glass, ...(unlit ? this.lightLane(unlit) : []));
   }
 
   onCapture(id: string): void {
@@ -349,9 +346,9 @@ export class ThunderheadLogic implements TableLogic {
       this.onCellGrab(id);
     } else if (id === "static") {
       this.staticLit = false;
-      this.ctx.push(new MessageScene([["STATIC", "BALL SAVED"]], 1.1), 2);
+      this.ctx.push(this.ctx.scene("static", { caption: "STATIC", sub: "BALL SAVED" }), 2);
     } else if (id === "keel") {
-      this.ctx.push(new MessageScene([["THE KEEL", "THROUGH THE HULL"]], 1.1), 2);
+      this.ctx.push(this.ctx.scene("keel", { caption: "THE KEEL", sub: "THROUGH THE HULL" }), 2);
     }
   }
 
@@ -360,40 +357,38 @@ export class ThunderheadLogic implements TableLogic {
    * via magnetFling. */
   private onCellGrab(id: string): void {
     if (this.squallActive) {
-      this.ctx.scoring.award(rules.squall.jackpot, "CELL JACKPOT");
-      this.ctx.sfx("bank");
+      const jackpot = this.ctx.scoring.award(rules.squall.jackpot, "CELL JACKPOT");
+      this.ctx.sfx("jackpot");
+      this.ctx.push(this.ctx.scene("cell-jackpot", { caption: "CELL JACKPOT", value: jackpot }), 2);
       return;
     }
-    this.ctx.scoring.award(rules.charge.flingPoints, "THE STORM TAKES IT");
-    this.ctx.sfx("bank");
+    const points = this.ctx.scoring.award(rules.charge.flingPoints, "THE STORM TAKES IT");
+    this.ctx.sfx("award");
     this.ctx.shake(0.004);
+    const taken = this.ctx.scene("storm-takes", { caption: "THE STORM TAKES IT", value: points });
+    let route: DmdScene | undefined;
     if (this.litCell === id) {
       this.litCell = null;
-      if (!this.routeStep) this.startRoute();
+      if (!this.routeStep) route = this.startRoute();
     }
+    this.show(2, taken, route);
   }
 
-  private addCharge(n: number): void {
-    if (this.litCell || this.squallActive || this.eyeActive) return;
+  /** Build charge; returns the scene that says a cell has lit, if one has. */
+  private addCharge(n: number): DmdScene | undefined {
+    if (this.litCell || this.squallActive || this.eyeActive) return undefined;
     this.charge += n;
-    if (this.charge >= rules.charge.cellCharge) {
-      this.charge = 0;
-      this.litCell = this.nextCell;
-      this.nextCell = this.nextCell === "cell1" ? "cell2" : "cell1";
-      this.ctx.sfx("multiplier");
-      const frames = this.ctx.baked("charge");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "A CELL IS CHARGED")
-          : new MessageScene([["A CELL IS CHARGED", "THE STORM COMES ABOARD"]], 1.4, true),
-        2,
-      );
-    }
+    if (this.charge < rules.charge.cellCharge) return undefined;
+    this.charge = 0;
+    this.litCell = this.nextCell;
+    this.nextCell = this.nextCell === "cell1" ? "cell2" : "cell1";
+    this.ctx.sfx("lit");
+    return this.ctx.scene("cell-charged", { caption: "CELL CHARGED", sub: "FEED IT THE BALL" });
   }
 
   private onSpin(): void {
     if (this.ctx.scoring.muted) return;
-    this.addCharge(rules.charge.spinCharge);
+    this.show(2, this.addCharge(rules.charge.spinCharge));
     if (this.routeStep === "spine") {
       // a vane rip is not the spine — no route effect
     }
@@ -401,29 +396,43 @@ export class ThunderheadLogic implements TableLogic {
 
   // ─────────────── the storm route ───────────────
 
-  private startRoute(): void {
+  /** Open the route; returns the scene that says so. */
+  private startRoute(): DmdScene {
     this.routeStep = "spine";
     this.routeUntil = this.now + rules.route.stepS;
-    this.ctx.push(new MessageScene([["STORM ROUTE", "RIDE THE SPINE"]], 1.3, true), 2);
+    return this.ctx.scene("route-spine", { caption: "STORM ROUTE", sub: "RIDE THE SPINE", marks: this.routeMarks() });
   }
 
-  private advanceRoute(expect: RouteStep, label: string): void {
-    if (this.routeStep !== expect) return;
+  /** The route's four shots as its lamps show them, cell first: done, next
+   * (false) or still to come (null). */
+  private routeMarks(): (boolean | null)[] {
+    const at = this.routeStep ? ROUTE_STEPS.indexOf(this.routeStep) : -1;
+    return [true, ...ROUTE_STEPS.map((_, i) => (i < at ? true : i === at ? false : null))];
+  }
+
+  /** Pay for the route's next shot, if that is what was made; returns the scene
+   * that says where to go now. */
+  private advanceRoute(expect: RouteStep, label: string): DmdScene | undefined {
+    if (this.routeStep !== expect) return undefined;
     const i = ROUTE_STEPS.indexOf(expect);
-    this.ctx.scoring.award(rules.route.stepPoints, label);
+    this.ctx.sfx("award");
+    const points = this.ctx.scoring.award(rules.route.stepPoints, label);
     if (i + 1 < ROUTE_STEPS.length) {
       this.routeStep = ROUTE_STEPS[i + 1];
       this.routeUntil = this.now + rules.route.stepS;
-      const next = this.routeStep === "circuit" ? "RIDE THE CIRCUIT" : "SHOOT THE NACELLE";
-      this.ctx.push(new MessageScene([["ROUTE HOLDS", next]], 1.2, true), 2);
+      const text = { caption: "ROUTE HOLDS", value: points, marks: this.routeMarks() };
+      return this.routeStep === "circuit"
+        ? this.ctx.scene("route-circuit", { sub: "RIDE THE CIRCUIT", ...text })
+        : this.ctx.scene("route-nacelle", { sub: "SHOOT THE NACELLE", ...text });
     }
+    return undefined;
   }
 
   private endRoute(silent: boolean): void {
     if (!this.routeStep) return;
+    if (!silent) this.ctx.push(this.ctx.scene("route-closed", { caption: "THE ROUTE CLOSES", marks: this.routeMarks() }), 1);
     this.routeStep = null;
     this.routeUntil = -Infinity;
-    if (!silent) this.ctx.push(new MessageScene([["THE ROUTE CLOSES"]], 1.0), 1);
   }
 
   private bankStrike(): void {
@@ -431,17 +440,15 @@ export class ThunderheadLogic implements TableLogic {
     this.routes++;
     this.strikes++;
     const points = this.ctx.scoring.award(rules.route.strikePoints, "STRIKE BANKED");
-    this.ctx.sfx("bank");
+    this.ctx.sfx("awardBig");
     this.ctx.shake(0.005);
-    const frames = this.ctx.baked("strike");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `STRIKE ${this.strikes}  ${fmtScore(points)}`)
-        : new MessageScene([[`STRIKE ${this.strikes} BANKED`, fmtScore(points)]], 1.4, true),
-      2,
-    );
-    if (this.strikes >= rules.squall.strikesForSquall && !this.squallActive) this.startSquall();
-    this.checkEyeReady();
+    const strike = this.ctx.scene("strike", {
+      caption: `STRIKE ${this.strikes}`,
+      value: points,
+      marks: Array.from({ length: rules.squall.strikesForSquall }, (_, i) => i < this.strikes),
+    });
+    if (this.strikes >= rules.squall.strikesForSquall && !this.squallActive) this.show(3, strike, ...this.startSquall());
+    else this.show(2, strike, this.checkEyeReady());
   }
 
   // ─────────────── the field shots ───────────────
@@ -454,33 +461,42 @@ export class ThunderheadLogic implements TableLogic {
       factor > 1 ? "SPINE JACKPOT" : "SPINE RUN",
     );
     this.ctx.scoring.bonusUnits += rules.spine.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.advanceRoute("spine", "ROUTE: THE SPINE");
-    this.ctx.push(new MessageScene([["SPINE RUN", fmtScore(points)]], 1.1), 1);
+    this.ctx.sfx(factor > 1 ? "jackpot" : "rampComplete");
+    const route = this.advanceRoute("spine", "ROUTE: THE SPINE");
+    const shot =
+      factor > 1
+        ? this.ctx.scene("spine-jackpot", { caption: "SPINE JACKPOT", value: points })
+        : this.ctx.scene("spine", { caption: "SPINE RUN", value: points, loopS: route && BRISK_S });
+    this.show(factor > 1 || route ? 2 : 1, shot, route);
   }
 
   private onBallast(): void {
     this.staticLit = true;
     this.ballastUntil = this.now + rules.ballast.ballastS;
-    this.ctx.sfx("bank");
+    this.ctx.sfx("awardBig");
     this.ctx.shake(0.005);
-    const frames = this.ctx.baked("squall");
+    const { muted } = this.ctx.scoring;
     this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "BALLAST AWAY  X2", 1.0)
-        : new MessageScene([["BALLAST AWAY", "THE SHIP CLIMBS  X2"]], 1.5, true),
+      this.ctx.scene("ballast", {
+        caption: "BALLAST AWAY",
+        sub: `ALL SCORES ${DOUBLED}`,
+        // Scoring has just paid this, before the doubling starts
+        value: muted ? undefined : this.ctx.scoring.payout(rules.points.bankComplete),
+      }),
       2,
     );
   }
 
   private onNacelle(): void {
     const R = rules.nacelle.rungs[this.rungIdx];
+    const picture = READING_SCENES[this.rungIdx] ?? "award";
     const topped = this.rungIdx === rules.nacelle.rungs.length - 1;
     this.rungIdx = (this.rungIdx + 1) % rules.nacelle.rungs.length;
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(R.points, R.name);
     this.ctx.scoring.bonusUnits += rules.nacelle.bonusUnit;
     if (topped) this.watchLit = true; // the glass is falling: watch the sky
-    this.ctx.push(new MessageScene([[R.name, fmtScore(points)]], 1.4, true), 2);
+    this.ctx.push(this.ctx.scene(picture, { caption: R.name, sub: topped ? "WATCH IS LIT" : undefined, value: points }), 2);
   }
 
   private circuitEnd(end: "entry" | "exit"): void {
@@ -504,16 +520,17 @@ export class ThunderheadLogic implements TableLogic {
         : 1;
     this.lastCircuitAt = this.now;
     const factor = 2 ** (this.circuitStep - 1);
-    this.ctx.scoring.award(
-      rules.points.orbit * factor,
-      factor > 1 ? `CIRCUIT ×${factor}` : "CIRCUIT",
-    );
-    this.advanceRoute("circuit", "ROUTE: THE CIRCUIT");
+    this.ctx.sfx("combo");
+    const label = factor > 1 ? `CIRCUIT ×${factor}` : "CIRCUIT";
+    const points = this.ctx.scoring.award(rules.points.orbit * factor, label);
+    const route = this.advanceRoute("circuit", "ROUTE: THE CIRCUIT");
+    this.show(route ? 2 : 1, this.ctx.scene("circuit", { caption: label, value: points, loopS: route && BRISK_S }), route);
   }
 
   // ─────────────── squall + the eye ───────────────
 
-  private startSquall(): void {
+  /** Start the multiball; returns the scenes that say so. */
+  private startSquall(): (DmdScene | undefined)[] {
     this.strikes = 0;
     this.squalled = true;
     this.squallStartTotal = this.ctx.scoring.total;
@@ -522,19 +539,13 @@ export class ThunderheadLogic implements TableLogic {
     this.endRoute(true);
     this.ctx.addBalls?.(rules.squall.balls);
     this.ctx.bus.emit("mode", { kind: "squallStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("multiballStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("squall");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "SQUALL  X2", 1.0)
-        : new MessageScene([["SQUALL", "THE STORM COMES ABOARD  X2"]], 1.6, true),
-      3,
-    );
-    this.checkEyeReady();
+    return [this.ctx.scene("squall", { caption: "SQUALL", sub: `MULTIBALL ${DOUBLED}` }), this.checkEyeReady()];
   }
 
-  private checkEyeReady(): void {
+  /** Light the wizard mode if all is ready; returns the scene that says so. */
+  private checkEyeReady(): DmdScene | undefined {
     if (
       !this.eyeReady &&
       !this.eyeActive &&
@@ -544,9 +555,10 @@ export class ThunderheadLogic implements TableLogic {
     ) {
       this.eyeReady = true;
       this.ctx.bus.emit("mode", { kind: "eyeReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["THE AIR GOES STILL", "SHOOT THE NACELLE"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      return this.ctx.scene("eye-ready", { caption: "THE AIR GOES STILL", sub: "SHOOT THE NACELLE" });
     }
+    return undefined;
   }
 
   private startEye(): void {
@@ -557,15 +569,9 @@ export class ThunderheadLogic implements TableLogic {
     this.eyeUntil = this.now + rules.eye.durationS;
     this.eyeWasActive = true;
     this.ctx.bus.emit("mode", { kind: "eyeStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("eye");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "DEAD CALM  X2", 1.0)
-        : new MessageScene([["THE EYE", "DEAD CALM  ALL LIT  X2"]], 1.6, true),
-      3,
-    );
+    this.ctx.push(this.ctx.scene("eye", { caption: "THE EYE", sub: `ALL SCORES ${DOUBLED}` }), 3);
   }
 
   // ─────────────── LIGHTNING WATCH (DMD video mode) ───────────────
@@ -589,11 +595,13 @@ export class ThunderheadLogic implements TableLogic {
     if (q === null) return;
     const ok = side === q;
     this.lwResults[this.lwStrike] = ok;
+    this.lwJudgedAt = this.now;
     if (ok) {
-      this.ctx.scoring.award(rules.lightning.strikeValue, "CALLED IT");
-      this.ctx.sfx("rollover");
+      this.watch.worth = this.ctx.scoring.award(rules.lightning.strikeValue, "CALLED IT");
+      this.watch.points += this.watch.worth;
+      this.ctx.sfx("hit");
     } else {
-      this.ctx.sfx("target");
+      this.ctx.sfx("miss");
     }
     this.lwStrike++;
   }
@@ -607,31 +615,41 @@ export class ThunderheadLogic implements TableLogic {
       i % 2 === 0 ? "right" : "left",
     );
     this.lwResults = Array.from({ length: rules.lightning.strikes }, () => null);
+    this.lwJudgedAt = -Infinity;
+    this.watch.points = 0;
     this.ctx.holdScoop?.("nacelle", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        new MessageScene([["LIGHTNING WATCH", "CALL THE QUADRANT"]], 1.4, true),
-        new LightningScene(() => {
-          const t = this.now - this.lwStart;
-          const at = this.lwStrike < this.lwQuadrants.length ? this.lwStrikeAt(this.lwStrike) : 0;
-          return {
-            active: this.lwActive,
-            quadrant: this.lwCurrent(),
-            chargeT: Math.max(0, Math.min(1, (t - at) / 2.0)),
-            results: this.lwResults,
-          };
-        }),
-      ]),
+      // pure display: the timers and outcomes are all below
+      this.ctx.scene("watch-game", {
+        caption: "LIGHTNING WATCH",
+        sub: "FLIP ON THE LIT SIDE",
+        live: () => (this.lwActive ? this.watchState() : undefined),
+      }),
       3,
     );
+  }
+
+  private watchState(): WatchState {
+    const { watch } = this;
+    const t = this.now - this.lwStart;
+    watch.quadrant = this.lwCurrent();
+    watch.chargeT = Math.max(0, Math.min(1, (t - this.lwStrikeAt(this.lwStrike)) / 2.0));
+    watch.results = this.lwResults;
+    watch.sides = this.lwQuadrants;
+    watch.strike = this.lwStrike;
+    watch.t = t;
+    watch.since = this.now - this.lwJudgedAt;
+    watch.left = rules.lightning.durationS - t;
+    return watch;
   }
 
   private updateLightning(): void {
     const t = this.now - this.lwStart;
     if (this.lwStrike < this.lwResults.length && t > this.lwStrikeAt(this.lwStrike) + 2.0) {
       this.lwResults[this.lwStrike] = false;
-      this.ctx.sfx("target");
+      this.lwJudgedAt = this.now;
+      this.ctx.sfx("miss");
       this.lwStrike++;
     }
     if (t >= rules.lightning.durationS) this.endLightning(false);
@@ -642,12 +660,15 @@ export class ThunderheadLogic implements TableLogic {
     this.ctx.holdScoop?.("nacelle", false);
     if (abandoned) return;
     const called = this.lwResults.filter(Boolean).length;
+    const value = this.watch.points || undefined;
     if (called === this.lwResults.length) {
-      this.ctx.push(new MessageScene([["A PERFECT WATCH", "A STRIKE IS BANKED"]], 1.5, true), 3);
+      const perfect = this.ctx.scene("watch-perfect", { caption: "PERFECT WATCH", sub: "STRIKE BANKED", value });
       this.strikes++;
-      if (this.strikes >= rules.squall.strikesForSquall && !this.squallActive) this.startSquall();
+      const squall = this.strikes >= rules.squall.strikesForSquall && !this.squallActive;
+      this.show(3, perfect, ...(squall ? this.startSquall() : []));
     } else {
-      this.ctx.push(new MessageScene([[`CALLED ${called} OF ${this.lwResults.length}`]], 1.3), 3);
+      const caption = `CALLED ${called || "NONE"} OF ${this.lwResults.length}`;
+      this.ctx.push(this.ctx.scene("watch-log", { caption, value, marks: this.lwResults }), 3);
     }
   }
 
@@ -660,10 +681,57 @@ export class ThunderheadLogic implements TableLogic {
     if (this.squallActive) return `SQUALL ${Math.ceil(this.squallUntil - this.now)}`;
     if (this.routeStep)
       return `ROUTE  ${this.routeStep.toUpperCase()} ${Math.ceil(this.routeUntil - this.now)}`;
+    const strikes = `STRIKES ${this.strikes}/${rules.squall.strikesForSquall}`;
+    if (!this.litLanes.size) return strikes;
     const letters = ["G", "A", "L", "E"]
-      .map((c, i) => (this.litLanes.has(String(i + 1)) ? c : "."))
+      .map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase()))
       .join("");
-    return `${letters}  STRIKES ${this.strikes}/${rules.squall.strikesForSquall}`;
+    return `${letters}  ${strikes}`;
+  }
+
+  /** What is running out, for the display's countdown (same order as
+   * dmdStatus), with the shot to make and what it pays. */
+  dmdMode(): DmdMode | undefined {
+    const { scoring } = this.ctx;
+    if (this.eyeActive) {
+      return {
+        title: "THE EYE",
+        left: this.eyeUntil - this.now,
+        total: rules.eye.durationS,
+        value: scoring.payout(rules.spine.points),
+        label: "SPINE",
+      };
+    }
+    if (this.eyeReady) return undefined; // the ticker says where to shoot
+    if (this.squallActive) {
+      return {
+        title: "SQUALL",
+        left: this.squallUntil - this.now,
+        total: rules.squall.durationS,
+        value: scoring.payout(rules.squall.jackpot),
+        label: "CELLS",
+      };
+    }
+    if (this.routeStep) {
+      const last = this.routeStep === "nacelle";
+      return {
+        title: "STORM ROUTE",
+        left: this.routeUntil - this.now,
+        total: rules.route.stepS,
+        value: scoring.payout(last ? rules.route.strikePoints : rules.route.stepPoints),
+        label: this.routeStep.toUpperCase(),
+      };
+    }
+    if (this.ballastActive) {
+      return {
+        title: "BALLAST AWAY",
+        left: this.ballastUntil - this.now,
+        total: rules.ballast.ballastS,
+        value: scoring.payout(rules.spine.points),
+        label: "SPINE",
+      };
+    }
+    return undefined;
   }
 
   /** Both-flipper progress readout. */

@@ -1,177 +1,237 @@
-import { FONT_5X7, GLYPH_W } from "./font5x7";
+import { CUT_S, mixCut, type Cut } from "./cuts";
+import { DMD_COLS, DMD_ROWS, Dots } from "./Dots";
+
+export { DMD_COLS, DMD_ROWS } from "./Dots";
 
 /**
- * Tall numerals for the score readout (DMD pass, 2026-07-17): 8×12 digits
- * plus a narrow comma, the double-height look of real 90s displays. Rows
- * are bit patterns, MSB = left column.
- */
-const BIG_DIGITS: Record<string, number[]> = {
-  "0": [0x3c, 0x66, 0xc3, 0xc3, 0xc3, 0xc3, 0xc3, 0xc3, 0xc3, 0xc3, 0x66, 0x3c],
-  "1": [0x18, 0x38, 0x78, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7e],
-  "2": [0x3c, 0x66, 0xc3, 0x03, 0x03, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0, 0xff],
-  "3": [0x3c, 0x66, 0xc3, 0x03, 0x06, 0x1c, 0x1c, 0x06, 0x03, 0xc3, 0x66, 0x3c],
-  "4": [0x06, 0x0e, 0x1e, 0x36, 0x66, 0xc6, 0xc6, 0xff, 0x06, 0x06, 0x06, 0x06],
-  "5": [0xff, 0xc0, 0xc0, 0xc0, 0xfc, 0xe6, 0x03, 0x03, 0x03, 0xc3, 0x66, 0x3c],
-  "6": [0x1c, 0x30, 0x60, 0xc0, 0xfc, 0xe6, 0xc3, 0xc3, 0xc3, 0xc3, 0x66, 0x3c],
-  "7": [0xff, 0x03, 0x03, 0x06, 0x06, 0x0c, 0x0c, 0x18, 0x18, 0x30, 0x30, 0x30],
-  "8": [0x3c, 0x66, 0xc3, 0xc3, 0x66, 0x3c, 0x3c, 0x66, 0xc3, 0xc3, 0x66, 0x3c],
-  "9": [0x3c, 0x66, 0xc3, 0xc3, 0xc3, 0x67, 0x3f, 0x03, 0x03, 0x06, 0x0c, 0x38],
-};
-const BIG_COMMA = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0x60, 0x60, 0xc0];
-const BIG_W = 8;
-const BIG_COMMA_W = 4;
-export const BIG_H = 12;
-
-/**
- * The LED dot-matrix surface (plan §5b): a 128×32 grid of 4-level amber dots
- * drawn to its own offscreen canvas. Renderer-agnostic — the 2D renderer
- * blits the canvas; a 3D renderer would map it onto the cabinet mesh.
+ * The dot-matrix surface (plan §5b): the grid, shown on its own canvas as
+ * glowing amber dots. Renderer-agnostic: the 2D renderer blits the canvas,
+ * the 3D one mounts it in the page.
  *
- * Dots render from per-level baked sprites (lit dots include their bloom),
- * and the surface only repaints when the grid actually changed.
+ * A repaint is three draws whatever is lit: the grid as a 128 x 32 picture
+ * stretched without smoothing, a baked sheet of glass with round holes over
+ * it, and a small blurred copy added as glow. Nothing is painted while the
+ * picture stays the same.
  */
-export const DMD_COLS = 128;
-export const DMD_ROWS = 32;
-const SCALE = 4; // px per dot on the offscreen canvas
+const CELL = 12; // px per dot on the master sheet of glass
+/** Canvas width until a renderer says how wide its panel is (`fit`). */
+const WIDTH = 1024;
 
-/** Token amber ramp (style guide §6): off, dim, mid, lit. */
-const LEVELS = ["#1a0e08", "#4a2410", "#c4671b", "#ffb637"] as const;
+/** Amber ramp tokens (design/tokens.css, --dmd-*) at their levels. */
+const STOPS: [level: number, r: number, g: number, b: number][] = [
+  [0, 0x1a, 0x0e, 0x08], // off
+  [4, 0x5a, 0x2a, 0x10], // dim
+  [8, 0xb4, 0x5a, 0x18], // mid
+  [12, 0xff, 0xa8, 0x2c], // lit
+  [14, 0xff, 0xd0, 0x66], // hi
+  [15, 0xff, 0xf0, 0xbe], // hot
+];
+const GLASS = [0x0f, 0x08, 0x05] as const;
 
-export class DotMatrix {
-  readonly canvas = document.createElement("canvas");
-  private ctx = this.canvas.getContext("2d")!;
-  private grid = new Uint8Array(DMD_COLS * DMD_ROWS);
-  private dirty = true;
-  private sprites: HTMLCanvasElement[];
-  /** The all-off panel (bg + every level-0 dot), baked once — repaints blit
-   * this and then stamp only the lit dots (~10× fewer draw calls). */
-  private unlitPanel: HTMLCanvasElement;
+/** How much light each level spills: almost none until a dot is well lit. */
+const SPILL = Float32Array.from({ length: 16 }, (_, v) => (v / 15) ** 2.2);
+
+function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext("2d")!];
+}
+
+/**
+ * The sheet in front of the dots: clear in the middle of each, glass-dark
+ * between them. The soft rim keeps a shrunken panel from showing a moiré.
+ */
+function bakeGlass(): HTMLCanvasElement {
+  const [cell, c] = canvas(CELL, CELL);
+  const img = c.createImageData(CELL, CELL);
+  for (let y = 0; y < CELL; y++)
+    for (let x = 0; x < CELL; x++) {
+      const d = Math.sqrt((x + 0.5 - CELL / 2) ** 2 + (y + 0.5 - CELL / 2) ** 2) / CELL;
+      const rim = Math.min(1, Math.max(0, (d - 0.3) / 0.2));
+      const i = (y * CELL + x) * 4;
+      img.data[i] = GLASS[0];
+      img.data[i + 1] = GLASS[1];
+      img.data[i + 2] = GLASS[2];
+      img.data[i + 3] = Math.round(255 * (d * 0.35 + (1 - d * 0.35) * rim * rim * (3 - 2 * rim)));
+    }
+  c.putImageData(img, 0, 0);
+  const [sheet, g] = canvas(DMD_COLS * CELL, DMD_ROWS * CELL);
+  for (let x = 0; x < DMD_COLS; x++) g.drawImage(cell, x * CELL, 0);
+  for (let h = CELL; h < sheet.height; h *= 2) g.drawImage(sheet, 0, 0, sheet.width, h, 0, h, sheet.width, h);
+  return sheet;
+}
+
+export class DotMatrix extends Dots {
+  readonly canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private small: HTMLCanvasElement;
+  private smallCtx: CanvasRenderingContext2D;
+  private smallData: ImageData;
+  private haze: HTMLCanvasElement;
+  private hazeCtx: CanvasRenderingContext2D;
+  private hazeData: ImageData;
+  /** The glow at twice the grid: smoothing this far and then doubling dots is
+   * a third of the work of smoothing all the way up, and looks the same. */
+  private soft: HTMLCanvasElement;
+  private softCtx: CanvasRenderingContext2D;
+  /** The sheet of glass at master size, and cut to the canvas. */
+  private master: HTMLCanvasElement;
+  private glass: HTMLCanvasElement;
+  private ramp = new Uint8Array(16 * 3);
+  private light = new Float32Array(DMD_COLS * DMD_ROWS);
+  private blurred = new Float32Array(DMD_COLS * DMD_ROWS);
+
+  /** What was last painted; 255 is no level, so the first paint always runs. */
+  private painted = new Uint8Array(DMD_COLS * DMD_ROWS).fill(255);
+
+  private cutKind: Cut = "none";
+  private cutT = 0;
+  private old = new Uint8Array(DMD_COLS * DMD_ROWS);
+  private mixed = new Uint8Array(DMD_COLS * DMD_ROWS);
 
   constructor() {
-    this.canvas.width = DMD_COLS * SCALE;
-    this.canvas.height = DMD_ROWS * SCALE;
-    this.sprites = LEVELS.map((color, lv) => {
-      const c = document.createElement("canvas");
-      c.width = c.height = SCALE * 2; // room for the lit dot's bloom
-      const g = c.getContext("2d")!;
-      const mid = SCALE;
-      if (lv === 3) {
-        g.shadowColor = color;
-        g.shadowBlur = SCALE * 0.9;
-      }
-      g.beginPath();
-      g.arc(mid, mid, SCALE * 0.36, 0, Math.PI * 2);
-      g.fillStyle = color;
-      g.fill();
-      if (lv === 3) {
-        g.shadowBlur = 0;
-        g.beginPath();
-        g.arc(mid - 0.5, mid - 0.5, SCALE * 0.17, 0, Math.PI * 2);
-        g.fillStyle = "#ffe29a";
-        g.fill();
-      }
-      return c;
-    });
-
-    this.unlitPanel = document.createElement("canvas");
-    this.unlitPanel.width = this.canvas.width;
-    this.unlitPanel.height = this.canvas.height;
-    const g = this.unlitPanel.getContext("2d")!;
-    g.fillStyle = "#0f0805";
-    g.fillRect(0, 0, this.unlitPanel.width, this.unlitPanel.height);
-    for (let y = 0; y < DMD_ROWS; y++)
-      for (let x = 0; x < DMD_COLS; x++)
-        g.drawImage(this.sprites[0], x * SCALE - SCALE, y * SCALE - SCALE);
-  }
-
-  clear(): void {
-    this.grid.fill(0);
-    this.dirty = true;
-  }
-
-  /** Copy a whole baked frame onto the grid. */
-  blit(levels: Uint8Array): void {
-    this.grid.set(levels);
-    this.dirty = true;
-  }
-
-  set(x: number, y: number, level: number): void {
-    if (x < 0 || x >= DMD_COLS || y < 0 || y >= DMD_ROWS) return;
-    // clamp: a level past the sprite ramp would feed drawImage undefined and
-    // kill the frame loop — degrade to full-lit instead
-    this.grid[y * DMD_COLS + x] = level > 3 ? 3 : level;
-    this.dirty = true;
-  }
-
-  text(str: string, x: number, y: number, level: number): void {
-    for (const ch of str.toUpperCase()) {
-      const glyph = FONT_5X7[ch] ?? FONT_5X7[" "];
-      for (let r = 0; r < 7; r++)
-        for (let c = 0; c < 5; c++)
-          if (glyph[r] & (1 << (4 - c))) this.set(x + c, y + r, level);
-      x += GLYPH_W;
+    super();
+    [this.canvas, this.ctx] = canvas(WIDTH, WIDTH / 4);
+    [this.small, this.smallCtx] = canvas(DMD_COLS, DMD_ROWS);
+    [this.haze, this.hazeCtx] = canvas(DMD_COLS, DMD_ROWS);
+    [this.soft, this.softCtx] = canvas(DMD_COLS * 2, DMD_ROWS * 2);
+    this.softCtx.globalCompositeOperation = "copy";
+    this.smallData = this.smallCtx.createImageData(DMD_COLS, DMD_ROWS);
+    this.hazeData = this.hazeCtx.createImageData(DMD_COLS, DMD_ROWS);
+    for (let i = 3; i < this.smallData.data.length; i += 4) {
+      this.smallData.data[i] = 255;
+      this.hazeData.data[i] = 255;
     }
-  }
-
-  /** Width (dots) of a big-digit string (digits + commas only). */
-  static bigWidth(str: string): number {
-    let w = 0;
-    for (const ch of str) w += (ch === "," ? BIG_COMMA_W : BIG_W) + 1;
-    return w - 1;
-  }
-
-  /** Tall 8×12 numerals (score readout); non-digit glyphs render as commas
-   * only — callers format with fmtScore. */
-  bigText(str: string, x: number, y: number, level: number): void {
-    for (const ch of str) {
-      const glyph = ch === "," ? BIG_COMMA : BIG_DIGITS[ch];
-      const w = ch === "," ? BIG_COMMA_W : BIG_W;
-      if (glyph)
-        for (let r = 0; r < BIG_H; r++)
-          for (let c = 0; c < 8; c++)
-            if (glyph[r] & (1 << (7 - c))) this.set(x + c, y + r, level);
-      x += w + 1;
+    for (let v = 0; v < 16; v++) {
+      const hi = STOPS.find((s) => s[0] >= v)!;
+      const lo = [...STOPS].reverse().find((s) => s[0] <= v)!;
+      const u = hi[0] === lo[0] ? 0 : (v - lo[0]) / (hi[0] - lo[0]);
+      for (let c = 0; c < 3; c++) this.ramp[v * 3 + c] = Math.round(lo[c + 1] + (hi[c + 1] - lo[c + 1]) * u);
     }
+    this.master = bakeGlass();
+    this.glass = this.cutGlass();
   }
 
-  centerBigText(str: string, y: number, level: number): void {
-    this.bigText(str, Math.max(0, Math.floor((DMD_COLS - DotMatrix.bigWidth(str)) / 2)), y, level);
-  }
+  /**
+   * Paint at this width in device pixels from now on, so that whoever shows
+   * the canvas can copy it dot for dot instead of scaling it every frame.
+   */
+  readonly fit = (width: number): void => {
+    const w = Math.min(DMD_COLS * CELL, Math.max(DMD_COLS * 2, Math.round(width)));
+    if (w === this.canvas.width) return;
+    this.canvas.width = w;
+    this.canvas.height = Math.round(w / 4);
+    this.glass = this.cutGlass();
+    this.painted.fill(255);
+    this.render();
+  };
 
-  /** Snapshot of the current grid (DMD pass: transition wipes). */
-  copyGrid(): Uint8Array {
-    return this.grid.slice();
-  }
-
-  /** Restore `old` for every column >= fromCol (the un-wiped remainder). */
-  overlayFrom(old: Uint8Array, fromCol: number): void {
-    if (fromCol >= DMD_COLS) return;
-    for (let y = 0; y < DMD_ROWS; y++) {
-      const row = y * DMD_COLS;
-      for (let x = Math.max(0, fromCol); x < DMD_COLS; x++) this.grid[row + x] = old[row + x];
+  /** Halve the master until it is nearly the right size: every browser
+   * averages a halving properly, and one big jump leaves a moiré in some. */
+  private cutGlass(): HTMLCanvasElement {
+    const { width, height } = this.canvas;
+    let from = this.master;
+    while (from.width >= width * 2) {
+      const [half, g] = canvas(from.width / 2, from.height / 2);
+      g.drawImage(from, 0, 0, half.width, half.height);
+      from = half;
     }
-    this.dirty = true;
+    const [sheet, g] = canvas(width, height);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(from, 0, 0, width, height);
+    return sheet;
   }
 
-  centerText(str: string, y: number, level: number): void {
-    // clamp: an over-wide line degrades to left-aligned (clipped right only)
-    // instead of a negative x that chops BOTH ends
-    const x = Math.max(0, Math.floor((DMD_COLS - (str.length * GLYPH_W - 1)) / 2));
-    this.text(str, x, y, level);
+  // ─────────────── cuts ───────────────
+
+  /** Hold the picture now showing and cut from it to whatever is drawn next. */
+  cut(kind: Cut): void {
+    if (kind === "none") return;
+    this.old.set(this.cutting ? this.mixed : this.grid);
+    this.cutKind = kind;
+    this.cutT = 0;
   }
 
-  /** Repaint the offscreen canvas if the grid changed since the last call. */
+  get cutting(): boolean {
+    return this.cutKind !== "none";
+  }
+
+  /** Drop a cut halfway: the new picture shows at once. */
+  endCut(): void {
+    this.cutKind = "none";
+  }
+
+  /** Advance a running cut. Call once a frame, after drawing. */
+  step(dt: number): void {
+    if (!this.cutting) return;
+    this.cutT += dt;
+    const u = this.cutT / CUT_S[this.cutKind];
+    if (u >= 1) this.endCut();
+    else mixCut(this.cutKind, u, this.old, this.grid, this.mixed);
+  }
+
+  // ─────────────── painting ───────────────
+
+  /** Repaint the canvas if the picture changed since the last call. */
   render(): void {
-    if (!this.dirty) return;
-    this.dirty = false;
-    const { ctx, grid, sprites } = this;
-    ctx.drawImage(this.unlitPanel, 0, 0);
+    const shown = this.cutting ? this.mixed : this.grid;
+    const { painted } = this;
+    let same = true;
+    for (let i = 0; i < shown.length; i++)
+      if (shown[i] !== painted[i]) {
+        same = false;
+        break;
+      }
+    if (same) return;
+    painted.set(shown);
+
+    const { ramp, light, ctx } = this;
+    const px = this.smallData.data;
+    for (let i = 0, p = 0; i < shown.length; i++, p += 4) {
+      const v = shown[i] > 15 ? 15 : shown[i]; // never past the end of the tables
+      px[p] = ramp[v * 3];
+      px[p + 1] = ramp[v * 3 + 1];
+      px[p + 2] = ramp[v * 3 + 2];
+      light[i] = SPILL[v];
+    }
+    this.smallCtx.putImageData(this.smallData, 0, 0);
+    this.paintHaze();
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.small, 0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.glass, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(this.soft, 0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  /** The glow: each dot's light spread over its neighbours. */
+  private paintHaze(): void {
+    const { light, blurred } = this;
+    const W = DMD_COLS;
     for (let y = 0; y < DMD_ROWS; y++) {
-      const row = y * DMD_COLS;
-      for (let x = 0; x < DMD_COLS; x++) {
-        const lv = grid[row + x];
-        if (lv) ctx.drawImage(sprites[lv], x * SCALE - SCALE, y * SCALE - SCALE);
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        const i = row + x;
+        blurred[i] =
+          light[i] * 0.34 +
+          ((x > 0 ? light[i - 1] : 0) + (x < W - 1 ? light[i + 1] : 0)) * 0.22 +
+          ((x > 1 ? light[i - 2] : 0) + (x < W - 2 ? light[i + 2] : 0)) * 0.11;
       }
     }
+    const px = this.hazeData.data;
+    const last = W * (DMD_ROWS - 1);
+    for (let i = 0, p = 0; i < blurred.length; i++, p += 4) {
+      const v =
+        blurred[i] * 0.34 +
+        ((i >= W ? blurred[i - W] : 0) + (i < last ? blurred[i + W] : 0)) * 0.22 +
+        ((i >= W * 2 ? blurred[i - W * 2] : 0) + (i < last - W ? blurred[i + W * 2] : 0)) * 0.11;
+      px[p] = v * 92;
+      px[p + 1] = v * 44;
+      px[p + 2] = v * 8;
+    }
+    this.hazeCtx.putImageData(this.hazeData, 0, 0);
+    this.softCtx.drawImage(this.haze, 0, 0, this.soft.width, this.soft.height);
   }
 }

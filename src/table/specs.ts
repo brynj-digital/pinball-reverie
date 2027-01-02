@@ -1,3 +1,4 @@
+import { TABLE_ORDER, type TableEntry, type TableId } from "./catalogue";
 import type { TableGeometry } from "./geometry";
 import type { TableLogic, TableLogicCtx } from "../game/TableLogic";
 import { MOONDIAL_SPEC } from "./defs/moondial";
@@ -9,6 +10,8 @@ import { SUMP_SPEC } from "./defs/sump";
 import { GLASSHOUSE_SPEC } from "./defs/glasshouse";
 import { SUMMIT_SPEC } from "./defs/summit";
 import { THUNDERHEAD_SPEC } from "./defs/thunderhead";
+
+export { TABLE_ORDER, type TableId };
 
 /** Scoring values every table's rules JSON must carry (Scoring.ts reads these). */
 export interface ScoringRules {
@@ -27,19 +30,15 @@ export interface ScoringRules {
 /**
  * Everything the engine needs to run one table (Node-safe: no DOM, no Vite
  * asset imports — raw SVG/scene text lives in src/table/assets.ts, browser
- * only). New tables register in TABLE_SPECS; scripts and Game both build
- * from here so simcheck/soak exercise exactly what ships.
+ * only). Each defs/<id>.ts exports one; the scripts get them all from
+ * TABLE_SPECS and the game fetches just its own (`loadSpec` in assets.ts), so
+ * simcheck/soak exercise exactly what ships. A new table is listed in
+ * catalogue.ts and registered here.
  */
-export interface TableSpec {
-  id: TableId;
-  name: string;
-  /** Attract-scene subtitle. */
-  tagline: string;
+export interface TableSpec extends TableEntry {
   geometry: TableGeometry;
   scoring: ScoringRules;
   createLogic(ctx: TableLogicCtx): TableLogic;
-  /** localStorage key — each table keeps its own high-score list. */
-  highScoreKey: string;
   /** Attract-reel rules-teaser cards (DMD pass): [line1, line2] pages. */
   attractTips?: string[][];
   /**
@@ -65,17 +64,6 @@ export interface TableSpec {
   };
 }
 
-export type TableId =
-  | "moondial"
-  | "tidebreaker"
-  | "midway"
-  | "nightmail"
-  | "smallhours"
-  | "sump"
-  | "glasshouse"
-  | "summit"
-  | "thunderhead";
-
 export const TABLE_SPECS: Record<TableId, TableSpec> = {
   moondial: MOONDIAL_SPEC,
   tidebreaker: TIDEBREAKER_SPEC,
@@ -87,41 +75,3 @@ export const TABLE_SPECS: Record<TableId, TableSpec> = {
   summit: SUMMIT_SPEC,
   thunderhead: THUNDERHEAD_SPEC,
 };
-
-export const TABLE_ORDER: TableId[] = [
-  "moondial",
-  "tidebreaker",
-  "midway",
-  "nightmail",
-  "smallhours",
-  "sump",
-  "glasshouse",
-  "summit",
-  "thunderhead",
-];
-
-const TABLE_KEY = "pinball-table-v1";
-
-/** Persisted outside Tuning, like the render mode: a machine choice, not feel. */
-export function loadTableId(): TableId {
-  try {
-    const raw = localStorage.getItem(TABLE_KEY);
-    // 2026-07-17: table 5 renamed Night Waves -> Small Hours (id smallhours)
-    if (raw === "nightwaves") {
-      saveTableId("smallhours");
-      return "smallhours";
-    }
-    if (raw && raw in TABLE_SPECS) return raw as TableId;
-  } catch {
-    // storage unavailable
-  }
-  return "moondial";
-}
-
-export function saveTableId(id: TableId): void {
-  try {
-    localStorage.setItem(TABLE_KEY, id);
-  } catch {
-    // storage unavailable — the choice just won't persist
-  }
-}

@@ -217,25 +217,29 @@ palm canopy and hanging baskets → the beds, benches and the lamp posts
 mid-field → the potting bench, cold frame and coiled hose at the slings.
 Same moon, cut into panes.
 
-## 5. DMD scenes
+## 5. Display
 
-1. **moth** — a moth spirals into frame and settles on the lamp; the
-   halo blooms. Moth banked; idle personality.
-2. **bloom** — petals unfurl from a bud in five steps (one per bank
-   completion), full flower on FULL BED.
-3. **crossing** — the moth silhouette crosses the whole 128-dot width
-   over bed rows. Vine Run rides / CROSS-POLLINATION.
-4. **swarm** — dozens of moth dots converge on one lamp, the frame
-   fills. Multiball start, looped.
-5. **lightsout** — lamps wink out left to right; one moonlit pane
-   remains. The video mode's interactive set (code-drawn, SIGNAL BOX
-   pattern).
-6. **century** — the century plant's spike rises the full frame height
-   and detonates into flower. Wizard; attract closer.
+The display is the garden after dark, and every event has a picture of its
+own (scene book `src/render/dmd/scenes/glasshouse.ts`, sheet
+`design/dmd-scenes/glasshouse.svg`). Flowers are drawn petal by petal in
+code, so that they can open: one fills the panel behind the name, a stem
+snaps upright for each bloom, and the century plant bursts the dome. A moth
+always shows the eyes and bands of its wings, in front of a lamp too, and
+none is ever a flat dark shape on a bright disc. NIGHT SHIFT is the night
+watchman on his round: cap, long coat, arm out, and a lantern whose light
+swings across the glass. LIGHTS OUT is one live scene: the pane to call is
+full of moonlight, the moth flies to the pane that is called and settles
+there, and that pane's frame lights at once because it is what will be
+judged. Nine bulbs on a string go out as the cue runs down, and the pane is
+judged when the last one goes. The orchid's top award opens the same scene,
+beside the first pane to call, so that nothing is hidden while the cue runs.
+NIGHT SHIFT and PHOTOTAXIS each bank a moth and give the count themselves.
+Behind the score the moon crosses the ribs of the roof; in a swarm the moths
+circle the seconds, and in the century the flower turns behind them.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~116 BPM in 3/4** — the lineup's first waltz:
+Original brief: **~116 BPM in 3/4** — the lineup's first waltz:
 "Nocturne for the Night Shift". A music-box lead (short decay, high
 register) over a soft pulsing bass in slow triple time; the chorus adds
 a counter-melody like a second moth; the breather is condensation —
@@ -246,6 +250,26 @@ scoop = a seed dropped in a paper packet, bank = stems snapping upright,
 lamps = filament hum rising a fifth when the lit shot lands, mister =
 the hiss, tilt = a pane cracking (not shattering — this table never gets
 violent).
+
+**Built (2027-01-02):** "Nocturne for the Night Shift", F sharp minor, 116
+BPM, a true 3/4 on the sampled engine (`src/audio/music/glasshouse.ts`); bar
+for bar it keeps the verse and chorus tunes of the chip version. The two tunes
+are the two moths: they take turns until the last chorus, where the verse tune
+is the horn line under the chorus. The chorus tune changes hands each time it
+comes round: box and flute, flute alone with the box fluttering in its long
+notes, flute and bell over the horn, then the bell alone with the flute a
+sixth below. The vine sets its tune four to the bar against a band that keeps
+its three. Moths gathered and blooms opened bring in a second flute,
+wingbeats, toms, then a shimmer. LIGHTS OUT leans on a chord a semitone above
+home while the plucks drop out like the lamps; the SWARM keeps the bar but
+beats it in four threes at 132 BPM; THE CENTURY BLOOM turns the verse tune to
+F sharp major and its 30 seconds end on the cadence. The jackpot, the start of
+a game and the end of the century all come home the same way, from B minor
+through C sharp to F sharp. A hit on the lit lamp is a small hum under the
+music; bigger awards stand clear of it, and the swarm jackpot above those. Two
+instruments were added to the bank for it, a section pizzicato and a plucked
+double bass. The lanterns, the M-O-T-H lanes and the five stems are tuned to
+the chord the tune is on.
 
 ## 7. Engine requirements & cut line
 

@@ -47,6 +47,11 @@ export class HighScores {
     return this.scores.length < MAX || score > this.scores[this.scores.length - 1].score;
   }
 
+  /** The place a score would take, 1 at the top. */
+  place(score: number): number {
+    return 1 + this.scores.filter((e) => e.score >= score).length;
+  }
+
   add(initials: string, score: number): void {
     this.scores.push({ initials, score });
     this.scores.sort((a, b) => b.score - a.score);
