@@ -56,19 +56,25 @@ function wordsFor({ caption = "", sub = "", value, loopS, live }: SceneText): Dm
   return sub && points ? new SequenceScene([first, new MessageScene([[sub]], 1)]) : first;
 }
 
-/** A video mode with no picture: its name, for as long as the rules run it. */
+/** A video mode with no picture: its words, for as long as the rules run it. */
 class LiveWords implements DmdScene {
+  private card: string[];
   private words: MessageScene;
 
   constructor(
-    private live: () => object | undefined,
+    private live: () => { caption?: string; sub?: string } | undefined,
     caption: string,
     sub: string,
   ) {
-    this.words = new MessageScene([[caption, sub]], 1e6);
+    this.card = [caption, sub];
+    this.words = new MessageScene([this.card], 1e6);
   }
 
   update(...args: Parameters<DmdScene["update"]>): boolean {
-    return !this.live() || this.words.update(...args);
+    const now = this.live();
+    if (!now) return true;
+    this.card[0] = now.caption ?? this.card[0];
+    this.card[1] = now.sub ?? this.card[1];
+    return this.words.update(...args);
   }
 }

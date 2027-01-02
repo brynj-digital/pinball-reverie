@@ -23,6 +23,7 @@ import { MessageScene, ScoreScene, type DmdScene } from "../src/render/dmd/DmdSc
 import type { DotMatrix } from "../src/render/dmd/DotMatrix";
 import { DMD_COLS, DMD_ROWS, Dots, STYLE, widthOf, type Sprite } from "../src/render/dmd/Dots";
 import { AttractScene, BonusScene, ReportScene } from "../src/render/dmd/machine";
+import { SceneLibrary } from "../src/render/dmd/SceneLibrary";
 import { sharedScenes } from "../src/render/dmd/shared";
 import { parseSheet } from "../src/render/dmd/sheet";
 import moondialRules from "../design/tables/moondial/rules.json";
@@ -2824,6 +2825,16 @@ function machineDisplaySuite(): void {
     if (worst) clipped.push(`${name} (${worst} dots)`);
   }
   check("the machine's own scenes keep their words on the panel", clipped.length === 0, clipped.join("; "));
+
+  let words: { caption: string } | undefined = { caption: "ONE" };
+  const live = new SceneLibrary().scene("no such picture", { live: () => words });
+  const shown = ["ONE", "TWO"].map((caption) => {
+    words = { caption };
+    for (let i = 0; i < 90; i++) live.update(1 / 60, panel);
+    return panel.grid.join();
+  });
+  words = undefined;
+  check("a live scene with no picture shows its words as they change, until it is over", shown[0] !== shown[1] && live.update(1 / 60, panel));
 }
 
 for (const id of TABLE_ORDER) {
