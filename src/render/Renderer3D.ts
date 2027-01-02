@@ -469,11 +469,12 @@ export class Renderer3D implements Renderer {
           vertexShader: `varying vec2 at;
             void main() { at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
           // the levels are screen levels; this frame is light, with a film curve
-          // still to come. 1.4 is what leaves the field as bright as in 2D
+          // still to come. 1.2 leaves the field as bright as in 2D at darkness 1,
+          // and a little brighter than that half way
           fragmentShader: `varying vec2 at; uniform float depth;
             void main() {
               float ink = depth * smoothstep(${DARK.clear.toFixed(4)}, ${DARK.reach.toFixed(4)}, length(at));
-              gl_FragColor = vec4(vec3(0.0021, 0.0024, 0.004), 1.0 - pow(1.0 - ink, 1.4));
+              gl_FragColor = vec4(vec3(0.0021, 0.0024, 0.004), 1.0 - pow(1.0 - ink, 1.2));
             }`,
         }),
       );
