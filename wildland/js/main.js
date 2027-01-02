@@ -10,7 +10,8 @@ import { Input } from "./input.js";
 import { Sound } from "./sound.js";
 import { nameIsland } from "./names.js";
 import { sunAt } from "./sun.js";
-import { SIZE, M, HALF } from "./worldgen.js";
+import { SIZE, M, N, HALF, generate, hillshade } from "./worldgen.js";
+import { makeMicro } from "./materials.js";
 
 const $ = (id) => document.getElementById(id), body = document.body;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v) => Math.round(v).toLocaleString("en-GB");
@@ -45,6 +46,13 @@ function shape(seed) {
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || "The part of the page that shapes the land did not start.")); };
     w.postMessage({ seed });
   });
+}
+
+/** The same work without a worker, for frames that refuse one. The page cannot move while it runs. */
+async function shapeHere(seed) {
+  progress(0.05, "Shaping the land. The page will pause for a few seconds"); await new Promise((r) => setTimeout(r, 120));
+  const w = generate(seed, () => {}); w.micro = makeMicro(seed); w.map = hillshade(w.h, N, 1024, w.water, M);
+  $("relief").getContext("2d").putImageData(new ImageData(hillshade(w.h, N, 384, w.water, M), 384, 384), 0, 0); return w;
 }
 
 function guessQuality(gl) {
@@ -84,7 +92,7 @@ async function make(seed, state) {
   const turn = ++making; asked = seed; go("making"); wild.ready = false; $("ready").hidden = true; $("progress").hidden = false; openMenu(false); sound.pause(true);
   names = nameIsland(seed); $("isle").textContent = names.isle; $("facts").textContent = "An island is being made from scratch."; progress(0, "Starting");
   try {
-    const [w] = await Promise.all([shape(seed), sound.prepare()]); if (turn !== making) return; world = w; wild.world = w;
+    const [w] = await Promise.all([shape(seed).catch((e) => { console.warn("Making the island without a worker:", e.message); return shapeHere(seed); }), sound.prepare()]); if (turn !== making) return; world = w; wild.world = w;
     await paint(); if (turn !== making) return;
     const s = world.spawn; S.hour = state?.hour ?? s.hour; player.yaw = state?.yaw ?? s.yaw; player.pitch = state?.pitch ?? 0.02; player.flying = false;
     player.place(state?.x ?? s.x, state?.z ?? s.z); if (state?.fly) { player.flying = true; player.pos[1] = Math.max(player.pos[1], state.y); }
