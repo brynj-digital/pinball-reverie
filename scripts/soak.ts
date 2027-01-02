@@ -6,28 +6,11 @@
  * toggle within 1.5 s, well inside the 2.5 s stuck window. Kicker holds
  * (max 2.0 s) and subway transits (moving) stay under it too.
  */
-import { readFileSync } from "node:fs";
 import { Vec2 } from "planck";
-import { EventBus } from "../src/core/EventBus";
-import { PhysicsWorld, FIXED_DT } from "../src/core/PhysicsWorld";
-import { buildTableFromSvg } from "../src/table/DevTable";
-import { Ball } from "../src/entities/Ball";
-import { Flipper } from "../src/entities/Flipper";
-import { Bumper } from "../src/entities/Bumper";
-import { Slingshot } from "../src/entities/Slingshot";
-import { DropTargetBank } from "../src/entities/DropTargetBank";
-import { Spinner } from "../src/entities/Spinner";
-import { Kicker } from "../src/entities/Kicker";
-import { Subway } from "../src/entities/Subway";
-import { Diverter } from "../src/entities/Diverter";
-import { Lift } from "../src/entities/Lift";
-import { Magnet } from "../src/entities/Magnet";
-import { Disc } from "../src/entities/Disc";
-import { Scoring } from "../src/game/Scoring";
-import { contactApplies, sensorApplies } from "../src/table/Surfaces";
+import { FIXED_DT } from "../src/core/PhysicsWorld";
 import { inShooterLane, onPlayfieldSide } from "../src/table/geometry";
 import { TABLE_SPECS, TABLE_ORDER, type TableId } from "../src/table/specs";
-import { DEFAULT_TUNING } from "../src/tuning";
+import { buildRig } from "./rig";
 
 const SIM_SECONDS = 600;
 const STUCK_WINDOW = 2.5; // s of near-zero speed with flippers at rest
@@ -43,116 +26,18 @@ for (const tableId of tables) {
 
   const spec = TABLE_SPECS[tableId];
   const g = spec.geometry;
-  const t = { ...DEFAULT_TUNING };
-  const bus = new EventBus();
-  const pw = new PhysicsWorld(bus, t);
-  const table = buildTableFromSvg(
-    pw.world,
-    t,
-    readFileSync(new URL(`../design/tables/${tableId}/playfield.svg`, import.meta.url), "utf8"),
-    g,
-  );
-  const ball = new Ball(pw.world, t, g.table.spawn, table.surfaces);
-  pw.setZGate((tag, x, y) => contactApplies(tag, table.surfaces, x, y, ball.height.z));
-  // M11: support changes feed logic + resense touching banded sensors
-  ball.height.onChange = (from, to) => {
-    const p = ball.body.getPosition();
-    bus.emit("surface", { from, to, x: p.x, y: p.y, z: ball.height.z });
-    for (const tag of pw.sensorsTouching(ball.body)) {
-      if ((tag.zMin !== undefined || tag.zMax !== undefined) && sensorApplies(tag, ball.height.z))
-        bus.emit("sensor", { kind: tag.kind, id: tag.id, zMin: tag.zMin, zMax: tag.zMax });
-    }
-  };
-  const flippers = [
-    new Flipper(pw.world, table.body, "left", t, g.flippers.left),
-    new Flipper(pw.world, table.body, "right", t, g.flippers.right),
-  ];
-  if (g.flippers.upper)
-    flippers.push(new Flipper(pw.world, table.body, g.flippers.upper.side, t, g.flippers.upper, g.flippers.upper.z));
-  if (g.flippers.mini)
-    flippers.push(
-      new Flipper(pw.world, table.body, "left", t, g.flippers.mini.left),
-      new Flipper(pw.world, table.body, "right", t, g.flippers.mini.right),
-    );
-  const bumpers = g.bumpers.map((d) => new Bumper(pw.world, d));
-  const slings = g.slings.map((d) => new Slingshot(pw.world, d));
-  const bank = new DropTargetBank(pw.world, pw, bus, g.dropTargets);
-  const spinner = new Spinner(bus);
-  const kickers = g.kickers.map((d) => new Kicker(d));
-  const subways = g.subways.map(
-    (d) => new Subway(d, table.profiles.find((p) => p.name === d.id)!),
-  );
-  // M12 entities, wired as in Game (dormant on tables without defs)
-  const diverters = (g.diverters ?? []).map(
-    (d) => new Diverter(pw.world, pw, d, table.diverterBlades, t),
-  );
-  const lifts = (g.lifts ?? []).map(
-    (d) => new Lift(d, table.profiles.find((p) => p.name === d.id)!),
-  );
-  const magnets = (g.magnets ?? []).map((d) => new Magnet(d));
-  const discs = (g.discs ?? []).map((d) => new Disc(d));
-  const scoring = new Scoring(bus, spec.scoring);
-  // real table logic drives lit-state (hatch/gutter light up and consume
-  // exactly as in the game, so the soak exercises both outlane behaviours)
   // stand-in ball-saver window: live for 8 s after each (re)launch, so
   // saver-gated geometry (Moondial's gnomon) gets soak coverage in both states
   let lastLaunch = -Infinity;
   let simNow = 0;
-  const logic = spec.createLogic({
-    bus,
-    scoring,
-    sfx: () => {},
-    saverActive: () => simNow - lastLaunch < 8,
-    shake: () => {},
-    push: () => {},
-    scene: () => ({ update: () => true }),
-    holdScoop: (id, open) => {
-      const k = kickers.find((k) => k.def.id === id);
-      if (open) k?.beginExtendedHold();
-      else k?.release();
-    },
-  });
-
-  // magnet captures notify logic, as in Game (snag awards + light consume)
-  for (const m of magnets) m.onCapture = () => logic.onCapture?.(m.def.id);
-
   let drainFlag = false;
-  bus.on("sensor", ({ kind, id, zMin, zMax }) => {
-    if (!sensorApplies({ zMin, zMax }, ball.height.z)) return;
-    // captive balls are exempt, as in Game: saving subways cross the drain zone
-    if (
-      kind === "drain" &&
-      !kickers.some((k) => k.holding) &&
-      !subways.some((s) => s.active) &&
-      !lifts.some((l) => l.active) &&
-      !magnets.some((m) => m.holding)
-    )
-      drainFlag = true;
-    if (kind === "spinner") spinner.trip(ball.body.getLinearVelocity().y);
-    if (kind === "kicker" && id) {
-      const k = kickers.find((k) => k.def.id === id);
-      if (k && logic.kickerLit(id) && k.capture(ball)) logic.onCapture?.(id);
-    }
-    if (kind === "subway" && id) {
-      const s = subways.find((s) => s.def.id === id);
-      if (s && logic.kickerLit(id) && s.capture(ball)) logic.onCapture?.(id);
-    }
-    if (kind === "lift" && id) {
-      const l = lifts.find((l) => l.def.id === id);
-      if (l && logic.kickerLit(id) && l.capture(ball)) logic.onCapture?.(id);
-    }
-    if (kind === "rollover" && id) logic.onRollover(id);
-    if (kind === "skill" && id) {
-      const sv = ball.body.getLinearVelocity();
-      logic.onSkillShot?.(id, Math.hypot(sv.x, sv.y));
-    }
+  // real table logic drives lit-state (hatch/gutter light up and consume
+  // exactly as in the game, so the soak exercises both outlane behaviours)
+  const rig = buildRig(spec, {
+    saverActive: () => simNow - lastLaunch < 8,
+    onDrain: () => (drainFlag = true),
   });
-  bus.on("hit", ({ kind, id }) => {
-    if (kind === "bumper") bumpers.find((b) => b.def.id === id)?.kick(ball, pw, t.bumperKick);
-    if (kind === "sling")
-      slings.find((s) => s.def.id === id)?.kick(ball, pw, t.slingKick * (logic.slingBoost?.() ?? 1));
-    if (kind === "target") bank.onHit(id);
-  });
+  const { t, pw, ball, flippers, logic } = rig;
 
   const pressed = flippers.map(() => false);
   const nextToggle = flippers.map(() => 0);
@@ -161,20 +46,19 @@ for (const tableId of tables) {
   let launches = 0;
   const stuck: { x: number; y: number; time: number; kind: string }[] = [];
 
-  const resetBall = () => {
-    for (const k of kickers) k.cancel();
-    for (const s of subways) s.cancel();
-    for (const l of lifts) l.cancel();
-    for (const m of magnets) m.cancel();
-    ball.reset();
-  };
-
   // Kinetic-loop detector: sample the ball every 0.5 s; if the last 20 s of
   // samples all fit in a 0.2 m box in the upper field (y < 0.8 — flippers
   // can't reach there, so confinement means a self-sustaining bounce orbit
   // between kickers), flag it. Catches loops the zero-speed detector can't.
+  // On a table that turns over, it is as far from the pair it falls towards.
   const LOOP_SAMPLES = 40; // × 0.5 s = 20 s window
   const LOOP_BOX = 0.2;
+  const REACH = 0.13;
+  const { left, right, far } = g.flippers;
+  const outOfReach = (y: number): boolean => {
+    if (!far) return y < 0.8;
+    return pw.gravityScale < 0 ? y > Math.max(far.left.y, far.right.y) + REACH : y < Math.min(left.y, right.y) - REACH;
+  };
   const loopBuf: { x: number; y: number }[] = [];
 
   for (let step = 0, steps = SIM_SECONDS / FIXED_DT; step < steps; step++) {
@@ -197,7 +81,7 @@ for (const tableId of tables) {
     const v = ball.body.getLinearVelocity();
     const speed = Math.hypot(v.x, v.y);
     const inLane = inShooterLane(g.table, p.x, p.y);
-    if (inLane && speed < 0.05 && p.y > 0.95) {
+    if (inLane && speed < 0.05 && p.y > 0.95 && pw.gravityScale > 0) {
       // sample the real plunger range so the soak covers what players can do
       const launch = t.plungerMinSpeed + rand() * (t.plungerMaxSpeed - t.plungerMinSpeed);
       ball.body.setLinearVelocity(new Vec2(0, -launch));
@@ -205,44 +89,12 @@ for (const tableId of tables) {
       launches++;
     }
 
-    pw.update(
-      FIXED_DT,
-      () => {
-        ball.height.applyForces(ball.body);
-        for (const m of magnets) m.applyForces([ball]);
-        for (const d of discs) d.applyForces([ball]);
-      },
-      () => {
-        const bp = ball.body.getPosition();
-        const bv = ball.body.getLinearVelocity();
-        ball.height.step(FIXED_DT, bp.x, bp.y, Math.hypot(bv.x, bv.y));
-      },
-    );
-    bank.update(FIXED_DT);
-    for (const k of kickers) k.update(FIXED_DT, t);
-    for (const s of subways) s.update(FIXED_DT);
-    for (const l of lifts) l.update(FIXED_DT);
-    for (const m of magnets) {
-      m.lit = logic.magnetLit?.(m.def.id) ?? false;
-      m.flingDir = logic.magnetFling?.(m.def.id) ?? null;
-      m.update(FIXED_DT, [ball]);
-    }
-    for (const d of discs) {
-      d.spin = logic.discSpin?.(d.def.id) ?? 0;
-      d.update(FIXED_DT);
-    }
-    for (const dv of diverters) dv.setBlade(logic.diverterBlade?.(dv.def.id) ?? dv.def.initial, [ball]);
-    spinner.update(FIXED_DT);
-    scoring.update(FIXED_DT);
-    logic.update(FIXED_DT);
-    for (const s of slings) s.update(FIXED_DT);
-    for (const b of bumpers) b.update(FIXED_DT);
-
+    rig.step();
 
     if (drainFlag) {
       drainFlag = false;
       drains++;
-      resetBall();
+      rig.serve();
       stillTime = 0;
       loopBuf.length = 0;
       continue;
@@ -253,14 +105,14 @@ for (const tableId of tables) {
     // detectors (it just falls forever). Flag it and reset.
     if (p.x < -0.03 || p.x > g.table.width + 0.03 || p.y < -0.03 || p.y > g.table.height + 0.03) {
       stuck.push({ x: p.x, y: p.y, time: now, kind: `OOB L${ball.layer}` });
-      resetBall();
+      rig.serve();
       stillTime = 0;
       loopBuf.length = 0;
       continue;
     }
 
     if (step % Math.round(0.5 / FIXED_DT) === 0) {
-      if (p.y < 0.8 && onPlayfieldSide(g.table, p.x)) {
+      if (outOfReach(p.y) && onPlayfieldSide(g.table, p.x)) {
         loopBuf.push({ x: p.x, y: p.y });
         if (loopBuf.length > LOOP_SAMPLES) loopBuf.shift();
         if (loopBuf.length === LOOP_SAMPLES) {
@@ -275,7 +127,7 @@ for (const tableId of tables) {
               time: now,
               kind: "LOOP",
             });
-            resetBall();
+            rig.serve();
             loopBuf.length = 0;
           }
         }
@@ -289,16 +141,13 @@ for (const tableId of tables) {
     // for the whole window cannot be resting on a flipper. Scripted holds
     // (magnet, a lift's dwell, a kicker's extended video-mode hold) are
     // legitimate stillness — exempt, like the drain guard; their own
-    // cooldown/eject logic guarantees release.
-    const scriptedHold =
-      magnets.some((m) => m.holding) ||
-      lifts.some((l) => l.active) ||
-      kickers.some((k) => k.holding);
-    if (!inLane && speed < 0.015 && !scriptedHold) {
+    // cooldown/eject logic guarantees release. So is hanging weightless while
+    // the table turns.
+    if (!inLane && speed < 0.015 && !rig.captive(ball) && Math.abs(pw.gravityScale) > 0.05) {
       stillTime += FIXED_DT;
       if (stillTime >= STUCK_WINDOW) {
         stuck.push({ x: p.x, y: p.y, time: now, kind: `STUCK L${ball.layer}` });
-        resetBall();
+        rig.serve();
         stillTime = 0;
       }
     } else {
