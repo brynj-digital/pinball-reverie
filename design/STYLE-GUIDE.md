@@ -295,7 +295,9 @@ sensors; entry and exit are geometry.
   `TableLogic.onSkillShot(id, speed)` with the ball's speed at that
   instant; a soft plunge arrives slow near its apex, a full plunge rips
   through fast, and the qualifying threshold lives in the table's rules
-  (`skill.maxSpeed`, 0.75 m/s on all nine tables; probe per table). One skill sensor
+  (`skill.maxSpeed`, 0.75 m/s on all nine tables; probe per table). The ball
+  then rolls back to the plunger, and the ball saver counts anew from each
+  launch until the ball has come down the field. One skill sensor
   per table, named for its fiction (`firstlight`, `sounding`, `signal`, …).
   Pure SVG + rules — every table should carry one.
 - **No copy-paste kit.** New tables must NOT inherit another table's sling

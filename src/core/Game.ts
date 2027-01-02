@@ -273,7 +273,8 @@ export class Game {
   private phase: Phase = "attract";
   private ballNum = 1;
   private gameTime = 0;
-  private ballStarted = false; // first launch of the current ball arms the saver
+  private ballStarted = false; // the current ball has been launched
+  private ballDown = false; // and has come down the field: one that drops back to the plunger first arms the saver anew
   private saverUntil = -Infinity;
   private tiltBob = 0;
   private tilted = false;
@@ -802,7 +803,7 @@ export class Game {
       this.renderer.spawnEffect("launch", g.table.spawn.x, g.table.spawn.y);
       this.camera.shake(0.0012); // the plunger release thumps the cabinet, barely
       this.audio.sfx("launch", { x: g.table.spawn.x, v: 0.4 + 0.6 * power });
-      if (this.phase === "play" && !this.ballStarted) {
+      if (this.phase === "play" && !this.ballDown) {
         this.ballStarted = true;
         this.saverUntil = this.gameTime + BALL_SAVER_S;
       }
@@ -1081,6 +1082,9 @@ export class Game {
     // put); a held multiball extra doesn't freeze the game's clock
     const primaryCaptive = this.ballCaptive(this.ball);
     if (primaryCaptive) this.saverUntil += dt;
+    const { table } = this.spec.geometry;
+    const at = this.ball.body.getPosition();
+    if (onPlayfieldSide(table, at.x) && at.y > table.height / 2) this.ballDown = true;
     this.targetBank.update(dt);
     this.spinner.update(dt);
     this.scoring.update(dt);
@@ -1458,7 +1462,7 @@ export class Game {
     this.tiltBob = 0;
     this.scoring.muted = false;
     this.drainSaverEligible = false;
-    this.ballStarted = false;
+    this.ballStarted = this.ballDown = false;
     this.saverUntil = -Infinity;
     this.respawn();
     this.phase = "attract";
@@ -1475,7 +1479,7 @@ export class Game {
     this.logic.resetGame();
     this.phase = "play";
     this.ballNum = 1;
-    this.ballStarted = false;
+    this.ballStarted = this.ballDown = false;
     this.saverUntil = -Infinity;
     this.rolloverLit.clear(); // attract lamp show must not bleed into ball 1
     this.tilted = false;
@@ -1523,7 +1527,7 @@ export class Game {
     const wasTilted = this.tilted;
     this.tilted = false;
     this.scoring.muted = false;
-    this.ballStarted = false;
+    this.ballStarted = this.ballDown = false;
     this.saverUntil = -Infinity;
     // TILT forfeits the end-of-ball bonus (real-machine rule)
     let bonus = 0;
