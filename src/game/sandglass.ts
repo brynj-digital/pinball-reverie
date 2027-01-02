@@ -400,16 +400,14 @@ export class SandglassLogic implements TableLogic {
   }
 
   kickerLit(id: string): boolean {
+    if (id === "catchnoon") return this.panLit("noon");
+    if (id === "catchnight") return this.panLit("night");
     if (this.ctx.scoring.muted) return false; // tilted: nothing catches
     switch (id) {
       case "pivotup":
         return this.turnLit;
       case "pivotdown":
         return this.homeLit;
-      case "catchnoon":
-        return this.panLit("noon");
-      case "catchnight":
-        return this.panLit("night");
       case "awning":
         return this.awningLit && this.end === "noon";
       case "well":
@@ -445,8 +443,9 @@ export class SandglassLogic implements TableLogic {
   }
 
   private panLit(end: End): boolean {
-    // behind the bats that sleep a ball could lie for ever: sweep it up
+    // behind the bats that sleep a ball could lie for ever: sweep it up, tilted or not
     if (end !== this.end) return true;
+    if (this.ctx.scoring.muted) return false;
     return this.panFree || (end === "night" && this.sand >= rules.pan.cost);
   }
 

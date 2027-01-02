@@ -297,15 +297,16 @@ function panChecks(): void {
   const noon = rigAt(40);
   check("there is none at noon without a turn", lost(noon, near));
   // in the fork behind a resting bat, when the glass turns and long after
-  for (const late of [false, true])
+  for (const when of ["at the turn", "long after the turn", "after a tilt"])
     for (const x of [0.186, 0.35]) {
       const fork = rigAt(20);
       fork.turnOver();
       while (fork.grains() > 0.1) fork.run(0.05, () => fork.placeBall(x, 0.06));
-      if (late) fork.run(3, () => fork.placeBall(0.291, 0.251));
+      fork.scoring.muted = when === "after a tilt";
+      if (when !== "at the turn") fork.run(3, () => fork.placeBall(0.291, 0.251));
       fork.placeBall(x, 0.03);
       fork.run(6);
-      check(`a ball behind a hanging bat (x ${mm(x)}) is swept up ${late ? "long after the turn" : "at the turn"}`, fork.at().y > 0.6 || fork.state.drained, `at ${mm(fork.at().x)},${mm(fork.at().y)}`);
+      check(`a ball behind a hanging bat (x ${mm(x)}) is swept up ${when}`, fork.at().y > 0.6 || fork.state.drained, `at ${mm(fork.at().x)},${mm(fork.at().y)}`);
     }
 }
 
@@ -693,7 +694,7 @@ function resetChecks(): void {
   const tilted = rulesAlone();
   tilted.toNight(60);
   tilted.scoring.muted = true;
-  check("a tilt puts out the pans, the pivot and the awning", ["catchnoon", "catchnight", "pivotup", "pivotdown", "awning", "urn", "well"].every((id) => !tilted.logic.kickerLit(id)));
+  check("a tilt puts out the pan, the pivot and the awning", ["catchnight", "pivotup", "pivotdown", "awning", "urn", "well"].every((id) => !tilted.logic.kickerLit(id)));
 }
 
 /** Everything a player can see of the rules but the time of day. */
