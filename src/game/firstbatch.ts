@@ -142,7 +142,8 @@ export class FirstBatchLogic implements TableLogic {
   // baker's dozen
   private dozen: "off" | "intro" | "on" = "off";
   private dozenAt = 0;
-  private toServe = 0;
+  /** All thirteen have been out at once: the clock is running. */
+  private full = false;
   private serveAt = 0;
   private replaceUntil = 0;
   private dozenUntil = 0;
@@ -294,8 +295,8 @@ export class FirstBatchLogic implements TableLogic {
 
   /** Queue scenes for the end of this update. What is due at one moment plays
    * one after another, but only the news that matters most. */
-  private say(prio: number, ...scenes: (DmdScene | undefined)[]): void {
-    for (const scene of scenes) if (scene) this.due.push({ prio, scene });
+  private say(prio: number, ...scenes: DmdScene[]): void {
+    for (const scene of scenes) this.due.push({ prio, scene });
   }
 
   private flushScenes(): void {
@@ -344,8 +345,8 @@ export class FirstBatchLogic implements TableLogic {
       const next = this.sales + 1;
       const luck = next === rules.dozen.luckAt;
       return {
-        title: "BAKER'S DOZEN",
-        left: this.toServe > 0 ? rules.dozen.durationS : Math.max(0, this.dozenUntil - this.now),
+        title: this.full ? "BAKER'S DOZEN" : `BALL ${this.live} OF ${rules.dozen.maxLive}`,
+        left: this.full ? Math.max(0, this.dozenUntil - this.now) : rules.dozen.durationS,
         total: rules.dozen.durationS,
         value: scoring.payout(luck ? this.luckPoints() : rules.dozen.sale),
         label: luck ? "LUCK" : `SHOP ${next}`,
@@ -888,7 +889,6 @@ export class FirstBatchLogic implements TableLogic {
   }
 
   private runDozen(): void {
-    const { dozen } = rules;
     if (this.dozen === "intro") {
       if (this.now < this.dozenAt) return;
       this.dozen = "on";
@@ -896,37 +896,32 @@ export class FirstBatchLogic implements TableLogic {
       if (this.proving) this.ctx.releaseLocks?.(); // whatever is in the drawer is one of them
       this.proving = false;
       this.tipAt = Infinity;
-      this.toServe = this.ctx.addBalls ? dozen.maxLive - this.live : 0;
-      this.serveAt = this.now;
+      this.full = false;
+      this.serveAt = this.nextSaleAt = this.now;
       this.rack = this.sales = this.dozensSold = 0;
-      this.nextSaleAt = this.now;
       this.sawMany = false;
       this.totalBefore = this.ctx.scoring.total;
-      if (this.toServe <= 0) this.served();
-      return;
     }
     this.serveDozen();
     const last = this.downToOne() && this.now >= this.replaceUntil;
-    if (this.toServe <= 0 && (last || this.now >= this.dozenUntil)) this.finishDozen();
+    if (this.full && (last || this.now >= this.dozenUntil)) this.finishDozen();
   }
 
-  /** The dozen is out: the clock starts, and lost balls come back for a while. */
-  private served(): void {
-    this.toServe = 0;
-    this.replaceUntil = this.now + rules.dozen.replaceS;
-    this.dozenUntil = this.now + rules.dozen.durationS;
-  }
-
-  /** One ball at a time from the roof, never more than thirteen. */
+  /** One ball at a time from the roof until thirteen are out at once, which
+   * starts the clock, and for a while after that whenever one is lost. */
   private serveDozen(): void {
-    const { serveS, maxLive } = rules.dozen;
-    const serving = this.toServe > 0;
-    if (!this.ctx.addBalls || (!serving && this.now >= this.replaceUntil)) return;
-    if (this.live >= maxLive) this.serveAt = this.now + serveS;
-    if (this.now < this.serveAt) return;
+    const { addBalls } = this.ctx;
+    const { serveS, maxLive, fullByS, replaceS, durationS } = rules.dozen;
+    const many = this.live >= maxLive;
+    if (!this.full && (many || !addBalls || this.now >= this.dozenAt + fullByS)) {
+      this.full = true;
+      this.replaceUntil = this.now + replaceS;
+      this.dozenUntil = this.now + durationS;
+    }
+    if (many) this.serveAt = this.now + serveS;
+    if (this.now < this.serveAt || (this.full && this.now >= this.replaceUntil)) return;
     this.serveAt = this.now + serveS;
-    this.ctx.addBalls(1, ROOF, DROPPED);
-    if (serving && --this.toServe === 0) this.served();
+    addBalls?.(1, ROOF, DROPPED);
   }
 
   private luckPoints(): number {
@@ -963,7 +958,6 @@ export class FirstBatchLogic implements TableLogic {
   private endDozen(): void {
     if (this.dozen === "intro") this.ctx.holdScoop?.("oven", false);
     this.dozen = "off";
-    this.toServe = 0;
     this.rounds++;
     this.orderIdx = 0;
     this.got = { ...NOTHING };

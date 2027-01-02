@@ -44,7 +44,8 @@
     "introS": 2, "loafS": 4, "betweenS": 1, "golden": [[1.8, 3.1], [1.2, 2.3], [2.4, 3.3]], "loafValue": 15000, "perfect": 25000
   },
   "dozen": {
-    "introS": 3.5, "extra": 12, "serveS": 0.7, "maxLive": 13, "replaceS": 20, "durationS": 45,
+    "comment": "A ball every serveS until maxLive are out at once, or fullByS has gone. From then, lost balls come back for replaceS and the mode runs for durationS.",
+    "introS": 3.5, "serveS": 0.5, "maxLive": 13, "fullByS": 15, "replaceS": 20, "durationS": 45,
     "sale": 10000, "saleGapS": 1.2, "luckAt": 13, "luck": 150000, "luckAgain": 50000, "scoreFactor": 2
   },
   "skill": { "maxSpeed": 0.4, "points": 15000, "tooSalty": 1000, "bonusUnit": 500 }

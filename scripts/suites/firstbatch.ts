@@ -529,6 +529,26 @@ function modes(): void {
   still.run(0.3);
   check("its presses do not turn the belts", on(still) === "eyes" && still.logic.beltSpeed("line") > 0);
 
+  const ladder = (then: (b: ReturnType<typeof bench>) => void): string => {
+    const b = bench(true);
+    b.logic.drawerLit = false;
+    for (let i = 0; i < 4; i++) b.bake();
+    then(b);
+    b.play();
+    b.seen.labels.length = 0;
+    b.bake();
+    return b.logic.eyesActive ? "eyes" : b.seen.labels.join();
+  };
+  const risen = ladder((b) => {
+    b.logic.drawerLit = true;
+    b.drawer();
+    b.play();
+    b.run(5);
+    b.drawer();
+  });
+  check("it waits for one ball, and a new game clears its ladder",
+    ladder(() => {}) === "eyes" && risen === "GOLDEN PLAIT" && ladder((b) => b.logic.resetGame()) === "GOLDEN TIN", risen);
+
   // BAKER'S DOZEN
   const D = rules.dozen;
   const one = bench();
@@ -557,11 +577,13 @@ function modes(): void {
   all.play();
   all.logic.onCapture("oven");
   let sold = 0;
-  all.run(D.introS + D.serveS * 13, () => {
+  all.run(D.introS + D.serveS * 12 + 0.5, () => {
     if (all.logic.dozenActive) all.shop();
   });
   const gaps = all.seen.served.slice(1).map((s, i) => s - all.seen.served[i]);
   check("thirteen balls, one at a time", all.live === 13 && all.parked === 0 && Math.min(...gaps) >= D.serveS - FIXED_DT, `${all.live} balls, ${Math.min(...gaps).toFixed(2)} s apart`);
+  const clock = all.logic.modeRemaining();
+  check("the clock starts when all thirteen are out", clock > D.durationS - 2 && clock < D.durationS, `${clock.toFixed(1)} s left`);
   all.lose(4);
   all.run(D.serveS * 5, () => all.shop());
   check("a lost ball comes back for a while", all.live === 13 && all.most === 13);
