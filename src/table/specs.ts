@@ -11,6 +11,7 @@ import { GLASSHOUSE_SPEC } from "./defs/glasshouse";
 import { SUMMIT_SPEC } from "./defs/summit";
 import { THUNDERHEAD_SPEC } from "./defs/thunderhead";
 import { SANDGLASS_SPEC } from "./defs/sandglass";
+import { GHOSTLIGHT_SPEC } from "./defs/ghostlight";
 
 export { TABLE_ORDER, type TableId };
 
@@ -76,4 +77,5 @@ export const TABLE_SPECS: Record<TableId, TableSpec> = {
   summit: SUMMIT_SPEC,
   thunderhead: THUNDERHEAD_SPEC,
   sandglass: SANDGLASS_SPEC,
+  ghostlight: GHOSTLIGHT_SPEC,
 };

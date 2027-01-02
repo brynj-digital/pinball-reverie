@@ -14,7 +14,8 @@ export type TableId =
   | "glasshouse"
   | "summit"
   | "thunderhead"
-  | "sandglass";
+  | "sandglass"
+  | "ghostlight";
 
 export interface TableEntry {
   id: TableId;
@@ -39,6 +40,7 @@ export const TABLE_ORDER: TableId[] = [
   "summit",
   "thunderhead",
   "sandglass",
+  "ghostlight",
 ];
 
 const entry = (id: TableId, name: string, tagline: string, highScoreKey = `pinball-highscores-${id}-v1`): TableEntry => ({
@@ -57,6 +59,7 @@ export const CATALOGUE: Record<TableId, TableEntry> = {
   summit: entry("summit", "SUMMIT", "THE LAST CAR UP"),
   thunderhead: entry("thunderhead", "THUNDERHEAD", "HOLDING STATION"),
   sandglass: { ...entry("sandglass", "THE SANDGLASS", "WHICH WAY IS UP"), draft: true },
+  ghostlight: { ...entry("ghostlight", "GHOST LIGHT", "NOBODY IN. CURTAIN UP."), draft: true },
 };
 
 /** Drafts are played on the dev server, or in a build made with VITE_DRAFTS=1

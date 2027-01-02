@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 575 1050" width="575" height="1050">
+  <!-- GHOST LIGHT (table 11), the grey master: flat shapes and plain words, to be
+       played before anything is painted. 1 unit = 1 mm. The physics is the paths in
+       defs, the sensors and the anchors; all the rest is picture. Words may be text
+       only until the painted master replaces this one. Design truth: BRIEF.md. -->
+  <defs>
+    <path id="collision-loop-shell" data-width="12" data-z="all" d="M 575 1050 L 575 260 L 573.7 234.5 L 570 209.3 L 563.8 184.5 L 555.2 160.5 L 544.3 137.4 L 531.2 115.6 L 516 95.1 L 498.8 76.2 L 479.9 59 L 459.4 43.8 L 437.6 30.7 L 414.5 19.8 L 390.5 11.2 L 365.7 5 L 340.5 1.3 L 315 0 L 284.1 1.5 L 253.5 6.1 L 223.6 13.6 L 194.5 24 L 166.5 37.2 L 140 53.1 L 115.2 71.5 L 92.3 92.3 L 71.5 115.2 L 53.1 140 L 37.2 166.5 L 24 194.5 L 13.6 223.6 L 6.1 253.5 L 1.5 284.1 L 0 315 L 0 1050 Z"/>
+    <path id="collision-wall-lane" data-width="12" data-z="all" d="M 55 300 L 55 1050"/>
+    <path id="collision-wall-back-right" data-width="12" d="M 510 520 L 510 260 L 508.5 236.2 L 504.2 212.8 L 497 190.1 L 487.2 168.5 L 474.7 148.2 L 459.9 129.5 L 442.9 112.8 L 424 98.3 L 403.5 86.3 L 393 81.5 L 393 150"/>
+    <path id="collision-wall-divider-2" data-width="12" d="M 341 70 L 341 150"/>
+    <path id="collision-wall-divider-1" data-width="12" d="M 289 70 L 289 150"/>
+    <path id="collision-wall-back-left" data-width="12" d="M 237 150 L 237 81 L 220.5 89.4 L 200.4 102.2 L 182 117.4 L 165.6 134.7 L 123 205"/>
+    <path id="collision-wall-deflector" data-width="12" d="M 575 510 L 541 622 L 575 658"/>
+    <path id="collision-wall-guide-right" data-width="12" d="M 523 712 L 523 905 L 400.8 938.4"/>
+    <path id="collision-wall-rake" data-width="12" d="M 55 790 L 145 880 L 232.7 940"/>
+    <path id="collision-wall-desk-hood" data-width="12" d="M 55 508 L 137 537 L 137 560"/>
+    <path id="collision-wall-plunger-saddle" data-width="12" d="M 49 1000 L 6 1000"/>
+    <path id="collision-wall-hall-flat-east" data-set="hall" data-width="12" d="M 433 411 L 368 452"/>
+    <path id="collision-wall-hall-flat-west" data-set="hall" data-width="12" d="M 257 427 L 316 452"/>
+    <path id="collision-wall-stair-east" data-set="hall" data-width="12" data-surface="stair" d="M 276.9 655.9 L 263.3 605.6 L 255.8 556.8 L 253 504.2 L 253 451.2 L 256.7 404.5 L 265.1 365.7 L 280.5 337 L 300.8 318.7 L 324.9 310.6 L 355.9 310.7 L 383.5 318.8 L 404.9 331"/>
+    <path id="collision-wall-stair-west" data-set="hall" data-width="12" data-surface="stair" d="M 217.1 672.1 L 202.7 618.4 L 194.2 563.2 L 191 505.8 L 191 448.8 L 195.3 395.5 L 206.9 344.3 L 231.5 299 L 269.2 265.3 L 315.1 249.4 L 364.1 249.3 L 406.5 261.2 L 435.1 277"/>
+    <path id="collision-wall-stair-back" data-set="hall" data-width="12" data-z-max="10" d="M 257 427 L 191 450"/>
+    <path id="collision-wall-hollow" data-set="wood" data-width="12" d="M 393 486 L 395 455 L 387 428 L 368 410 L 361 404 L 343 412 L 329 430 L 323 455 L 325 486"/>
+    <path id="collision-wall-trunk-1" data-set="wood" data-width="30" d="M 433 560 L 433 562"/>
+    <path id="collision-wall-trunk-2" data-set="wood" data-width="30" d="M 253 560 L 253 562"/>
+    <path id="collision-wall-trunk-3" data-set="wood" data-width="30" d="M 433 262 L 433 264"/>
+    <path id="collision-wall-trunk-4" data-set="wood" data-width="30" d="M 313 320 L 313 322"/>
+    <path id="collision-wall-trunk-5" data-set="wood" data-width="30" d="M 363 236 L 363 238"/>
+    <path id="collision-wall-waltz" data-set="ballroom" data-width="12" d="M 412 500 L 412 392 L 410.9 376.4 L 406.2 356.3 L 397.8 337.5 L 386.2 320.4 L 371.6 305.8 L 354.5 294.2 L 335.7 285.8 L 315.6 281.1 L 300 276 L 284.4 281.1 L 264.3 285.8 L 245.5 294.2 L 228.4 305.8 L 213.8 320.4 L 202.2 337.5 L 193.8 356.3 L 189.1 376.4 L 188 392 L 188 500"/>
+    <path id="collision-wall-bandstand" data-set="ballroom" data-width="104" d="M 300 394 L 300 420"/>
+    <path id="collision-diverter-stagedoor-shut" data-width="8" d="M 55 300 L 1 265"/>
+    <path id="collision-diverter-stagedoor-open" data-width="8" d="M 1 330 L 1 400"/>
+    <path id="collision-diverter-iron-down" data-width="8" d="M 541 622 L 523 712"/>
+    <path id="collision-diverter-iron-up" data-width="8" d="M 575 620 L 575 650"/>
+    <path id="height-profile-stair-a" data-set="hall" data-layer="1" data-surface="stair" data-surface-width="54" data-height-from="0" data-height-to="14" d="M 247 664 L 233 612 L 225 560"/>
+    <path id="height-profile-stair-b" data-set="hall" data-layer="1" data-surface="stair" data-surface-width="54" data-height-from="14" data-height-to="34" d="M 225 560 L 222 505 L 222 450 L 226 400"/>
+    <path id="height-profile-stair-c" data-set="hall" data-layer="1" data-surface="stair" data-surface-width="54" data-height-from="34" data-height-to="34" d="M 226 400 L 236 355 L 256 318 L 285 292 L 320 280 L 360 280 L 395 290 L 420 304"/>
+    <path id="height-profile-pit" data-layer="-1" data-height-from="-8" data-height-to="-8" d="M 315 1002 L 340 1000 L 370 900 L 385 800 L 385 695 L 385 680"/>
+    <path id="height-profile-hollow" data-layer="-1" data-height-from="-8" data-height-to="-8" d="M 360 455 L 370 520 L 380 620 L 385 695 L 385 680"/>
+    <path id="stair-run" d="M 247 664 L 233 612 L 225 560 L 222 505 L 222 450 L 226 400 L 236 355 L 256 318 L 285 292 L 320 280 L 360 280 L 395 290 L 420 304"/>
+    <path id="word-crossover" d="M 315 44 A 217 217 0 0 1 532 261"/>
+    <path id="word-waltz" d="M 224 392 A 76 76 0 0 1 376 392"/>
+  </defs>
+  <g id="sensors" fill="none">
+    <rect id="sensor-drain" x="55" y="1020" width="520" height="28"/>
+    <rect id="sensor-subway-pit" x="270" y="996" width="90" height="8"/>
+    <rect id="sensor-rollover-3" x="352" y="105" width="30" height="20"/>
+    <rect id="sensor-rollover-2" x="300" y="105" width="30" height="20"/>
+    <rect id="sensor-rollover-1" x="248" y="105" width="30" height="20"/>
+    <rect id="sensor-ramp-entry" x="512.5" y="440" width="60" height="16"/>
+    <rect id="sensor-ramp-exit" x="61" y="226" width="52" height="60"/>
+    <rect id="sensor-lane-over" x="308" y="8" width="14" height="54"/>
+    <rect id="sensor-spinner" x="61" y="246" width="52" height="14"/>
+    <rect id="sensor-kicker-desk" x="73" y="546" width="46" height="36"/>
+    <rect id="sensor-lane-stagedoor" x="6" y="560" width="43" height="30"/>
+    <rect id="sensor-skill-signin" x="6" y="440" width="43" height="60"/>
+    <rect id="sensor-lane-door" data-set="hall" data-z-max="8" x="324" y="444" width="36" height="14"/>
+    <rect id="sensor-subway-hollow" data-set="wood" x="341" y="434" width="36" height="34"/>
+    <rect id="sensor-lane-waltz-r" data-set="ballroom" x="359" y="440" width="44" height="14"/>
+    <rect id="sensor-lane-waltz-l" data-set="ballroom" x="197" y="440" width="44" height="14"/>
+    <rect id="sensor-lane-waltz-top" data-set="ballroom" x="293" y="284" width="14" height="56"/>
+  </g>
+  <g id="anchors" fill="none">
+    <circle id="anchor-flipper-left" cx="226" cy="950" r="5"/>
+    <circle id="anchor-flipper-right" cx="404" cy="950" r="5"/>
+    <circle id="anchor-flipper-upper" cx="509" cy="742" r="5"/>
+    <circle id="anchor-spawn" cx="27.5" cy="980" r="5"/>
+    <circle id="anchor-bumper-ghost" cx="283" cy="400" r="5"/>
+    <circle id="anchor-bumper-owl" cx="223" cy="265" r="5"/>
+    <circle id="anchor-bumper-fox" cx="132" cy="330" r="5"/>
+    <circle id="anchor-bumper-hare" cx="208" cy="425" r="5"/>
+    <circle id="anchor-kicker-desk" cx="97" cy="562" r="5"/>
+  </g>
+  <g id="art-floor">
+    <rect width="575" height="1050" fill="#1b1e2c"/>
+    <path d="M 95 90 V 1050 M 135 90 V 1050 M 175 90 V 1050 M 215 90 V 1050 M 255 90 V 1050 M 295 90 V 1050 M 335 90 V 1050 M 375 90 V 1050 M 415 90 V 1050 M 455 90 V 1050 M 495 90 V 1050" stroke="#12141f" stroke-width="2" opacity="0.7"/>
+    <path d="M 575 560 L 575 260 L 573.7 234.5 L 570 209.3 L 563.8 184.5 L 555.2 160.5 L 544.3 137.4 L 531.2 115.6 L 516 95.1 L 498.8 76.2 L 479.9 59 L 459.4 43.8 L 437.6 30.7 L 414.5 19.8 L 390.5 11.2 L 365.7 5 L 340.5 1.3 L 315 0 L 284.1 1.5 L 253.5 6.1 L 223.6 13.6 L 194.5 24 L 166.5 37.2 L 140 53.1 L 115.2 71.5 L 92.3 92.3 L 71.5 115.2 L 53.1 140 L 37.2 166.5 L 24 194.5 L 13.6 223.6 L 6.1 253.5 L 1.5 284.1 L 0 315 L 0 300" fill="none" stroke="#16204a" stroke-width="122"/>
+    <path d="M 61 300 H 117 V 430 H 61 Z" fill="#16204a"/>
+    <rect x="0" y="300" width="55" height="750" fill="#12141f"/>
+    <path d="M 0 0 H 575 V 1050 H 0 Z M 575 1050 L 575 260 L 573.7 234.5 L 570 209.3 L 563.8 184.5 L 555.2 160.5 L 544.3 137.4 L 531.2 115.6 L 516 95.1 L 498.8 76.2 L 479.9 59 L 459.4 43.8 L 437.6 30.7 L 414.5 19.8 L 390.5 11.2 L 365.7 5 L 340.5 1.3 L 315 0 L 284.1 1.5 L 253.5 6.1 L 223.6 13.6 L 194.5 24 L 166.5 37.2 L 140 53.1 L 115.2 71.5 L 92.3 92.3 L 71.5 115.2 L 53.1 140 L 37.2 166.5 L 24 194.5 L 13.6 223.6 L 6.1 253.5 L 1.5 284.1 L 0 315 L 0 1050 Z" fill-rule="evenodd" fill="#07080d"/>
+    <path d="M 55 790 L 145 880 L 232.7 940 L 226 1050 H 55 Z" fill="#262a3e"/>
+    <path d="M 523 905 L 400.8 938.4 L 404 1050 H 523 Z" fill="#262a3e"/>
+    <path d="M 575 510 L 541 622 L 575 658 Z" fill="#262a3e"/>
+    <path d="M 55 508 L 137 537 V 596 H 55 Z" fill="#4a3212"/>
+  </g>
+  <g id="art-words" font-family="Arial, Helvetica, sans-serif" font-weight="700" stroke-linejoin="round">
+    <text font-size="24" fill="#4f8cff" letter-spacing="5"><textPath href="#word-crossover" startOffset="50%" text-anchor="middle">THE CROSSOVER</textPath></text>
+    <path d="M -13 12 L 0 0 L 13 12 M -13 27 L 0 15 L 13 27 M -13 42 L 0 30 L 13 42" transform="translate(542 300) rotate(0)" fill="none" stroke="#4f8cff" stroke-width="5"/>
+    <path d="M -13 12 L 0 0 L 13 12 M -13 27 L 0 15 L 13 27 M -13 42 L 0 30 L 13 42" transform="translate(92 306) rotate(0)" fill="none" stroke="#4f8cff" stroke-width="5"/>
+    <path d="M -13 12 L 0 0 L 13 12 M -13 27 L 0 15 L 13 27 M -13 42 L 0 30 L 13 42" transform="translate(66 168) rotate(27)" fill="none" stroke="#4f8cff" stroke-width="5"/>
+    <path d="M -13 12 L 0 0 L 13 12 M -13 27 L 0 15 L 13 27 M -13 42 L 0 30 L 13 42" transform="translate(162 74) rotate(62)" fill="none" stroke="#4f8cff" stroke-width="5"/>
+    <text x="263" y="184" font-size="30" fill="#aeb6c8" text-anchor="middle">C</text>
+    <text x="315" y="184" font-size="30" fill="#aeb6c8" text-anchor="middle">U</text>
+    <text x="367" y="184" font-size="30" fill="#aeb6c8" text-anchor="middle">E</text>
+    <text x="95" y="556" font-size="15" fill="#ffa028" text-anchor="middle">PROMPT</text>
+    <text x="95" y="573" font-size="15" fill="#ffa028" text-anchor="middle">DESK</text>
+    <text x="461" y="329" font-size="14" fill="#e0b64e" text-anchor="middle">LINE 1</text>
+    <text x="461" y="459" font-size="14" fill="#e0b64e" text-anchor="middle">LINE 2</text>
+    <text x="104" y="470" font-size="14" fill="#e0b64e" text-anchor="middle">LINE 3</text>
+    <path d="M 526 318 V 392 M 526 448 V 522 M 47 398 V 440" stroke="#e0b64e" stroke-width="2"/>
+    <text x="27.5" y="466" font-size="13" fill="#ffa028" text-anchor="middle">SIGN</text>
+    <text x="27.5" y="482" font-size="13" fill="#ffa028" text-anchor="middle">IN</text>
+    <rect x="8" y="442" width="39" height="56" fill="none" stroke="#ffa028" stroke-width="2"/>
+    <text x="33" y="372" font-size="14" fill="#7f8fc9" text-anchor="middle" transform="rotate(-90 33 372)">STAGE DOOR</text>
+    <text x="155" y="244" font-size="12" fill="#7f8fc9" text-anchor="middle">WIND</text>
+    <text x="155" y="258" font-size="12" fill="#7f8fc9" text-anchor="middle">MACHINE</text>
+    <text x="92" y="909" font-size="12" fill="#aeb6c8" text-anchor="start">STANDBY</text>
+    <text x="92" y="939" font-size="12" fill="#aeb6c8" text-anchor="start">GO</text>
+    <text x="315" y="911" font-size="13" fill="#ffdf9e" text-anchor="middle">GHOST LIGHT</text>
+    <text x="385" y="648" font-size="11" fill="#aeb6c8" text-anchor="middle">STAR TRAP</text>
+    <text x="385" y="742" font-size="13" fill="#aeb6c8" text-anchor="middle">DOUBLE ACT</text>
+    <text x="493" y="664" font-size="12" fill="#4f8cff" text-anchor="middle">IRON</text>
+    <text x="555" y="800" font-size="14" fill="#7f8fc9" text-anchor="middle" transform="rotate(-90 555 800)">OUT</text>
+    <text x="466" y="960" font-size="14" fill="#aeb6c8" text-anchor="middle">HOUSE OPEN</text>
+    <text x="422" y="1008" font-size="12" fill="#aeb6c8" text-anchor="middle">×2</text>
+    <text x="444" y="1008" font-size="12" fill="#aeb6c8" text-anchor="middle">×3</text>
+    <text x="466" y="1008" font-size="12" fill="#aeb6c8" text-anchor="middle">×4</text>
+    <text x="488" y="1008" font-size="12" fill="#aeb6c8" text-anchor="middle">×5</text>
+    <text x="510" y="1008" font-size="12" fill="#aeb6c8" text-anchor="middle">×6</text>
+    <path d="M 385 658 L 401 664 L 407 680 L 401 696 L 385 702 L 369 696 L 363 680 L 369 664 Z" fill="#07080d" stroke="#7f8fc9" stroke-width="2"/>
+    <rect x="262" y="1004" width="106" height="46" rx="5" fill="#07080d"/>
+    <text x="315" y="1040" font-size="14" fill="#7f8fc9" text-anchor="middle">PIT</text>
+  </g>
+  <g id="art-rails" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#collision-loop-shell" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-lane" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-back-right" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-divider-2" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-divider-1" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-back-left" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-deflector" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-guide-right" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-rake" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-desk-hood" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-wall-plunger-saddle" stroke="#07080d" stroke-width="15"/>
+    <use href="#collision-loop-shell" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-lane" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-back-right" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-divider-2" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-divider-1" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-back-left" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-deflector" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-guide-right" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-rake" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-desk-hood" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-wall-plunger-saddle" stroke="#4a5680" stroke-width="12"/>
+    <use href="#collision-loop-shell" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-lane" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-back-right" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-divider-2" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-divider-1" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-back-left" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-deflector" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-guide-right" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-rake" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-desk-hood" stroke="#7f8fc9" stroke-width="4"/>
+    <use href="#collision-wall-plunger-saddle" stroke="#7f8fc9" stroke-width="4"/>
+  </g>
+  <g id="art-part-spikes-hall" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#collision-wall-hall-flat-east" stroke="#c2547e" stroke-width="4" stroke-dasharray="12 9"/><use href="#collision-wall-hall-flat-west" stroke="#c2547e" stroke-width="4" stroke-dasharray="12 9"/><use href="#collision-wall-stair-east" stroke="#c2547e" stroke-width="4" stroke-dasharray="12 9"/><use href="#collision-wall-stair-west" stroke="#c2547e" stroke-width="4" stroke-dasharray="12 9"/><use href="#collision-wall-stair-back" stroke="#c2547e" stroke-width="4" stroke-dasharray="12 9"/></g>
+  <g id="art-part-spikes-wood" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#collision-wall-hollow" stroke="#4fae62" stroke-width="4" stroke-dasharray="12 9"/><circle cx="433" cy="561" r="15" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="253" cy="561" r="15" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="433" cy="263" r="15" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="313" cy="321" r="15" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="363" cy="237" r="15" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="223" cy="265" r="24" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="132" cy="330" r="24" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/><circle cx="208" cy="425" r="24" stroke="#4fae62" stroke-width="4" stroke-dasharray="9 6"/></g>
+  <g id="art-part-spikes-ballroom" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#collision-wall-waltz" stroke="#e6c98a" stroke-width="4" stroke-dasharray="12 9"/><path d="M 248 394 A 52 52 0 0 1 352 394 V 420 A 52 52 0 0 1 248 420 Z" stroke="#e6c98a" stroke-width="4" stroke-dasharray="12 8"/></g>
+  <g id="art-part-set-bare" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="283" cy="400" r="25" fill="#12141f" stroke="#8a6a34" stroke-width="2"/><text x="283" y="497" font-size="16" fill="#ffdf9e" text-anchor="middle">THE GHOST LIGHT</text><text x="300" y="560" font-size="17" fill="#7f8fc9" text-anchor="middle" opacity="0.8">THE EMPTY</text><text x="300" y="587" font-size="26" fill="#7f8fc9" text-anchor="middle">BARE STAGE</text></g>
+  <g id="art-part-set-hall" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><g id="art-solid-hall"><use href="#collision-wall-hall-flat-east" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-hall-flat-west" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-hall-flat-east" stroke="#5a2440" stroke-width="12"/><use href="#collision-wall-hall-flat-west" stroke="#5a2440" stroke-width="12"/><use href="#collision-wall-hall-flat-east" stroke="#c2547e" stroke-width="4"/><use href="#collision-wall-hall-flat-west" stroke="#c2547e" stroke-width="4"/></g><text x="352" y="503" font-size="15" fill="#c2547e" text-anchor="middle">FRONT DOOR</text><text x="385" y="560" font-size="17" fill="#c2547e" text-anchor="middle" opacity="0.8">ACT ONE</text><text x="385" y="587" font-size="26" fill="#c2547e" text-anchor="middle">THE HALL</text></g>
+  <g id="art-part-set-wood" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><g id="art-solid-wood"><use href="#collision-wall-hollow" fill="#07080d" stroke="none"/><use href="#collision-wall-hollow" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-hollow" stroke="#1f4a2c" stroke-width="12"/><use href="#collision-wall-hollow" stroke="#4fae62" stroke-width="4"/><circle cx="433" cy="561" r="15" fill="#5b3d22" stroke="#07080d" stroke-width="2"/><circle cx="433" cy="561" r="8" stroke="#a87848" stroke-width="2"/><circle cx="253" cy="561" r="15" fill="#5b3d22" stroke="#07080d" stroke-width="2"/><circle cx="253" cy="561" r="8" stroke="#a87848" stroke-width="2"/><circle cx="433" cy="263" r="15" fill="#5b3d22" stroke="#07080d" stroke-width="2"/><circle cx="433" cy="263" r="8" stroke="#a87848" stroke-width="2"/><circle cx="313" cy="321" r="15" fill="#5b3d22" stroke="#07080d" stroke-width="2"/><circle cx="313" cy="321" r="8" stroke="#a87848" stroke-width="2"/><circle cx="363" cy="237" r="15" fill="#5b3d22" stroke="#07080d" stroke-width="2"/><circle cx="363" cy="237" r="8" stroke="#a87848" stroke-width="2"/></g><text x="360" y="564" font-size="15" fill="#4fae62" text-anchor="middle">HOLLOW TREE</text><text x="223" y="311" font-size="14" fill="#4fae62" text-anchor="middle">OWL</text><text x="132" y="376" font-size="14" fill="#4fae62" text-anchor="middle">FOX</text><text x="208" y="471" font-size="14" fill="#4fae62" text-anchor="middle">HARE</text><text x="343" y="594" font-size="17" fill="#4fae62" text-anchor="middle" opacity="0.8">ACT TWO</text><text x="343" y="621" font-size="26" fill="#4fae62" text-anchor="middle">THE WOOD</text></g>
+  <g id="art-part-set-ballroom" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><g id="art-solid-ballroom"><use href="#collision-wall-waltz" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-waltz" stroke="#6b5530" stroke-width="12"/><use href="#collision-wall-waltz" stroke="#e6c98a" stroke-width="4"/><use href="#collision-wall-bandstand" stroke="#07080d" stroke-width="104"/><use href="#collision-wall-bandstand" stroke="#6b5530" stroke-width="98"/><use href="#collision-wall-bandstand" stroke="#4a3a20" stroke-width="84"/><text x="300" y="402" font-size="17" fill="#e6c98a" text-anchor="middle">BAND</text><text x="300" y="423" font-size="17" fill="#e6c98a" text-anchor="middle">STAND</text></g><text font-size="19" fill="#e6c98a"><textPath href="#word-waltz" startOffset="50%" text-anchor="middle">THE WALTZ</textPath></text><text x="300" y="585" font-size="17" fill="#e6c98a" text-anchor="middle" opacity="0.8">ACT THREE</text><text x="300" y="612" font-size="26" fill="#e6c98a" text-anchor="middle">THE BALLROOM</text></g>
+  <g id="art-part-hall-stairs" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#stair-run" stroke="#3a2436" stroke-width="54" stroke-linecap="butt"/><path d="M 268.6 652.0 L 222.3 664.4 M 265.0 638.4 L 218.6 650.9 M 261.3 624.9 L 215.0 637.4 M 257.7 611.4 L 211.3 623.9 M 255.8 602.4 L 208.4 609.7 M 253.7 588.6 L 206.2 595.9 M 251.6 574.7 L 204.1 582.0 M 249.4 560.9 L 202.0 568.2 M 248.6 552.7 L 200.7 555.3 M 247.9 538.7 L 199.9 541.3 M 247.1 524.7 L 199.2 527.4 M 246.4 510.8 L 198.4 513.4 M 246.0 499.0 L 198.0 499.0 M 246.0 485.0 L 198.0 485.0 M 246.0 471.0 L 198.0 471.0 M 246.0 457.0 L 198.0 457.0 M 246.4 445.9 L 198.6 442.1 M 247.5 432.0 L 199.7 428.1 M 248.6 418.0 L 200.8 414.2 M 249.8 404.1 L 201.9 400.2 M 250.7 399.3 L 203.9 388.9 M 253.8 385.7 L 206.9 375.3 M 256.8 372.0 L 209.9 361.6 M 260.0 361.1 L 217.7 338.3 M 266.6 348.8 L 224.4 326.0 M 273.3 336.5 L 231.1 313.7 M 276.5 331.9 L 244.4 296.1 M 286.9 322.5 L 254.9 286.8 M 297.3 313.2 L 265.3 277.4 M 298.5 312.8 L 282.9 267.4 M 311.7 308.2 L 296.1 262.8 M 324.9 303.7 L 309.4 258.3 M 326.0 304.0 L 326.0 256.0 M 340.0 304.0 L 340.0 256.0 M 354.0 304.0 L 354.0 256.0 M 359.2 304.7 L 372.4 258.6 M 372.6 308.6 L 385.8 262.4 M 386.1 312.4 L 399.3 266.3 M 388.5 313.9 L 412.0 272.0 M 400.7 320.7 L 424.2 278.8" stroke="#c2547e" stroke-width="2" opacity="0.55"/><use href="#collision-wall-stair-east" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-stair-west" stroke="#07080d" stroke-width="15"/><use href="#collision-wall-stair-east" stroke="#8a90a4" stroke-width="12"/><use href="#collision-wall-stair-west" stroke="#8a90a4" stroke-width="12"/><use href="#collision-wall-stair-east" stroke="#f4f6fb" stroke-width="4"/><use href="#collision-wall-stair-west" stroke="#f4f6fb" stroke-width="4"/><text font-size="21" fill="#ffffff" stroke="#07080d" stroke-width="3" paint-order="stroke"><textPath href="#stair-run" startOffset="34" dy="7">GRAND STAIRCASE</textPath></text></g>
+  <g id="art-part-lamp-out" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="283" cy="400" r="18" fill="#2a2a30" stroke="#8a6a34" stroke-width="3"/></g>
+  <g id="art-part-ghost-lamp" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="283" cy="400" r="18" fill="#ffdf9e"/><circle cx="283" cy="400" r="10" fill="#fff4d6"/></g>
+  <g id="art-part-wood-eyes" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="223" cy="265" r="17" fill="#8a6a48"/><circle cx="216" cy="263" r="6" fill="#ffffff"/><circle cx="216" cy="263" r="2.8" fill="#07080d"/><circle cx="230" cy="263" r="6" fill="#ffffff"/><circle cx="230" cy="263" r="2.8" fill="#07080d"/><circle cx="132" cy="330" r="17" fill="#c8642c"/><circle cx="125" cy="328" r="6" fill="#ffffff"/><circle cx="125" cy="328" r="2.8" fill="#07080d"/><circle cx="139" cy="328" r="6" fill="#ffffff"/><circle cx="139" cy="328" r="2.8" fill="#07080d"/><circle cx="208" cy="425" r="17" fill="#8f8a82"/><circle cx="201" cy="423" r="6" fill="#ffffff"/><circle cx="201" cy="423" r="2.8" fill="#07080d"/><circle cx="215" cy="423" r="6" fill="#ffffff"/><circle cx="215" cy="423" r="2.8" fill="#07080d"/></g>
+  <g id="art-part-line-1" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 526 372 v 18" stroke="#e0b64e" stroke-width="10" stroke-linecap="butt"/></g>
+  <g id="art-part-line-2" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 526 502 v 18" stroke="#e0b64e" stroke-width="10" stroke-linecap="butt"/></g>
+  <g id="art-part-line-3" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 47 420 v 18" stroke="#e0b64e" stroke-width="10" stroke-linecap="butt"/></g>
+  <g id="art-part-sign-standby" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><text x="315" y="812" font-size="42" fill="#ff2e44" text-anchor="middle">STANDBY</text><text x="315" y="836" font-size="17" fill="#ff2e44" text-anchor="middle">HIT THE PROMPT DESK</text></g>
+  <g id="art-part-sign-go" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><text x="315" y="826" font-size="60" fill="#39ff14" text-anchor="middle">GO</text></g>
+  <g id="art-part-aim-desk" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(124 612) rotate(-34)" fill="#ff2e44" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-stairs" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(243 690) rotate(-10)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-hollow" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(360 498) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-waltz-l" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(219 506) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-waltz-r" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(381 506) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-lap-l" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(92 372) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-lap-r" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(541 462) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-line-1" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(488 350) rotate(90)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-line-2" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(488 480) rotate(90)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-line-3" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(77 440) rotate(-90)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-aim-ghost" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 0 0 L 18 22 L 7.2 22 L 7.2 44 L -7.2 44 L -7.2 22 L -18 22 Z" transform="translate(283 428) rotate(0)" fill="#39ff14" stroke="#07080d" stroke-width="3"/></g>
+  <g id="art-part-trap" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 385 661 L 398.5 666.5 L 404 680 L 398.5 693.5 L 385 699 L 371.5 693.5 L 366 680 L 371.5 666.5 Z" fill="#2c3352" stroke="#7f8fc9" stroke-width="2"/><path d="M 385 661 V 699 M 366 680 H 404 M 371.5 666.5 L 398.5 693.5 M 398.5 666.5 L 371.5 693.5" stroke="#7f8fc9" stroke-width="2"/></g>
+  <g id="art-part-pit" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="262" y="1004" width="106" height="44" rx="5" fill="#3a2c12" stroke="#ffdf9e" stroke-width="3"/><path d="M 272 1014 L 292 1038 M 292 1014 L 272 1038 M 358 1014 L 338 1038 M 338 1014 L 358 1038" stroke="#ffdf9e" stroke-width="3"/><text x="315" y="1022" font-size="13" fill="#ffdf9e" text-anchor="middle">PIT</text><text x="315" y="1038" font-size="13" fill="#ffdf9e" text-anchor="middle">SAVE</text></g>
+  <g id="art-part-house" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 412 1042 H 516" stroke="#8c2436" stroke-width="3.4" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M 412 1036.5 H 516" stroke="#8c2436" stroke-width="3.4" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M 412 1031 H 516" stroke="#8c2436" stroke-width="3.4" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M 412 1025.5 H 516" stroke="#8c2436" stroke-width="3.4" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M 412 1020 H 516" stroke="#8c2436" stroke-width="3.4" stroke-dasharray="6 4" stroke-linecap="butt"/></g>
+</svg>
