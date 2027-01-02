@@ -950,8 +950,9 @@ export class Game {
       g.rollovers.forEach((r, i) =>
         this.rolloverLit.set(r.id, Math.max(0, Math.sin(tt * 2.2 - i * 1.4)) * 0.9),
       );
-      this.bumpers.forEach((b, i) => (b.flash = Math.max(0, Math.sin(tt * 1.6 + i * 2.1)) * 0.5));
-      this.slings.forEach((sl, i) => (sl.flash = Math.max(0, Math.sin(tt * 1.1 + i * Math.PI)) * 0.35));
+      const there = ({ set }: { set?: string }) => (set && this.scenery ? this.scenery.presence[set] : 1);
+      this.bumpers.forEach((b, i) => (b.flash = Math.max(0, Math.sin(tt * 1.6 + i * 2.1)) * 0.5 * there(b.def)));
+      this.slings.forEach((sl, i) => (sl.flash = Math.max(0, Math.sin(tt * 1.1 + i * Math.PI)) * 0.35 * there(sl.def)));
     }
 
     // consume taps unconditionally — short-circuiting past consumeTap while
