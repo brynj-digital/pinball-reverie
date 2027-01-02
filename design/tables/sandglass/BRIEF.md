@@ -503,7 +503,7 @@ A soft plunge that turns over inside the waist of the launch lane, which is
 painted as a measuring jar with a line on it. It scores if the ball is at
 0.75 m/s or less when it first enters the sensor: a plunge of 1.1 to 1.33 m/s
 out of 0.8 to 2.0. It pays 15,000 and 10 grains. The ball then rolls back to
-the plunger and you launch for real. Only the first plunge of a ball that
+the plunger and you launch for real, with the whole ball saver. Only the first plunge of a ball that
 reaches the sensor counts.
 
 ### 3.11 Ball savers, all of them
@@ -958,23 +958,33 @@ Each of these has a check in `scripts/suites/sandglass.ts` that failed before.
   free. 20 free seconds in place of 10: 21 to 27 s, and a robot that misses one press in
   four makes 136,000 in it, where it made 101,000 (16 markets each).
 - **THESE ARE YOUR BATS** lay under the lamp of the pan at both ends.
+- **The skill shot ate the ball saver** (in `Game.ts`, on every table): its 8 s ran from
+  the soft plunge, and 0.7 to 2.2 were left when the ball got to the bats. A medium
+  plunge that dropped back into the lane off a bumper left none. They run anew from each
+  launch now until the ball has come down the field, and 5.4 are left.
 
 ### 9.3 Measured on the finished plain version
 
 - `gridcheck`, three states: 4,342 balls at 15 mm and 19,968 at 7 mm, none trapped.
-- `soak`, 60 seeds of 600 s: none stuck, none off the table, 56.2 drains in 600 s
+- `soak`, 60 seeds of 600 s: none stuck, none off the table, 55.9 drains in 600 s
   (42 to 69). That is inside the family's 43 to 60 on average, at its upper end.
   Noon's open middle is the cause, as designed. The lever is still to bring both
   noon bats 3 mm closer.
 - `crowd`, three balls, ten runs: no jam.
-- A robot that misses one press in four, 32 runs of 600 s with the ball saver: a ball
-  lasts 24 s. In three-ball games it sees midnight in 94 per cent, makes its first
-  turn after 21 s of play and turns the glass 1.3 times a game. One that misses one
-  in seven: 40 s a ball, 98 per cent, 1.9 turns. None stuck in either.
-- How the nights of the first one end: 46 per cent through the neck, 13 with the sand,
-  41 in the drain. Of the second: 59, 16 and 25.
-- The first opens MARKET NIGHT 0.6 times in 600 s and does not reach THE LONG DAY; the
-  second 1.4 and 0.1 times. One that misses one press in ten (12 runs): 1.9 and 0.3.
+- A robot that misses one press in four, 16 runs of 600 s with the ball saver: a ball
+  lasts 25 s. In three-ball games it sees midnight in 91 per cent, makes its first
+  turn after 18 s of play and turns the glass 1.4 times a game. One that misses one
+  in seven: 45 s a ball, 98 per cent, 2.1 turns. None stuck in either.
+- How the nights of the first one end: 51 per cent through the neck, 17 with the sand,
+  32 in the drain. Of the second: 57, 9 and 33.
+- The first opens MARKET NIGHT 0.7 times in 600 s and does not reach THE LONG DAY; the
+  second 1.4 and 0.2 times.
+- Scores: 129,000 in a median game for the first, 344,000 for the second, at best 1.4
+  and 3.6 million. No one thing pays much more than the rest: LAST GRAINS leads for the
+  first, with the bonus, N-O-O-N and the tea seller close behind, and the jackpots of
+  MARKET NIGHT for the second.
+- THE LONG DAY, 20 of them played by a robot in the real game with three days done:
+  42 to 108 s, 0 to 11 crossings, 1.0 million in the median.
 - The view moves 450 in a turn on a desktop window, at most 0.9 of a screen a second,
   and is at rest 1.1 s before the ball is let go.
 
