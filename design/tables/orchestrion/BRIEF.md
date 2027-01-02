@@ -384,9 +384,9 @@ then on, and it pays 5,000 × the number now awake.
 |---|---|---|
 | PIPES | the lighthouse keeper | M-U-S-I-C complete |
 | BELLS | the fishmonger | all five bells down |
-| DRUMS | the coalman | 20 kettle hits |
+| DRUMS | the coalman | 12 kettle hits |
 | KEYS | the postmistress | 10 full runs (key 1 to key 8 in order) |
-| REEDS | the bathing attendant | 2 stops drawn |
+| REEDS | the bathing attendant | 2 stops drawn, in a mode too |
 
 - **M-U-S-I-C** letters keep between balls and shift with the flippers.
   Each completion pays 5,000 and adds 1 to the bonus multiplier, to 6. The
@@ -401,7 +401,7 @@ What it does, first that applies:
 
 1. THE PERFORMANCE is ready: starts it.
 2. Two balls are parked: starts TUTTI.
-3. At least 8 pins in the barrel, and 8 new ones since the last RECITAL: starts THE RECITAL.
+3. Six new pins since the last RECITAL: starts THE RECITAL.
 4. KEEP TIME is lit: starts it.
 5. Otherwise the ladder: 5,000, 10,000, 15,000, round again. The third rung
    lights KEEP TIME.
@@ -412,25 +412,28 @@ Every capture gives +20 wind and ends in the trunk.
 
 Only one runs at a time. Shutters stay open in all of them, except a parked
 ball's. Each ends with a MODE TOTAL page. All are driven by timers in the
-rules, never by the music or a scene.
+rules, never by the music or a scene. A tilt ends any of them and lets go of a ball the
+console holds.
 
 **THE RECITAL** (30 s, one ball). The machine plays your tune round and round
 without waiting for you. Apart from that, one pin at a time is *wanted*, in the
 order of the tune, and its shot is lit: PIPES pins want the loop or the governor to a
 pipe, BELLS pins any bell, REEDS pins any stop. Hit it: 10,000 × the run (1 to
 5). After 6 s the next pin is wanted instead, and the run is kept. Anything else just sounds.
-Half a barrel is enough, because this is the mode in which the player hears that the
-tune is theirs, and it must not be kept for the good ones. Waiting for 16 pins, a robot
-of modest skill got here in 3 per cent of its games; with 8 it is 38.
+Six pins are enough, because this is the mode in which the player hears that the
+tune is theirs, and it must not be kept for the good ones. With eight, the weakest robot of
+§3.9 played 50 of them in 219 games; now it is 75 in 210.
+The display says so each time one is ready.
 
-**TUTTI** (multiball, 30 s). Once REEDS are awake, a stop bay keeps the ball:
-it parks behind its shutter and a new one is served. Two parked, then the
-third bay or the console lets everything go: three balls, scores × 2. Each of
+**TUTTI** (multiball, 30 s). From the stop that wakes REEDS on, a stop bay keeps the
+ball: it parks behind its shutter and a new one is served. Two parked, then the
+third bay or the console lets everything go: three balls, scores × 2. The shutters open one
+after another, 2.4 s apart, because the balls fall straight at the bats. Each of
 the five sections has one 10,000 jackpot lit (pipe, bell, kettle, full run,
 stop). All five: FULL ORCHESTRA 30,000, and all five light again. In the
 simulators parking is a virtual clunk and release, and the 30 s run on one
-ball. It ends on the timer; spare balls play on for nothing extra. For the first 8 s a
-ball that is lost is served again, in THE PERFORMANCE too.
+ball. It ends on the timer; spare balls play on for nothing extra. Until 8 s after the last
+shutter a ball that is lost is served again, in THE PERFORMANCE too.
 
 **KEEP TIME** (display video mode, 8 s, in the console). The conductor has
 lost the beat. Four beats are counted in, then tap either flipper on the next
@@ -453,7 +456,7 @@ barrel, two RECITALS and one TUTTI played. Lights the console white.
   shutters open, scores × 2.
 - **Any section's shot sounds the next of the 16 pins**, whatever it was: 8,000
   rising by 500 each. All 16: **THE LAST CHORD, 100,000**.
-- Ends on the timer or after the 4 s of THE LAST CHORD. The barrel keeps its pins; the
+- Ends on the timer, or 4 s after THE LAST CHORD however little time was left. The barrel keeps its pins; the
   sections stay awake; a second PERFORMANCE needs two new RECITALS and a TUTTI.
 
 ### 3.7 Skill shot: THE FIRST NOTE
@@ -489,15 +492,16 @@ Block for `design/tables/orchestrion/rules.json`.
   "barrel": { "pins": 16, "playFrom": 4, "points": 250, "bonusUnit": 250, "slots": [0, 4, 6, 8, 16, 22, 24, 28, 32, 36, 38, 40, 48, 50, 52, 56], "turnS": 8.889 },
   "wind": { "start": 70, "leakPerS": 3, "kick": 8, "console": 20, "forteOn": 60, "forteOff": 50, "sprungAt": 20, "relatchAt": 30, "sagCents": 35 },
   "keys": { "points": 25, "bonusUnit": 10, "run": 500, "runGapS": 1.2, "soundGapS": 0.1 },
-  "sections": { "points": 5000, "double": 2, "kettleHits": 20, "runs": 10, "stops": 2 },
+  "sections": { "points": 5000, "double": 2, "kettleHits": 12, "runs": 10, "stops": 2 },
   "music": { "points": 5000, "maxMultiplier": 6 },
   "loop": { "notes": 4, "windowS": 1.2, "daCapo": 10000 },
   "stop": { "points": 3000, "holdS": 1.2 },
-  "console": { "holdS": 2, "ladder": [5000, 10000, 15000] },
-  "recital": { "durationS": 30, "minPins": 8, "freshPins": 8, "pinS": 6, "step": 10000, "maxStep": 5 },
-  "tutti": { "parked": 2, "balls": 3, "durationS": 30, "jackpot": 10000, "fullOrchestra": 30000, "scoreFactor": 2, "saveS": 8 },
+  "console": { "holdS": 2, "trunkS": 1, "rideS": 0.7, "ladder": [5000, 10000, 15000] },
+  "recital": { "durationS": 30, "freshPins": 6, "pinS": 6, "step": 10000, "maxStep": 5 },
+  "tutti": { "parked": 2, "durationS": 30, "jackpot": 10000, "fullOrchestra": 30000, "scoreFactor": 2 },
+  "multiball": { "balls": 3, "doorS": 2.4, "saveS": 8 },
   "keepTime": { "countIn": 4, "beats": 8, "windowS": 0.17, "points": 3000, "fillAt": 6, "allPoints": 25000, "durationS": 8 },
-  "performance": { "recitals": 2, "tuttis": 1, "soloS": 8.9, "durationS": 36, "balls": 3, "pin": 8000, "pinStep": 500, "lastChord": 100000, "lastChordS": 4, "scoreFactor": 2, "saveS": 8 },
+  "performance": { "recitals": 2, "tuttis": 1, "soloS": 8.9, "bothS": 0.12, "durationS": 36, "pin": 8000, "pinStep": 500, "lastChord": 100000, "lastChordS": 4, "scoreFactor": 2 },
   "skill": { "points": 15000, "bonusUnit": 500 }
 }
 ```
@@ -506,27 +510,32 @@ Block for `design/tables/orchestrion/rules.json`.
 loop. All points go through `Scoring.award`. `loop.windowS` is the longest gap
 between two crown sensors.
 
-**How hard is it?** Simulated three ball games on the finished table with its real
-rules, one ball only, nobody tapping in KEEP TIME. All three players aim at nothing. They
-decide once each time the ball comes to a bat, and are never too late (40 games), too late
-one time in twenty (100 games), or one in seven (200 games):
+**How hard is it?** Whole three ball games in the real game, run fast: parking, extra balls
+and one ball saver a ball, as a player has them. 20,000 s of play for each of six robots.
+The first three aim at nothing. The last three aim at what is lit, with some error, and steer the
+letters with the flippers. "Late" is how often a ball at a bat is missed altogether. KEEP TIME
+is left to chance: none of them taps on the beat.
 
-| | never late | late 1 in 20 | late 1 in 7 |
-|---|---|---|---|
-| length of a game, median | 358 s | 146 s | 83 s |
-| score, median | 1,300,000 | 343,000 | 154,000 |
-| first section awake, median | 20 s | 24 s | 27 s |
-| RECITAL reached | 100% of games | 77% | 55% |
-| barrel full | 98% | 79% | 49% |
-| TUTTI reached | 95% | 74% | 45% |
-| all five awake | 60% | 15% | 2% |
-| THE PERFORMANCE reached | 43% | 5% | 0 |
-| THE LAST CHORD | 15% | 1% | 0 |
+| | never late | late 1 in 20 | late 1 in 7 | aims, never late | aims, 1 in 33 | aims badly, 1 in 10 |
+|---|---|---|---|---|---|---|
+| games | 81 | 143 | 210 | 72 | 93 | 180 |
+| length of a game, median | 156 s | 96 s | 72 s | 166 s | 141 s | 82 s |
+| score, median | 188,000 | 95,000 | 48,000 | 274,000 | 189,000 | 81,000 |
+| RECITAL reached | 78% of games | 51% | 30% | 89% | 80% | 53% |
+| barrel full | 56% | 20% | 8% | 67% | 48% | 14% |
+| TUTTI reached | 21% | 9% | 4% | 35% | 33% | 6% |
+| KEEP TIME reached | 26% | 7% | 0 | 40% | 40% | 5% |
+| all five awake | 12% | 1% | 0 | 26% | 29% | 3% |
+| THE PERFORMANCE reached | 2% | 0 | 0 | 11% | 8% | 0 |
+| THE LAST CHORD | 2% | 0 | 0 | 11% | 6% | 0 |
 
-The same beginner (late 1 in 7) lasts 92 to 100 s on Moondial, The Night Mail and
-Thunderhead, and scores 167,000 to 201,000 there. Levers, if real play disagrees: `minPins` for the beginner,
-`recitals` for the expert, `stops` for TUTTI. PIPES is the section these players wake least
-(11, 25 and 63 per cent), because none of them steers the letters with the flippers.
+The three that aim at nothing last 795, 162 and 75 s on Moondial, 124, 90 and 69 s on The
+Night Mail and 60, 57 and 54 s on Thunderhead, so a game here is as long as elsewhere. No one thing
+pays for it all: of all points the console's ladder gives 8 to 13 per cent, RECITAL 5 to 13 and the
+stops 6 to 8. THE PERFORMANCE with its last chord gives 12 to 16 per cent to the two robots that
+reach it now and then. Levers, if real play disagrees: `freshPins`
+for the beginner, `recitals` for the expert, `stops` and `parked` for TUTTI. PIPES is the section
+woken least (2 to 12 per cent without steering the letters, 10 to 32 with it).
 
 ### 3.10 With no sound, and with one ball
 
@@ -815,8 +824,6 @@ the wind, the key, the shutters, the trunk and the pedal as in §3:
 
 **Not proven**
 
-- Parking with real balls, and the video mode, were tried by hand in the browser and not in
-  long random play: the simulations have one ball and no `lockBall`.
 - **Nobody has heard it.** That notes, barrel and song add up to music is
   checked by rule and by measurement (§9), not by ear.
 - Difficulty figures come from simulated players. See the table in §3.9.
@@ -882,11 +889,13 @@ Grey version, 2027-01-02. What differs from the design, and why.
   launch is one, so each serve is a chance to hear it filled up, and so is the end of the game.
 - *KEEP TIME* counts in on the music's next beat. Its seconds are not ticked.
 - *The first pipe* of a game is I, the widest.
-- *Eight seconds of grace* when the balls are let go. Two parked balls fall straight at the
-  bats side by side and reach them together after 1.9 s; pressing both bats at once saved
-  both in 10 of 36 tries and lost one in most of the others.
-- *`rules.json`* has three more keys under `notes`: `stopChords`, `ribs`, `governor`, and `saveS`
-  in `tutti` and `performance`.
+- *Grace, and one shutter at a time,* when the balls are let go. Let out together, two parked
+  balls reach the bats side by side after 1.9 s; pressing both bats at once saved both in 10 of
+  36 tries and lost one in most of the others. So the second shutter waits 2.4 s, and a lost
+  ball is served again until 8 s after it. A robot that can mind only one ball at a time lost 1.2 balls
+  in the first 8 s of a TUTTI and not 1.6; one that minds them all gains nothing by it.
+- *`rules.json`* has three more keys under `notes`: `stopChords`, `ribs`, `governor`; what TUTTI and
+  THE PERFORMANCE share is in `multiball`.
 
 **Sound**, rendered through the real engine and measured
 
@@ -899,10 +908,34 @@ Grey version, 2027-01-02. What differs from the design, and why.
   out exactly as written, at the step they were written for.
 
 **Checks** on the finished table: nothing trapped in `gridcheck` at 15 mm (25,764 balls) and
-7 mm (115,400), in 16 states. 60 soaks of 600 s: none stuck, none out of bounds, 64.0 drains a run
-(55 to 71). That is above the lineup's 43 to 60 and as the sketch had it: the key bank feeds
+7 mm (115,400), in 16 states. 60 soaks of 600 s: none stuck, none out of bounds, 64.5 drains a run
+(54 to 72). That is above the lineup's 43 to 60 and as the sketch had it: the key bank feeds
 a bat that random play does not hold ready. For players who do, see §3.9. `crowd`: 10 runs with
 3 balls and 4 with 5, no jam.
+
+**Review, 2027-01-02.** A second pair of eyes went over the rules and played them in the real game.
+Each fault has a test in `scripts/suites/orchestrion.ts` that failed before the correction.
+
+- *Runs are kept for each ball.* With one counter, two balls in TUTTI spoiled one another's run
+  down the keys, and a ball launched under one on the crown was paid a DA CAPO.
+- *The governor turns on for up to 3 s after the ball has gone.* Its ticks used to end the lit
+  pipe of the next ball and empty the bellows while that ball waited in the lane. Now only the ball counts.
+- *Two stops in the same step,* once TUTTI was ready, left a ball behind a shutter for good.
+- *Stops in a mode* were counted but did not wake REEDS, and the status line asked for
+  -1 more.
+- *Every RECITAL is announced,* not only the first.
+- *The barrel stands still* in THE PERFORMANCE: a hit in the solo used to change the tune being played.
+- *THE LAST CHORD* was cut off when it came in the last 4 s.
+- *A tilt* left the ball in the console for the rest of a solo or KEEP TIME, and the pedal went on kicking.
+- *KEEP TIME* is one live scene. A new one at every beat wiped the display twice a second.
+- *Sooner:* RECITAL after 6 new pins (8), DRUMS after 12 hits (20), and the stop that wakes REEDS
+  keeps its ball. That last one took TUTTI from 6 in 198 games to 14 in 184 for the worst of the robots that aim.
+- *The table in §3.9 was too kind:* its robot had a fresh ball saver after every launch, and
+  lasted 358, 146 and 83 s where the real game gives 156, 96 and 72.
+
+With the rules as they now stand, 44 hours of whole games in the real game: no ball stuck, none
+that jumped, no mode that hung, no error. Every mode was also broken off by a tilt, by leaving the game
+and by losing the last ball, and the next game began clean.
 
 **Left for the art step:** backglass, scene book, sprite sheet, the 6 s ring of THE RECITAL, the
 strip on the display, the gull on the case, the mauve and lacquer tokens.
