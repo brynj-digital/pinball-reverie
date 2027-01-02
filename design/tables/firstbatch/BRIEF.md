@@ -1,11 +1,10 @@
 # First Batch: table 12 design brief (M19)
 
-**Status: DESIGNED, NOT BUILT (2027-01-02).** Table id `firstbatch`. The
-geometry below is not a guess: it was drawn to scale, run in the real physics
-with a stand-in for the belts, and changed until it passed, then run again on the new
-engine's own belts. What was measured is
-in §8; what was not is listed there too. The engine contract is
-`docs/plans/four-tables-plan.md`.
+**Status: PLAIN VERSION BUILT, WAITING FOR THE PLAYER (2027-01-02).** Table id
+`firstbatch`, a draft in the catalogue: shape, belts and all the rules, in flat
+shapes with real labels. No art, display book, song or effects yet. §9 says what
+changed on the way; the numbers in the body are the ones in the game. The engine
+contract is `docs/plans/four-tables-plan.md`.
 
 **Premise:** a small bakery on a back street at four in the morning. The street is
 dark blue and asleep. Inside, the oven is lit, four gas rings are going, and
@@ -166,9 +165,11 @@ Lamps (x, y), all checked at least 9 mm clear of walls and of one another:
 letters (84, 136, 188, 240, 292; 250). windows (394, 430, 466; 364). `drawer` (150,
 490). `oven` (166, 636). `luck` (196, 660). `shop` (364, 680). `bell` (29, 560). rack
 (216, 242, 268; 500). orders 1 to 5 (212, 236, 260, 284, 308; 704). bonus x2 to x6
-(212, 236, 260, 284, 308; 752). `belt-left` (212, 876), `belt-right` (308, 876).
-`alarm` (330, 470). The heat gauge is a painted thermometer, `94,262 24x130`, flat on
-the floor between the chimney and ring 1.
+(212, 236, 260, 284, 308; 752). `belt-left` (166, 876), `belt-right` (354, 876), each in
+the point of a large arrow, OVEN or SHOP, that lights with it.
+`alarm` (330, 470). `hob` (242, 346), in the middle of the rings. The heat gauge is a
+thermometer, `71,267 30x130`, flat on the floor between the chimney and ring 1, with
+two pointers that mark the golden band and move with each order.
 
 ### 2.4 The belts
 
@@ -317,10 +318,12 @@ Order 5 lights **ONE FOR LUCK** at the oven.
   the top belt moves the ball, and a tap half way along changes its mind. **A ball over a letter
   that is already lit lights the nearest unlit one** (the left one of two equally near). Without
   this the set would hardly ever be finished: a fair robot crosses D 17 times in 600 s of play, O 2,
-  U 2, G 4 and H 4. With it every ball up there counts, and steering still chooses which.
+  U 2, G 4 and H 4. With it every ball up there counts, and steering still chooses which. The
+  letters wait during BAKER'S DOZEN: thirteen balls would take the bonus multiplier to 6 by luck.
 - **Windows:** three targets cool the oven; all three pay 5,000 and then close again in
   the engine's usual time.
 - **Bell run:** 7,500 for ringing the bell.
+- **Drawer** when it is not lit: 500.
 - **Mixer:** it hangs between the two front rings, so working the hob works the mixer. 100 a
   spin, 200 during STILL WARM. A fair robot gets about 160 spins in 600 s of play, against
   320 on Moondial and 590 on Midway.
@@ -341,7 +344,10 @@ Lit at the start of the game and again by each D-O-U-G-H. While the drawer lamp 
 loaf goes in the drawer by itself.** The ball is locked there and a new one is served.
 
 The dough then rises while you play, and you decide when to take it out, by hitting
-the drawer or the oven:
+the drawer or the oven. A ball in the drawer is thrown out first and the dough follows 0.3 s
+later; a ball in the oven is a loaf as well, and a golden one lights the first jackpot. From then until
+THE RISE is over the drawer catches nothing and its lamp is out, because it is giving balls out.
+It never comes out by itself while the last ball is draining, or once BAKER'S DOZEN has begun.
 
 | Time in the drawer | Balls | |
 |---|---|---|
@@ -361,10 +367,11 @@ the same 30 s of jackpots.
 ### 3.6 EYES ON THE OVEN (display video mode)
 
 Every fifth golden loaf. Started from `onCapture`, with the scoop held by `holdScoop`.
-Three loaves bake side by side behind the oven glass, each at its own pace, 4 s each,
-12 s in all. Press either flipper when the one in front is golden: 15,000 each, and
-25,000 more for all three. The timer, not the scene, ends it. Presses made here do
-not turn the belts.
+Three loaves bake one after another behind the oven glass, each at its own pace: golden from
+1.8 to 3.1 s, 1.2 to 2.3 s, and 2.4 to 3.3 s. Press either flipper when the one in front is
+golden: 15,000 each, and 25,000 more for all three. The timer, not the scene, ends it, after
+14 s at most. Presses made here do not turn the belts, and the gauge and the oven mouth show
+the loaf browning. While more than one ball is about it waits, and PLAIT pays again.
 
 ### 3.7 BAKER'S DOZEN (the wizard)
 
@@ -374,15 +381,15 @@ Lit by five orders, started at the oven.
    it, and adds one.
 2. The peel gives the ball back. **The oven and drawer stop catching** for the whole mode;
    balls roll out of both on their own slopes.
-3. Twelve more are served **one at a time, 0.7 s apart**, from the roof at (300, 50) moving
-   left at 0.3 m/s, on to the top belt. Never two at once, and never from the
-   plunger.
-4. For the first **20 s** after the last is served, a lost ball is replaced, 0.7 s after
+3. More are served **one at a time, 0.5 s apart**, from the roof at (300, 50) moving
+   left at 0.3 m/s, on to the top belt, **until thirteen are out at once** (or for 15 s).
+   Never two at once, and never from the plunger.
+4. That starts the clock. For its first **20 s** a lost ball is replaced, 0.5 s after
    it is lost, up to but **never more than 13 live.** After that the numbers fall.
-5. Each ball up the riser sells a loaf: 10,000, at most one every 1.2 s, because the till
-   does one at a time. The **thirteenth sale pays 150,000, ONE FOR LUCK,** and a new
-   dozen starts at 50,000 for its thirteenth.
-6. The mode ends 45 s after the twelfth extra is served or when one ball is left.
+5. Each ball up the riser sells a loaf: 5,000, at most one every 1.2 s, because the till
+   does one at a time. The **thirteenth sale pays 75,000, ONE FOR LUCK,** and a new
+   dozen starts at 25,000 for its thirteenth. All of it is doubled by point 6.
+6. The mode ends 45 s after the clock starts, or when one ball is left after the 20 s.
    Score factor ×2 throughout (`eclipseFactor`, as the other wizards do).
    Whatever is still rolling stays in play. Orders begin again from 1, with every payment ×1.5.
 
@@ -391,47 +398,20 @@ for one thing you **can** do with thirteen: point the belts. Right sells. But be
 held right empty the left side of the table on to one bat, and sooner or later you
 must turn them, and for those seconds nothing sells. A poor player keeps them for
 about 40 s, a good one for the whole minute; nobody is thrown out early, because of
-the 20 s of replacement.
+the 20 s of replacement. A robot in the real game that never aims sold 7 and 11 loaves; one that
+set the belts right after every left flip sold 15 and 16, and heard ONE FOR LUCK after 30 s.
 
-*With one ball* it is 45 s in which the riser sells 10,000 at a time. It ends on time.
+*With one ball* it is 45 s in which the riser sells 10,000 (5,000 doubled) at a time. It ends on time.
 
 ### 3.8 Staying alive
 
 The engine's ball saver after each launch; the bench (§2.5); a nudge. No kickback and
 no outlane, because there is nothing for them to guard.
 
-### 3.9 `rules.json`, first values
+### 3.9 `rules.json`
 
-```json
-{
-  "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100, "target": 500, "bankComplete": 5000, "orbit": 2500 },
-  "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
-  "belts": { "top": 0.42, "line": 0.5, "riser": 0.9, "bench": 0.5, "easeMs2": 8, "alarmFactor": 1.4 },
-  "heat": { "start": 55, "ring": 4, "coolPerS": 0.6, "loaf": -8, "window": -10,
-            "bands": [[40, 70], [40, 70], [43, 67], [45, 65], [47, 63]] },
-  "oven": { "holdS": 1.2, "raw": 1000, "burnt": 1000, "goldenUnits": 1000, "rackMax": 3,
-            "rungs": [ { "name": "TIN", "points": 3000 }, { "name": "BLOOMER", "points": 5000 },
-                       { "name": "COB", "points": 7500 }, { "name": "PLAIT", "points": 10000 } ] },
-  "sale": { "loaf": 5000, "empty": 500, "warmS": 12, "warmFactor": 2 },
-  "orders": [ { "loaves": 1, "points": 10000 }, { "loaves": 2, "rings": 12, "points": 15000 },
-              { "loaves": 2, "letters": 3, "points": 20000 }, { "loaves": 3, "windows": 3, "points": 25000 },
-              { "loaves": 3, "bell": 1, "points": 30000 } ],
-  "ordersAgainFactor": 1.5,
-  "dough": { "points": 5000, "maxMultiplier": 6 },
-  "bell": { "points": 7500 },
-  "mixer": { "warmFactor": 2 },
-  "alarm": { "durationS": 10, "window": 10000, "heat": -20 },
-  "charcoal": { "burnt": 5, "points": 20000 },
-  "rise": { "selfStartLoaf": 3, "niceS": 15, "beautifulS": 30, "overS": 45, "balls": [2, 3, 4, 2],
-            "durationS": 30, "jackpot": 25000, "jackpotStep": 5000 },
-  "eyes": { "loafS": 4, "loaves": 3, "loafValue": 15000, "perfect": 25000 },
-  "dozen": { "introS": 3.5, "extra": 12, "serveS": 0.7, "maxLive": 13, "replaceS": 20, "durationS": 45,
-             "sale": 10000, "saleGapS": 1.2, "luckAt": 13, "luck": 150000, "luckAgain": 50000, "scoreFactor": 2 },
-  "skill": { "maxSpeed": 0.4, "points": 15000, "tooSalty": 1000, "bonusUnit": 500 }
-}
-```
-
-`orbit` is not used: nothing goes round. It stays because every table's file has it.
+Every number above is in `design/tables/firstbatch/rules.json`, with a comment where its
+name does not say enough. `orbit` is not used: nothing goes round. It stays because every table's file has it.
 
 ### 3.10 One ball, no sound
 
@@ -469,9 +449,12 @@ orange and steamed up, with thirteen loaves on the sill.
 
 ## 5. Display
 
-`dmdStatus` (21 glyphs at most): `HEAT 62 GOLDEN`, `HEAT 31 TOO COOL`, `HEAT 84 TOO HOT`,
-alternating every 3 s with `ORDER 3  1 OF 2` and, after a sale, `D O u g H` (a small
-letter prints unlit). STILL WARM replaces both: `WARM 9`.
+`dmdStatus` (21 glyphs at most) always names a shot. It turns a page every 3 s: the shot that
+helps most (`HEAT 62: SHOOT OVEN`, `HEAT 31: HIT THE HOB`, `HEAT 84: OPEN WINDOW`, `SELL 2: SHOOT SHOP`),
+then what the order still wants (`ORDER 2: 12 HOB HITS`), then the drawer (`DRAWER LIT: SHOOT IT`,
+`3 BALLS: SHOOT DRAWER`) or the letters (`TOP LANES D o u g H`, a small letter prints unlit).
+STILL WARM replaces them all: `WARM 9: SHOOT SHOP`. On the plunger it says `PLUNGE SOFT FOR SALT`.
+In THE RISE the mode's title is the next shot: `RISE: OVEN`, then `RISE: SHOP`.
 
 **Comic timing, as a rule for the whole book:** set up, **hold still for half a second**, then the
 joke, then get out of the way. The joke is always in the picture; the words stay flat. No
@@ -503,8 +486,8 @@ Scenes in `scenes/firstbatch.ts`, key and idea:
 | `dozen` | a tray filling as loaves sell; the thirteenth does not fit, and is put on top |
 | `dozendone` | empty tray, swept; the light goes out; outside it is getting light |
 
-Mode total page after THE RISE and BAKER'S DOZEN, as usual. `statusReport`: order and
-what it lacks, loaves on the rack, loaves baked, raw and burnt.
+Mode total page after THE RISE and BAKER'S DOZEN, as usual, and no sale may push it off. `statusReport`:
+order and what it lacks, loaves on the rack, loaves baked, raw and burnt; in the wizard only where to shoot.
 
 Attract tips: "LEFT TO BAKE, RIGHT TO SELL", "TOO HOT? OPEN A WINDOW", "A DOZEN IS THIRTEEN".
 
@@ -547,9 +530,10 @@ time the whole band laughs: a tuba slide with the bell on top.
   ignored during EYES ON THE OVEN. `beltSpeed` returns 0 while tilted.
 - **Moving art:** `belt-top`, `belt-line`, `belt-bench` (`scrollX`, the distance
   run since the start), `belt-riser` (`scrollX` **and** a fixed `angle`), `oven-glow`
-  (`alpha` from heat), `heat` (`level` = heat / 100), `dough` in the drawer (`level` =
-  time in the drawer / 45 s), `window-1` to `-3` (`dy` when open), `smoke` (`alpha`,
-  drawn over the ball but never above 0.35).
+  (`alpha` from heat), `heat` (`level` = heat / 100), `band-lo` and `band-hi` (`dy`, the golden
+  band), `arrow-left` and `arrow-right` (`alpha`), `dough` in the drawer (`level` from a quarter
+  to full in 45 s), `smoke` (`alpha`, drawn over the ball but never above 0.35). The windows
+  need none: the engine draws its targets, and a dark slot when one is open.
 - **Draft entry** in `CATALOGUE` until the art is done.
 - **Existing seams:** `holdScoop`, `addBalls`, `lockBall` (kicker `oven` or `drawer`, berth (90,
   466)), `releaseLocks`, `onSkillShot`, `dmdMode`.
@@ -610,9 +594,7 @@ force written as the plan describes it (`/tmp/claude-0/s/302144548135/scratchpad
 | 13 solid balls with the scoops shut, 16 runs of 75 s, every lost ball replaced throughout | no jam, none in the plunger lane, overlap under 1 mm, 0.07 ms a step |
 | a robot with fair timing that is late one time in seven | 20 balls lost in 600 s of play, as on Moondial, and the existing tables lose 20 to 44. A kind table, not an endless one |
 
-**Not proved:** the rules, the display, THE RISE and the scoring balance exist only on
-paper. Nobody has played it, so whether steering is *fun* is a hope backed by numbers.
-Renderer3D, the moving art and the sound were not touched.
+**Not proved:** nobody has played it, so whether steering is *fun* is a hope backed by numbers.
 The heat figures come from bots that do not think about heat.
 
 **Watch items, with the lever for each:**
@@ -631,3 +613,67 @@ The heat figures come from bots that do not think about heat.
 **Cut line, first to go first:** CHARCOAL; the mixer's double value; the second dozen;
 EYES ON THE OVEN's third loaf pacing (make all three the same); the self-starting
 drawer. **Never cut:** the bench, heat, the orders, and the thirteenth loaf.
+
+## 9. Build record
+
+**2027-01-02, the plain version.** The geometry went in as drawn and nothing in it had to move.
+
+| | Result on the finished rules |
+|---|---|
+| `gridcheck`, 15 and 7 mm, six states (9,264 and 43,416 balls) | nothing trapped |
+| `soak`, 60 seeds | 0 stuck, 0 out of bounds, 43 to 58 drains, mean 49.4 |
+| `crowd`, 10 runs each of 3 and 13 balls | no jams. Pressed into each other 2.1 and 10.1 mm at most: the scoops are live here and let a ball go into its neighbour. Moondial with 13 reaches 7.7, Glasshouse 19.4 |
+| `simcheck`, every timing of the press from three feeds (138 flips a bat) | left: hob 19, shop 9, windows 7. Right: hob 21, oven 4, drawer 3, bell run 2. The line then carries weak balls to both |
+| the fair robot with the real rules, 6 runs of 600 s | 12 balls lost; golden loaves 16, raw 10, burnt 11; about 10 sales, 8 of them warm; THE RISE 3 times, EYES 3, the wizard 0.8 |
+
+What the real thing changed:
+
+- **Thirteen were never there.** Served at 0.7 s with lost balls replaced only afterwards, the robot
+  never had more than 10. They now come every 0.5 s and go on coming until thirteen are out at once.
+  It then had 9 to 13 for about 25 s.
+- **Words before pictures.** A table without a display book may ask only for scenes that all tables
+  share, or `simcheck` fails. The rules ask for `award`, `jackpot` and `skill` with their own words; the
+  keys in §5 replace them when the book is written.
+- **The arrows over the bats are large** and say OVEN and SHOP. Two small lamps are little to
+  go by on a phone. The `hob` lamp was added so that TOO COOL has a shot to light.
+- **The gauge moved 23 mm left and its band has pointers,** so that TOO HOT, GOLDEN and TOO COOL fit beside
+  it, and so that a player can see the band close in from order to order.
+- **Chevrons turn over with the belt,** so they always point the way it runs, and are 60 to 72 mm apart, wide
+  enough that a fast belt cannot seem to run backwards on a slow screen.
+- **New values:** an unlit drawer pays 500; a ball up the bell run, or a launch, has 3.5 s to ring the bell.
+
+**The same day, checked by somebody who had not built it.** What was wrong, each with a test in
+`scripts/suites/firstbatch.ts` that failed first:
+
+- *Dough in the way of other things.* It could overprove, or still be on its way out, while the oven counted
+  the dozen, and start THE RISE inside BAKER'S DOZEN; and come out by itself in the 0.7 s in which the last
+  ball was already draining, and be lost with it. Time now stands still in both.
+- *The drawer caught the balls it had just given out.* They start inside its sensor. Each one paid
+  EMPTY DRAWER and came out late. It is shut during THE RISE and its lamp is out.
+- *Thirteen balls spelled D-O-U-G-H.* The bonus multiplier went from 1 to 4 or 5 in one mode, by luck, and
+  multiplied everything after it. Letters wait.
+- *The wizard was worth ten games.* 1.2 to 3.2 million, against 120,000 to 275,000 for a whole game. A sale was
+  10,000, the thirteenth 150,000 and then 50,000; now 5,000, 75,000 and 25,000. With a robot that always
+  points the belts right: 24 to 26 loaves, ONE FOR LUCK once or twice, about 500,000 at bonus ×1.
+- *Totals vanished.* The sale of a ball still rolling pushed RISE TOTAL and DOZEN TOTAL off the display at
+  once. They now go first. BAKE FIRST is not shown in a multiball, where it covered the next shot.
+- *A lamp that lied.* After a new game a window lamp could say closed over a target still down.
+- *Empty lines* in the status report during the wizard. And PRESS NOW is now FLIP NOW.
+
+Whole games by two robots that point the belts where the rules want them but do not aim, three balls with the saver:
+
+| | 30 games, now and then late | 24 games, never late |
+|---|---|---|
+| a ball, median (10%, 90%) | 26 s (12, 51) | 37 s (13, 70) |
+| a game | 80 s, 166,000 (27,000 to 457,000) | 116 s, 275,000 (74,000 to 603,000) |
+| orders filled | 0 to 3, mostly 1 or 2 | 1 to 4, mostly 2 |
+| THE RISE, first seen after | 0.7 a game, 46 s | 1.0 a game, 67 s |
+| EYES ON THE OVEN | 0.4 a game | 0.6 a game |
+| biggest sources | STILL WARM 25%, jackpots 13%, shop bell 7%, salt 6% | STILL WARM 24%, jackpots 13%, shop bell 6%, bonus 6% |
+
+With balls that never run out the robot starts the wizard after about 7 minutes. Order 4 is the slowest, about
+2.5 minutes where the others take half a minute to a minute and a half, because the windows are never hit by
+accident. A player can aim at them. If people find it too far off, first lever: two windows instead of three.
+
+Left for the art step: palette tokens and the `bakehouse` field variant in `design/tokens.css`, lettering as
+outlines, the display book, the song and its effects (until then the game borrows another table's), the backglass.

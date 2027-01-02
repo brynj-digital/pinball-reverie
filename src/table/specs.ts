@@ -12,6 +12,7 @@ import { SUMMIT_SPEC } from "./defs/summit";
 import { THUNDERHEAD_SPEC } from "./defs/thunderhead";
 import { SANDGLASS_SPEC } from "./defs/sandglass";
 import { GHOSTLIGHT_SPEC } from "./defs/ghostlight";
+import { FIRSTBATCH_SPEC } from "./defs/firstbatch";
 
 export { TABLE_ORDER, type TableId };
 
@@ -78,4 +79,5 @@ export const TABLE_SPECS: Record<TableId, TableSpec> = {
   thunderhead: THUNDERHEAD_SPEC,
   sandglass: SANDGLASS_SPEC,
   ghostlight: GHOSTLIGHT_SPEC,
+  firstbatch: FIRSTBATCH_SPEC,
 };
