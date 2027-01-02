@@ -25,6 +25,8 @@ export interface SceneText {
   /**
    * State for a scene the player is playing (video modes), read every frame.
    * The scene runs until this returns undefined; the rules own every timer.
+   * A table with no picture for it shows the `caption` and `sub` in here, if
+   * there are any, as they change.
    */
   live?: () => object | undefined;
 }

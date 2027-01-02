@@ -1682,6 +1682,62 @@ const SOUNDS = {
       return drive(2.4 * lp.step(noise()) * (1.1 * Math.exp(-t / 0.045) + roll));
     }, 0.3);
   }, [0, 1]),
+
+  // ── The Orchestrion's own ──
+  // a rosewood bar under a felt beater: short and round, with the twelfth and
+  // the double octave gone again almost before they are heard
+  woodBar: {
+    at: [51, 58, 65, 72, 79, 86],
+    lo: 46,
+    hi: 91,
+    rel: 0.12,
+    gain: 0.9,
+    make: (n) => {
+      seed(350 + n);
+      const s = 2 ** ((65 - n) / 24);
+      const out = modal(hz(n), MID, 0.9 * Math.min(1.1, s), [
+        [1, 1, 0.16 * s],
+        [3.0, 0.22, 0.04 * s],
+        [3.99, 0.3, 0.05 * s],
+        [9.2, 0.1, 0.012],
+      ]);
+      const felt = new Filter(MID, 900, 0.8);
+      let a = 0.7;
+      const k = decay(0.004, MID);
+      for (let i = 0; i < out.length && a > 1e-3; i++, a *= k) {
+        felt.step(noise());
+        out[i] += felt.lp * a;
+      }
+      return mono(out, MID, n, 0.08);
+    },
+  },
+  // free reeds behind a shutter: slow to speak, hollow in the middle, and
+  // beating a little, as two rows of reeds never agree
+  reedBox: {
+    at: [48, 54, 60, 66, 72, 78],
+    lo: 45,
+    hi: 82,
+    held: true,
+    rel: 0.06,
+    gain: 0.75,
+    make: (n) => {
+      seed(360 + n);
+      const reed = (fc: number) => (h: number, f: number) =>
+        pulseAmp(0.19)(h) * tilt(f, fc, 2) * (0.45 + 0.6 * formant(f, 620, 260) + 0.8 * formant(f, 1450, 420));
+      return sustain(n, {
+        rate: MID,
+        attack: 0.16,
+        loop: 0.9,
+        voices: [-5, 7],
+        from: table(hz(n), MID, reed(800)),
+        to: table(hz(n), MID, reed(2900)),
+        move: 0.09,
+        flare: 0.3,
+        rise: 0.03,
+        breath: [0.02, 1700],
+      });
+    },
+  },
   ...BEDS,
 } satisfies Record<string, Instrument>;
 

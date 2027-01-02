@@ -511,11 +511,10 @@ export class Game {
         this.audio.sfx("lock", { x: berth.x });
         return true;
       },
-      releaseLocks: () => {
-        const n = this.lockedBerths.length;
+      releaseLocks: (most = this.lockedBerths.length) => {
+        const out = this.lockedBerths.splice(0, most);
         const down = this.physics.gravityScale < 0 ? -1 : 1;
-        for (let i = 0; i < this.lockedBerths.length; i++) {
-          const L = this.lockedBerths[i];
+        out.forEach((L, i) => {
           L.ball.body.setGravityScale(1);
           // shove each wagon out with a slight stagger so they don't stack
           L.ball.body.setLinearVelocity(new Vec2(0.2 + 0.1 * i, down * (1.1 + 0.25 * i)));
@@ -523,10 +522,9 @@ export class Game {
           const p = L.ball.body.getPosition();
           this.prevExtras.push({ x: p.x, y: p.y, angle: L.ball.body.getAngle() });
           this.renderer.spawnEffect("flash", L.x, L.y);
-        }
-        this.lockedBerths.length = 0;
-        if (n > 0) this.audio.sfx("kickout");
-        return n;
+        });
+        if (out.length > 0) this.audio.sfx("kickout");
+        return out.length;
       },
     });
     this.camera = new Camera(g.table.width, g.table.height, this.tuning.cameraViewH);

@@ -54,9 +54,10 @@ export interface TableLogicCtx {
    * logic must keep a virtual-lock path (clunk-and-release) as fallback.
    */
   lockBall?: (kickerId: string, berth: { x: number; y: number }) => boolean;
-  /** Release every parked lock into play as multiball extras; returns how
-   * many were released (top up with addBalls for a fixed-count multiball). */
-  releaseLocks?: () => number;
+  /** Release parked locks into play as multiball extras, the longest parked
+   * first: all of them, or at most `most`. Returns how many were released (top
+   * up with addBalls for a fixed-count multiball). */
+  releaseLocks?: (most?: number) => number;
   /**
    * Whether the ball-saver is live right now (differentiation pass; e.g.
    * Moondial's gnomon rises with the saver). Game owns the saver; sims

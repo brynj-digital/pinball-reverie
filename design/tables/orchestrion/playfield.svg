@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 575 1050" width="575" height="1050">
+  <!-- THE ORCHESTRION (table 13), plain version for the player to try. 1 unit = 1 mm.
+       The shape is the collision paths in defs, restroked as the rails. Each
+       section has one colour everywhere: its shots, its label, its figure. Mauve
+       is wind and nothing else. Design truth: BRIEF.md in this folder. -->
+  <defs>
+    <!-- walls -->
+    <path id="collision-loop-shell" data-width="12" data-z="all" d="M0 1050 L0 180 L2.2 151.8 L8.8 124.4 L19.6 98.3 L34.4 74.2 L52.7 52.7 L74.2 34.4 L98.3 19.6 L124.4 8.8 L151.8 2.2 L180 0 L395 0 L423.2 2.2 L450.6 8.8 L476.7 19.6 L500.8 34.4 L522.3 52.7 L540.6 74.2 L555.4 98.3 L566.2 124.4 L572.8 151.8 L575 180 L575 1050 Z"/>
+    <path id="collision-wall-lane" data-width="12" data-z="all" d="M520 1050 L520 180 L518.8 162.9 L515.3 146.1 L509.6 130 L501.7 114.8 L491.7 100.9 L480 88.4 L466.7 77.6"/>
+    <path id="collision-wall-pipe-1" data-width="12" d="M56 145 L56 510"/>
+    <path id="collision-wall-pipe-2" data-width="10" d="M105 92 L108 126 L108 258"/>
+    <path id="collision-wall-pipe-3" data-width="10" d="M157 93 L160 127 L160 240"/>
+    <path id="collision-wall-pipe-4" data-width="10" d="M221 64 L212 98 L212 218"/>
+    <path id="collision-wall-pipe-5" data-width="10" d="M268 75 L264 109 L264 196"/>
+    <path id="collision-wall-pipe-6" data-width="10" d="M316 93 L316 127 L316 150"/>
+    <path id="collision-wall-bellows-roof" data-width="12" d="M56 300 L100 322"/>
+    <path id="collision-wall-case-roof" data-width="12" d="M200 430 L200 362 L156 384 L200 362 L276 322 L414 385 L414 430"/>
+    <path id="collision-wall-case-rib-1" data-width="10" d="M251 338 L251 420"/>
+    <path id="collision-wall-case-rib-2" data-width="10" d="M301 333 L301 420"/>
+    <path id="collision-wall-case-rib-3" data-width="12" d="M352 357 L352 430"/>
+    <path id="collision-wall-bells-housing" data-width="12" d="M520 372 L470 407 L480 420 L480 436 L487 473 L494 510 L501 547 L508 584 L511 606 L520 618"/>
+    <path id="collision-wall-guide-right" data-width="10" d="M470 690 L470 891 L388 938.4"/>
+    <path id="collision-wall-keybank-a" data-width="12" d="M0 767 L1.7 786.1 L6.6 804.6 L14.7 822 L25.7 837.7 L39.3 851.3 L63.5 867.5 L103 885.9"/>
+    <path id="collision-wall-keybank-b" data-width="12" d="M158 911.4 L216.2 938.4"/>
+    <path id="collision-wall-plunger-saddle" data-width="12" d="M526 1000 L569 1000"/>
+    <!-- doors: the open blades lie inside the case's ribs, where they touch nothing -->
+    <path id="collision-diverter-loosekey-down" data-width="12" d="M103 885.9 L158 911.4"/>
+    <path id="collision-diverter-loosekey-sprung" data-width="10" d="M158 911.4 L158 870"/>
+    <path id="collision-diverter-swell1-shut" data-width="10" d="M206 430 L246 430"/>
+    <path id="collision-diverter-swell1-open" data-width="10" d="M200 385 L200 420"/>
+    <path id="collision-diverter-swell2-shut" data-width="10" d="M256 430 L296 430"/>
+    <path id="collision-diverter-swell2-open" data-width="10" d="M251 385 L251 418"/>
+    <path id="collision-diverter-swell3-shut" data-width="10" d="M306 430 L346 430"/>
+    <path id="collision-diverter-swell3-open" data-width="10" d="M301 385 L301 418"/>
+    <!-- the wind trunk, from the console under the barrel to the top of the keys -->
+    <path id="height-profile-trunk" data-layer="-1" data-height-from="-8" data-height-to="-8" d="M383 396 L383 470 L120 590 L30 760 L34 800"/>
+  </defs>
+
+  <g id="art-field">
+    <rect width="575" height="1050" fill="#33201b"/>
+    <rect x="526" y="180" width="43" height="870" fill="#24150f"/>
+    <path d="M6 180 A174 174 0 0 1 180 6 H395 A174 174 0 0 1 569 180 V1050 H520 V180 A125 125 0 0 0 395 55 H215 L56 145 V510 L6 560 Z" fill="#24150f"/>
+    <path d="M6 767 C14 838 50 861 103 885.9 L216 938 L213 1050 H6 Z" fill="#140b0a"/>
+    <path d="M520 618 V1050 H391 V950 L470 905 V690 Z" fill="#140b0a" fill-opacity="0.45"/>
+    <rect x="6" y="1005" width="514" height="45" fill="#140b0a"/>
+  </g>
+  <g id="art-pipes" fill="#a9cfe6">
+    <rect x="62" y="118" width="41" height="182" fill-opacity="0.2"/><path d="M70 128 H95 L82.5 140 Z" fill-opacity="0.45"/>
+    <rect x="113" y="118" width="42" height="140" fill-opacity="0.2"/><path d="M121 128 H147 L134 140 Z" fill-opacity="0.45"/>
+    <rect x="165" y="118" width="42" height="122" fill-opacity="0.2"/><path d="M173 128 H199 L186 140 Z" fill-opacity="0.45"/>
+    <rect x="217" y="118" width="42" height="100" fill-opacity="0.2"/><path d="M225 128 H251 L238 140 Z" fill-opacity="0.45"/>
+    <rect x="269" y="118" width="42" height="78" fill-opacity="0.2"/><path d="M277 128 H303 L290 140 Z" fill-opacity="0.45"/>
+  </g>
+  <g id="art-bellows">
+    <path d="M62 505 L105 333 L151 394 L194 505 Z" fill="#140b0a"/>
+    <path d="M70 470 H186 M79 435 H175 M88 400 H156" stroke="#8a3fb0" stroke-width="2" fill="none"/>
+  </g>
+  <g id="art-case">
+    <path d="M200 430 V362 L276 322 L414 385 V430 Z" fill="#4a2d24"/>
+    <path d="M206 424 V366 L246 345 V424 Z M256 424 V340 L276 329 L296 338 V424 Z M306 424 V343 L346 361 V424 Z" fill="#140b0a"/>
+    <path d="M358 430 V366 L408 389 V430 Z" fill="#140b0a"/>
+    <path d="M383 396 L383 470 L120 590 L30 760 L34 800" fill="none" stroke="#8a3fb0" stroke-width="30" stroke-opacity="0.16" stroke-linejoin="round"/>
+    <path d="M383 396 L383 470 L120 590 L30 760 L34 800" fill="none" stroke="#e08cff" stroke-width="2" stroke-opacity="0.5" stroke-dasharray="7 9"/>
+  </g>
+  <g id="art-barrel">
+    <rect x="122" y="552" width="266" height="166" rx="6" fill="#4a2d24"/>
+    <rect x="130" y="560" width="250" height="150" fill="#140b0a"/>
+  </g>
+  <g id="art-wind">
+    <rect x="197" y="440" width="18" height="116" rx="4" fill="#140b0a" stroke="#8a3fb0" stroke-width="2"/>
+  </g>
+  <g id="art-keys" stroke="#140b0a" stroke-width="2">
+    <path d="M14.7 822 L39.3 851.3 L62.3 832 L37.7 802.7 Z" fill="#f5e9d2"/>
+    <path d="M39.3 851.3 L63.5 867.5 L80.2 842.6 L56 826.4 Z" fill="#f5e9d2"/>
+    <path d="M63.5 867.5 L85 877.5 L97.7 850.3 L76.2 840.3 Z" fill="#f5e9d2"/>
+    <path d="M85 877.5 L103 885.9 L115.7 858.7 L97.7 850.3 Z" fill="#f5e9d2"/>
+    <path d="M103 885.9 L130.5 898.7 L143.2 871.5 L115.7 858.7 Z" fill="#000000"/>
+    <path d="M130.5 898.7 L158 911.4 L170.6 884.2 L143.1 871.5 Z" fill="#000000"/>
+    <path d="M158 911.4 L181 922.1 L193.7 894.9 L170.7 884.2 Z" fill="#f5e9d2"/>
+    <path d="M181 922.1 L206 933.6 L218.5 906.3 L193.5 894.8 Z" fill="#f5e9d2"/>
+  </g>
+  <g id="art-bells">
+    <path d="M520 372 L470 407 L480 420 V436 L511 606 L520 618 Z" fill="#a5781f"/>
+    <circle cx="488" cy="436" r="9" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/>
+    <circle cx="495" cy="473" r="9" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/>
+    <circle cx="502" cy="510" r="9" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/>
+    <circle cx="509" cy="547" r="9" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/>
+    <circle cx="516" cy="584" r="9" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/>
+  </g>
+  <g id="art-shots">
+    <path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(28 600) rotate(0)" fill="#a9cfe6"/><path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(28 580) rotate(0)" fill="#a9cfe6"/>
+    <path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(128 540) rotate(0)" fill="#e08cff"/><path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(128 524) rotate(0)" fill="#e08cff"/>
+    <path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(438 540) rotate(70)" fill="#f4d27a"/><path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(424 545) rotate(70)" fill="#f4d27a"/>
+    <path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(495 800) rotate(0)" fill="#e08cff"/><path d="M-9 6 L0 -5 L9 6 L9 1 L0 -10 L-9 1 Z" transform="translate(495 780) rotate(0)" fill="#e08cff"/>
+  </g>
+  <g id="art-labels" font-family="Verdana, Arial, sans-serif" font-weight="700" text-anchor="middle">
+    <text x="82" y="226" font-size="26" fill="#a9cfe6">M</text>
+    <text x="134" y="214" font-size="26" fill="#a9cfe6">U</text>
+    <text x="186" y="206" font-size="26" fill="#a9cfe6">S</text>
+    <text x="238" y="196" font-size="26" fill="#a9cfe6">I</text>
+    <text x="290" y="190" font-size="22" fill="#a9cfe6">C</text>
+    <text x="28" y="636" font-size="13" fill="#a9cfe6">LOOP</text>
+    <text x="83" y="542" font-size="13" fill="#e08cff">BELLOWS</text>
+    <text x="226" y="412" font-size="20" fill="#8fd6a0">1</text>
+    <text x="276" y="412" font-size="20" fill="#8fd6a0">2</text>
+    <text x="326" y="412" font-size="20" fill="#8fd6a0">3</text>
+    <text x="276" y="360" font-size="9" fill="#8fd6a0">STOPS</text>
+    <text x="386" y="486" font-size="13" fill="#f5e9d2">CONSOLE</text>
+    <text x="440" y="566" font-size="13" fill="#f4d27a">BELLS</text>
+    <text x="404" y="330" font-size="13" fill="#f08a5d">DRUMS</text>
+    <text x="130" y="838" font-size="10" fill="#e08cff" transform="rotate(24.8 130 838)">LOOSE KEY</text>
+    <text x="88" y="832" font-size="13" fill="#f5e9d2" transform="rotate(24.8 88 832)">KEYS</text>
+    <text x="255" y="735" font-size="13" fill="#f4d27a">YOUR TUNE</text>
+    <text x="156" y="735" font-size="9" fill="#f4d27a">LOW</text>
+    <text x="356" y="735" font-size="9" fill="#f4d27a">HIGH</text>
+    <text x="228" y="474" font-size="9" fill="#e08cff" transform="rotate(90 228 474)">WIND</text>
+    <text x="407" y="826" font-size="9" fill="#f08a5d">SNARE</text>
+    <text x="495" y="760" font-size="11" fill="#e08cff">PEDAL</text>
+    <text x="547.5" y="400" font-size="11" fill="#f5e9d2" transform="rotate(-90 547.5 400)">HARDER = FURTHER LEFT</text>
+    <text x="302" y="1032" font-size="20" fill="#f4d27a">THE ORCHESTRION</text>
+  </g>
+
+  <!-- moving parts, drawn where they stand at rest -->
+  <g id="art-part-barrel">
+    <rect x="130" y="560" width="250" height="150" fill="#1d1210"/>
+    <path d="M130 560 H380 M130 578.75 H380 M130 597.5 H380 M130 616.25 H380 M130 635 H380 M130 653.75 H380 M130 672.5 H380 M130 691.25 H380" stroke="#4a2d24" stroke-width="1"/>
+    <path d="M130 560 H380 M130 635 H380 M130 710 H380" stroke="#8d5a3c" stroke-width="2"/>
+  </g>
+  <g id="art-part-loosekey" stroke="#140b0a" stroke-width="2"><path d="M103 885.9 L130.5 898.7 L143.2 871.5 L115.7 858.7 Z" fill="#d9b6e6"/><path d="M130.5 898.7 L158 911.4 L170.6 884.2 L143.1 871.5 Z" fill="#d9b6e6"/></g>
+  <g id="art-part-pin-1"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-2"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-3"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-4"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-5"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-6"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-7"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-8"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-9"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-10"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-11"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-12"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-13"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-14"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-15"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-pin-16"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
+  <g id="art-part-bellows"><path d="M66 503 L106 340 L150 398 L190 503 Z" fill="#e08cff" fill-opacity="0.75"/><path d="M62 484 H194 M62 462 H194 M62 440 H194 M62 418 H194 M62 396 H194 M62 374 H194" stroke="#8a3fb0" stroke-width="4"/></g>
+  <g id="art-part-column"><rect x="200" y="443" width="12" height="110" fill="#e08cff"/></g>
+  <g id="art-part-swell-1"><path d="M208 369 H244 M208 381 H244 M208 393 H244 M208 405 H244 M208 417 H244" stroke="#8a3fb0" stroke-width="9"/></g>
+  <g id="art-part-swell-2"><path d="M258 369 H294 M258 381 H294 M258 393 H294 M258 405 H294 M258 417 H294" stroke="#8a3fb0" stroke-width="9"/></g>
+  <g id="art-part-swell-3"><path d="M308 369 H344 M308 381 H344 M308 393 H344 M308 405 H344 M308 417 H344" stroke="#8a3fb0" stroke-width="9"/></g>
+  <g id="art-part-player-pipes">
+    <circle cx="135" cy="274" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M123 306 V289 Q135 279 147 289 V306 Z" fill="#a9cfe6" stroke="#140b0a" stroke-width="2"/><path d="M140 276 L154 282" stroke="#f4d27a" stroke-width="4"/>
+  </g>
+  <g id="art-part-player-bells">
+    <circle cx="444" cy="372" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M432 404 V387 Q444 377 456 387 V404 Z" fill="#f4d27a" stroke="#140b0a" stroke-width="2"/><circle cx="459" cy="382" r="4" fill="#f4d27a"/>
+  </g>
+  <g id="art-part-player-drums">
+    <circle cx="407" cy="138" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M395 170 V153 Q407 143 419 153 V170 Z" fill="#f08a5d" stroke="#140b0a" stroke-width="2"/><path d="M391 150 L388 136 M423 150 L426 136" stroke="#f5e9d2" stroke-width="3"/>
+  </g>
+  <g id="art-part-player-keys">
+    <circle cx="83" cy="782" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M71 814 V797 Q83 787 95 797 V814 Z" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/><path d="M70 800 H96" stroke="#140b0a" stroke-width="3"/>
+  </g>
+  <g id="art-part-player-reeds">
+    <circle cx="299" cy="448" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M287 480 V463 Q299 453 311 463 V480 Z" fill="#8fd6a0" stroke="#140b0a" stroke-width="2"/><path d="M289 466 H309 M289 472 H309" stroke="#140b0a" stroke-width="2"/>
+  </g>
+  <g id="art-part-conductor">
+    <circle cx="255" cy="512" r="8" fill="#f5e9d2" stroke="#140b0a" stroke-width="2"/>
+    <path d="M243 544 V527 Q255 517 267 527 V544 Z" fill="#7d5a80" stroke="#140b0a" stroke-width="2"/><path d="M268 524 L277 505" stroke="#f5e9d2" stroke-width="2"/>
+  </g>
+  <g id="art-part-gull"><path d="M31 34 Q39 22 47 34 Q55 22 63 34 Q55 30 47 42 Q39 30 31 34 Z" fill="#ffffff" stroke="#140b0a" stroke-width="1.5"/></g>
+
+  <g id="art-comb"><path d="M118 629 L130 635 L118 641 Z M392 629 L380 635 L392 641 Z" fill="#f4d27a"/>
+    <path d="M194 531 H200 M194 487 H200" stroke="#ff5a4a" stroke-width="2"/></g>
+  <g id="art-rails" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#8d5a3c">
+      <use href="#collision-loop-shell" stroke-width="12"/>
+      <use href="#collision-wall-lane" stroke-width="12"/>
+      <use href="#collision-wall-pipe-1" stroke-width="12"/>
+      <use href="#collision-wall-pipe-2" stroke-width="10"/>
+      <use href="#collision-wall-pipe-3" stroke-width="10"/>
+      <use href="#collision-wall-pipe-4" stroke-width="10"/>
+      <use href="#collision-wall-pipe-5" stroke-width="10"/>
+      <use href="#collision-wall-pipe-6" stroke-width="10"/>
+      <use href="#collision-wall-bellows-roof" stroke-width="12"/>
+      <use href="#collision-wall-case-roof" stroke-width="12"/>
+      <use href="#collision-wall-case-rib-1" stroke-width="10"/>
+      <use href="#collision-wall-case-rib-2" stroke-width="10"/>
+      <use href="#collision-wall-case-rib-3" stroke-width="12"/>
+      <use href="#collision-wall-bells-housing" stroke-width="12"/>
+      <use href="#collision-wall-guide-right" stroke-width="10"/>
+      <use href="#collision-wall-keybank-a" stroke-width="12"/>
+      <use href="#collision-wall-keybank-b" stroke-width="12"/>
+      <use href="#collision-wall-plunger-saddle" stroke-width="12"/>
+    </g>
+    <g stroke="#e2b98c" stroke-width="3">
+      <use href="#collision-loop-shell"/>
+      <use href="#collision-wall-lane"/>
+      <use href="#collision-wall-pipe-1"/>
+      <use href="#collision-wall-pipe-2"/>
+      <use href="#collision-wall-pipe-3"/>
+      <use href="#collision-wall-pipe-4"/>
+      <use href="#collision-wall-pipe-5"/>
+      <use href="#collision-wall-pipe-6"/>
+      <use href="#collision-wall-bellows-roof"/>
+      <use href="#collision-wall-case-roof"/>
+      <use href="#collision-wall-case-rib-1"/>
+      <use href="#collision-wall-case-rib-2"/>
+      <use href="#collision-wall-case-rib-3"/>
+      <use href="#collision-wall-bells-housing"/>
+      <use href="#collision-wall-guide-right"/>
+      <use href="#collision-wall-keybank-a"/>
+      <use href="#collision-wall-keybank-b"/>
+      <use href="#collision-wall-plunger-saddle"/>
+    </g>
+  </g>
+
+  <!-- sensors and anchors: never painted -->
+  <g id="contract" fill="none" stroke="none">
+    <rect id="sensor-drain" x="0" y="1005" width="520" height="30"/>
+    <rect id="sensor-rollover-1" x="67" y="130" width="30" height="16"/>
+    <rect id="sensor-rollover-2" x="119" y="130" width="30" height="16"/>
+    <rect id="sensor-rollover-3" x="171" y="130" width="30" height="16"/>
+    <rect id="sensor-rollover-4" x="223" y="130" width="30" height="16"/>
+    <rect id="sensor-rollover-5" x="275" y="130" width="30" height="16"/>
+    <rect id="sensor-lane-over1" x="79" y="14" width="6" height="12"/>
+    <rect id="sensor-lane-over2" x="131" y="14" width="6" height="12"/>
+    <rect id="sensor-lane-over3" x="183" y="14" width="6" height="12"/>
+    <rect id="sensor-lane-over4" x="235" y="14" width="6" height="12"/>
+    <rect id="sensor-lane-over5" x="287" y="14" width="6" height="12"/>
+    <rect id="sensor-lane-over6" x="339" y="14" width="6" height="12"/>
+    <rect id="sensor-ramp-entry" x="8" y="430" width="40" height="14"/>
+    <rect id="sensor-spinner" x="92" y="386" width="58" height="12"/>
+    <rect id="sensor-kicker-swell1" x="212" y="388" width="28" height="16"/>
+    <rect id="sensor-kicker-swell2" x="262" y="388" width="28" height="16"/>
+    <rect id="sensor-kicker-swell3" x="312" y="388" width="28" height="16"/>
+    <rect id="sensor-kicker-console" x="366" y="400" width="34" height="20"/>
+    <rect id="sensor-subway-trunk" x="366" y="378" width="34" height="8"/>
+    <rect id="sensor-kicker-pedal" x="474" y="905" width="38" height="34"/>
+    <rect id="sensor-lane-key1" x="27" y="816.5" width="6" height="10"/>
+    <rect id="sensor-lane-key2" x="49" y="834" width="6" height="10"/>
+    <rect id="sensor-lane-key3" x="71" y="845.5" width="6" height="10"/>
+    <rect id="sensor-lane-key4" x="94" y="856" width="6" height="10"/>
+    <rect id="sensor-lane-key5" x="118" y="867" width="6" height="10"/>
+    <rect id="sensor-lane-key6" x="142" y="878" width="6" height="10"/>
+    <rect id="sensor-lane-key7" x="166" y="889.5" width="6" height="10"/>
+    <rect id="sensor-lane-key8" x="190" y="900.5" width="6" height="10"/>
+    <rect id="sensor-lane-home" x="526" y="240" width="43" height="10"/>
+    <circle id="anchor-flipper-left" cx="213" cy="950" r="5"/>
+    <circle id="anchor-flipper-right" cx="391" cy="950" r="5"/>
+    <circle id="anchor-spawn" cx="547.5" cy="980" r="5"/>
+    <circle id="anchor-bumper-1" cx="362" cy="222" r="5"/>
+    <circle id="anchor-bumper-2" cx="446" cy="285" r="5"/>
+    <circle id="anchor-bumper-3" cx="454" cy="178" r="5"/>
+    <circle id="anchor-kicker-swell1" cx="226" cy="392" r="5"/>
+    <circle id="anchor-kicker-swell2" cx="276" cy="392" r="5"/>
+    <circle id="anchor-kicker-swell3" cx="326" cy="392" r="5"/>
+    <circle id="anchor-kicker-console" cx="383" cy="410" r="5"/>
+    <circle id="anchor-kicker-pedal" cx="495" cy="668" r="5"/>
+  </g>
+</svg>
