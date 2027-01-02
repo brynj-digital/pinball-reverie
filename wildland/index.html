@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Wildland</title>
+<meta name="claude:search" content="A realistic wild island to walk, swim and fly around in the browser, with mountains, forests, meadows, lakes, rivers and sea. The land, trees, clouds and sounds are all worked out as the page loads, with no models, pictures or recordings. Each number makes a different island, and a menu holds the map, time of day, weather and picture settings. Also known as an open world, procedural landscape, walking simulator or nature explorer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-at="making">
+<div id="world"></div>
+
+<section id="making" aria-label="Making the island">
+  <canvas id="relief" width="384" height="384" aria-hidden="true"></canvas>
+</section>
+
+<main id="cover">
+  <h1 id="isle">Wildland</h1>
+  <p id="facts">An island is being made from scratch.</p>
+  <div id="progress">
+    <div id="bar" role="progressbar" aria-label="Making the island" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <p id="stage">Starting</p>
+  </div>
+  <div id="ready" hidden>
+    <p class="row"><button id="start" class="main">Start walking</button><button id="other">Another island</button></p>
+    <p id="how"></p>
+  </div>
+</main>
+
+<section id="trouble" role="alert" hidden>
+  <h2 id="troubleTitle"></h2>
+  <p id="troubleText"></p>
+  <p class="row"><button id="again" class="main">Try again</button></p>
+</section>
+
+<div id="hud" aria-hidden="true"><b id="place"></b><span id="reading"></span></div>
+<p id="tip" role="status"></p>
+<div id="tools">
+  <button id="flyBtn" aria-pressed="false">Fly</button>
+  <button id="menuBtn" aria-expanded="false" aria-controls="menu">Map and menu</button>
+</div>
+<div id="stick" aria-hidden="true"><i id="knob"></i></div>
+<div id="thumbs"><button id="sink">Down</button><button id="jump">Jump</button></div>
+
+<aside id="menu" aria-label="Map and menu" hidden>
+  <header><h2 id="menuIsle"></h2><button id="close">Back to the walk</button></header>
+  <div id="chart"><canvas id="map" width="1024" height="1024" aria-label="Map of the island. Click to travel."></canvas><div id="labels"></div><i id="me"></i></div>
+  <p class="note">Click anywhere on the map to travel there, or choose a place.</p>
+  <div id="go" class="chips"></div>
+
+  <h3>Time and weather</h3>
+  <label for="hour">Time of day <output id="hourOut"></output></label><input type="range" id="hour" min="0" max="23.98" step="0.02">
+  <label for="pace">Passing of time</label><select id="pace"><option value="0">Standing still</option><option value="0.2">Slow, an hour every 5 minutes</option><option value="1">Quick, an hour every minute</option><option value="6">Racing, a day every 4 minutes</option></select>
+  <label for="cloud">Cloud <output id="cloudOut"></output></label><input type="range" id="cloud" min="0" max="1" step="0.01">
+  <label for="mist">Mist <output id="mistOut"></output></label><input type="range" id="mist" min="0" max="1" step="0.01">
+  <label for="wind">Wind <output id="windOut"></output></label><input type="range" id="wind" min="0" max="1" step="0.01">
+
+  <h3>Picture and sound</h3>
+  <label for="quality">Detail</label><select id="quality"><option value="auto">Chosen for this device</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+  <label for="volume">Sound <output id="volumeOut"></output></label><input type="range" id="volume" min="0" max="1" step="0.01">
+  <label for="sense">Look speed <output id="senseOut"></output></label><input type="range" id="sense" min="0.3" max="2.5" step="0.05">
+  <label class="tick"><input type="checkbox" id="calm"> Keep the view steady while walking</label>
+  <label class="tick"><input type="checkbox" id="showHud"> Show place, height and time</label>
+
+  <h3>Another island</h3>
+  <form id="seedForm"><label for="seed">Island number</label><div class="row"><input id="seed" inputmode="numeric" maxlength="6" autocomplete="off"><button>Make it</button><button type="button" id="random">Surprise me</button></div></form>
+  <p class="note">The same number always makes the same island.</p>
+
+  <h3>Controls</h3>
+  <dl id="keys"></dl>
+</aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
