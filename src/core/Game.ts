@@ -1147,7 +1147,11 @@ export class Game {
 
     if (this.drainTimer > 0) {
       this.drainTimer -= dt;
-      if (this.drainTimer <= 0) this.onBallLost();
+      if (this.drainTimer <= 0) {
+        // an extra still on its way in when the last ball went out plays on
+        if (this.extraBalls.length > 0) this.promoteExtra();
+        else this.onBallLost();
+      }
     }
 
     this.dmdQueue.update(dt, this.dmd);
