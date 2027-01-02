@@ -88,7 +88,7 @@ const GEOMETRY: TableGeometry = {
     { id: "h5", x: 0.255, y: 0.765, rgb: "255, 160, 40" },
     { id: "tuned", x: 0.168, y: 0.62, rgb: "255, 160, 40" },
     { id: "onair", x: 0.086, y: 0.107, rgb: "255, 160, 40" },
-    { id: "caller", x: 0.132, y: 0.38, rgb: "255, 160, 40" },
+    { id: "caller", x: 0.174, y: 0.359, rgb: "255, 160, 40" },
     { id: "hold1", x: 0.132, y: 0.335, rgb: "255, 223, 158" },
     { id: "hold2", x: 0.132, y: 0.305, rgb: "255, 223, 158" },
     { id: "generator", x: 0.026, y: 0.868, rgb: "255, 160, 40" },
@@ -160,5 +160,7 @@ export const SMALLHOURS_SPEC: TableSpec = {
     rampGlass3d: 0xffa028,
     accent: 0xffa028, // transmitter-amber element lamps
     accentDeep: 0xb35f0e,
+    bumper: 0xff2e44, // mast obstruction-light red pop caps
+    bumperDeep: 0xb01226,
   },
 };

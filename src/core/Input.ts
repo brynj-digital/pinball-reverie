@@ -82,6 +82,10 @@ export function prettyCode(code: string): string {
   return code;
 }
 
+/** A fresh copy (structuredClone is missing from the oldest targets). */
+const defaultBindings = (): typeof DEFAULT_BINDINGS =>
+  JSON.parse(JSON.stringify(DEFAULT_BINDINGS)) as typeof DEFAULT_BINDINGS;
+
 export class Input {
   readonly state: InputState = { left: false, right: false, upper: false, plunger: false };
   bindings: Bindings;
@@ -198,7 +202,7 @@ export class Input {
   }
 
   resetBindings(): void {
-    this.bindings = structuredClone(DEFAULT_BINDINGS);
+    this.bindings = defaultBindings();
     saveBindings(this.bindings);
   }
 
@@ -276,12 +280,12 @@ function loadBindings(): Bindings {
   try {
     if (typeof localStorage !== "undefined") {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...structuredClone(DEFAULT_BINDINGS), ...JSON.parse(raw) };
+      if (raw) return { ...defaultBindings(), ...JSON.parse(raw) };
     }
   } catch {
     // fall through to defaults
   }
-  return structuredClone(DEFAULT_BINDINGS);
+  return defaultBindings();
 }
 
 function saveBindings(b: Bindings): void {

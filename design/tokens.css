@@ -150,6 +150,101 @@
   --yellow-600: #9fa02c;
   --alert-400: #ff5555; /* tilt, danger lamps */
 
+  /* painted playfields (added 2027-01-01, STYLE-GUIDE §2 and §7): the main hues
+     of each printed field. Shades between two listed hues need no token. */
+
+  /* moondial */
+  --paint-moondial-night-violet: #43279c; /* sky, dial plate */
+  --paint-moondial-deep-midnight: #0b0b34; /* top of the sky, lanes */
+  --paint-moondial-moon-lavender: #b9b2ff; /* lit face of the moon, lettering */
+  --paint-moondial-sunset-rose: #c9527f; /* horizon, skill shot plate */
+  --paint-moondial-dawn-peach: #f09a6c; /* lowest sky, skill shot arrow */
+  --paint-moondial-meridian-cyan: #2fc9d6; /* orbit track, comets, lane arrows */
+  --paint-moondial-brass: #d9a93f; /* dial, telescope, ribbon, apron trim */
+
+  /* tidebreaker */
+  --paint-tidebreaker-surface-turquoise: #35dcd6; /* top of the water, the Current stream, light shafts, bioluminescent spots and mint coral */
+  --paint-tidebreaker-open-water-blue: #1566c4; /* middle water, launch shaft and crest */
+  --paint-tidebreaker-deep-ultramarine: #2c2b9c; /* lower water, seabed and trench rock */
+  --paint-tidebreaker-leviathan-indigo: #3d35b4; /* creature's head and coiled body */
+  --paint-tidebreaker-hot-coral-orange: #ff7440; /* maw, belly plates, fins, main shot arrows and Current chevrons */
+  --paint-tidebreaker-rust-red: #bc3f38; /* wreck hull, enamel plates and lane badges */
+  --paint-tidebreaker-brass: #e0a93c; /* dive bell, winch, winch ramp wires, gauge frame, portholes and treasure */
+  --paint-tidebreaker-throat-yellow: #ffc04a; /* glow in the throat, the eye, lit windows and the wordmark face */
+
+  /* midway */
+  --paint-midway-carnival-magenta: #ff2e8f; /* Sky Ride ribbon, helter skelter and big top stripes, wheel light panels, signs */
+  --paint-midway-coaster-tangerine: #ff6a24; /* coaster rails, sunset glow at the horizon, wheel panels */
+  --paint-midway-bulb-gold: #ffd25e; /* bulb strings, wheel rim and spokes, wordmark face, launch lane lettering */
+  --paint-midway-fairground-teal: #138c97; /* dodgem floor, launch lane, wheel legs, second tent, ribbon */
+  --paint-midway-deep-plum: #300b40; /* crowd silhouettes, dark wheel sectors, apron plates, drain */
+  --paint-midway-night-teal: #06304a; /* top of the sky behind the fireworks */
+  --paint-midway-ghost-green: #4dff6a; /* ghost train tunnel, sign and shot arrow only */
+  --paint-midway-canvas-cream-gold: #ffc978; /* alternate stripes on the tents and tower, instruction cards */
+
+  /* nightmail */
+  --paint-nightmail-bottle-green: #0f6440; /* engine casing, carriages, enamel plates, aprons */
+  --paint-nightmail-night-teal: #06464f; /* upper sky, steam shadows, shaded track bed */
+  --paint-nightmail-signal-green: #39e05a; /* signal lamps, main shot arrows, edge of the incline glass */
+  --paint-nightmail-lamp-amber: #ffb02e; /* headlamp, carriage and roundhouse windows, arrows, bonus numbers */
+  --paint-nightmail-dawn-orange: #f9923a; /* sunrise glow and rays behind the engine */
+  --paint-nightmail-brick-red: #b5341f; /* buffer beam, platforms, red plates, wordmark sides */
+  --paint-nightmail-cream: #f7e8bd; /* engine lining, lettering, platform edges, stamps */
+  --paint-nightmail-brass: #e0ab3e; /* lamp bezels, headlamp rim, chimney, board and apron trim */
+  --paint-nightmail-sleeper-brown: #9a6232; /* sleepers on every track and the lit way to the flippers */
+
+  /* smallhours */
+  --paint-smallhours-petrol-blue: #0f6072; /* upper sky, front city towers, control panels, launch lane, aprons and the rooftop floor */
+  --paint-smallhours-deep-petrol: #072a36; /* shaded side of panels and plates, drain pit, sweep channel bed */
+  --paint-smallhours-amber: #ffb02e; /* inner signal ring, lit windows, panel trims, lamp plates and arrow inserts */
+  --paint-smallhours-burnt-orange: #ee6a1f; /* signal rings, hut fascia, water tower, sweep stripes and the light spilling from the studio */
+  --paint-smallhours-raspberry: #cf2a5c; /* telephone, ON AIR sign, sling plates, mast bands, wordmark outline and outer signal bands */
+  --paint-smallhours-wine-plum: #7c1b56; /* outermost filled signal band, middle row of city towers and dusk shadows */
+  --paint-smallhours-cream: #ffe9bd; /* lettering, mast bands, chevrons, FM scale and dial holes */
+  --paint-smallhours-studio-teal: #58c6c8; /* City Sweep arrows, level meters, patch cord and far signal rings */
+
+  /* sump */
+  --paint-sump-jade-water: #1fae8c; /* the river, the outflow culvert round the orbit, sluice jets and the whirlpool */
+  --paint-sump-deep-sea-green: #08484f; /* water shadow, the eye of the drain, green enamel signs */
+  --paint-sump-foam-mint: #dcfff0; /* brushed foam, wake round the gauge pier, pipe highlights */
+  --paint-sump-oxide-orange: #c9502a; /* brick vault, arch voussoirs, river banks, rusted pipes, the chamber pump */
+  --paint-sump-glazed-tile-teal: #126068; /* outlanes and pump gallery walls either side of the chamber */
+  --paint-sump-flood-red: #e02238; /* alarm beacon and its wash, hand wheels, warning signs, wordmark extrusion */
+  --paint-sump-lamplight: #ffcf6e; /* tunnel mouth, gas lamps, light shafts, arrows and chevrons */
+  --paint-sump-brass: #d9a93f; /* lamp bezels, sign rims, pump house hatch, pressure dials */
+  --paint-sump-enamel-cream: #ffeec2; /* lettering, pale voussoirs, launch letters */
+
+  /* glasshouse */
+  --paint-glasshouse-orchid-rose: #ff6a9f; /* the giant night bloom, small blooms, wordmark rim, shot arrows, tinted vine run plastic */
+  --paint-glasshouse-deep-rose-wine: #8a1250; /* wordmark extrusion, BLOOM roundels, ORCHID and GALLERY plates, petal shading */
+  --paint-glasshouse-emerald: #16a05c; /* leaves, palm fronds, monstera and gallery glass */
+  --paint-glasshouse-viridian: #0c8470; /* back foliage, interior windows, aprons, return lanes */
+  --paint-glasshouse-night-blue: #0c3f9c; /* sky through the dome panes, corners outside the arch, gallery glass */
+  --paint-glasshouse-moonlit-teal: #159fa2; /* lower sky and the light inside the house */
+  --paint-glasshouse-lantern-gold: #ffd36b; /* lanterns round the bumpers, moon, lane letters, launch arrows, stamens */
+  --paint-glasshouse-brass: #e0aa3e; /* ring beam, lamp rings, frames, ribbon, hanging basket */
+  --paint-glasshouse-terracotta: #d8713f; /* tiled launch lane and its flower pots */
+
+  /* summit */
+  --paint-summit-glacier-blue: #69acdd; /* lit snow faces of the mountain, kept blue so the silver ball stays visible */
+  --paint-summit-ridge-violet: #4c2f9f; /* shaded faces of the mountain and the rock under the weather station */
+  --paint-summit-aurora-green: #4bf5a8; /* green aurora curtains, orbit ribbon strands and reflections in the tarn */
+  --paint-summit-aurora-violet: #a45cff; /* upper aurora curtains over the arch and violet ripples in the tarn */
+  --paint-summit-vermilion: #e8392b; /* cable car, P E A K pennants, terrace rails, thermometer mercury and wordmark ribbon */
+  --paint-summit-warm-window-yellow: #ffcf4a; /* lit windows, footpath sign boards, lamp rings and apron frames */
+  --paint-summit-station-teal: #1b7f9c; /* weather station and valley station walls, lower sky */
+  --paint-summit-night-blue: #132c86; /* upper sky, aprons, outlane plates and launch lane enamel */
+
+  /* thunderhead */
+  --paint-thunderhead-electric-yellow: #ffe93b; /* lightning, lane letters, circuit chevrons, hull bands, plate borders, hazard stripes */
+  --paint-thunderhead-airship-copper: #d67931; /* hull plates, spine rails, cell rings, nacelle pod, ribbon, aprons */
+  --paint-thunderhead-shadow-plum: #54284c; /* shaded side of the hull plates */
+  --paint-thunderhead-slate-violet: #454b9c; /* storm cloud body, upper sky, lane pennants and label plates */
+  --paint-thunderhead-lit-cloud-lavender: #8e96e0; /* lit edges of the clouds */
+  --paint-thunderhead-storm-gold: #ffd84a; /* clouds lit by the charge cells, glow on the horizon and sea */
+  --paint-thunderhead-bruised-teal: #2a8c98; /* open sea and the sky under the cloud base */
+  --paint-thunderhead-circuit-teal: #1a6a7c; /* orbit track; near shades in the dial faces and launch lane */
+
   /* DMD — amber plasma, 4 brightness levels + off */
   --dmd-hi: #ffe29a; /* level 3 core */
   --dmd-lit: #ffb637; /* level 3 */

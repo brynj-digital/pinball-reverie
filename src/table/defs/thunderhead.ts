@@ -84,7 +84,7 @@ const GEOMETRY: TableGeometry = {
   lamps: [
     { id: "cell1", x: 0.2, y: 0.27, rgb: "244, 244, 145" },
     { id: "cell2", x: 0.33, y: 0.255, rgb: "244, 244, 145" },
-    { id: "static", x: 0.044, y: 0.775, rgb: "244, 244, 145" },
+    { id: "static", x: 0.027, y: 0.788, rgb: "244, 244, 145" },
     { id: "keel", x: 0.496, y: 0.885, rgb: "244, 244, 145" },
     { id: "nacelle", x: 0.4, y: 0.462, rgb: "255, 223, 158" },
   ],

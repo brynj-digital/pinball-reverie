@@ -18,19 +18,23 @@ export interface TableRenderData {
   artSvgText?: string;
   /** Raw SVG text of the ball art. */
   ballSvgText?: string;
-  /** Raw SVG text of the backglass (drawn in the side panel under the DMD). */
-  backglassSvgText?: string;
+  /** Fetches the backglass SVG text (drawn in the side panel under the DMD).
+   * Called only once there is room to show it: phones never need it in play. */
+  loadBackglass?: () => Promise<string>;
   /** Plunger assembly placement (per-table; drawn by the renderer). */
   plunger: { x: number; saddleY: number; tipRestY: number; pull: number; baseY: number };
   /** Per-table material tints (wall art colors live in the SVG). The
    * `accent` pair is the table's element-lamp colour (STYLE-GUIDE §7) —
-   * used by slings/drop targets in both renderers. */
+   * used by slings, drop targets, lane lamps and the 2D flipper rubber. The
+   * `bumper` pair colours the pop-bumper caps (cyan when a table names none). */
   theme?: {
     rail3d: number;
     rail3dElevated: number;
     rampGlass3d: number;
     accent: number;
     accentDeep: number;
+    bumper?: number;
+    bumperDeep?: number;
   };
 }
 
@@ -54,6 +58,8 @@ export interface FlipperSnapshot {
   y: number;
   angle: number;
   side: FlipperSide;
+  /** Height of the deck it plays on (m), for a bat on a raised platform. */
+  z?: number;
 }
 
 export type DebugShape =

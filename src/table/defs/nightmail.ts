@@ -77,7 +77,7 @@ const GEOMETRY: TableGeometry = {
     { id: "4", x: 0.358, y: 0.115 },
   ],
   /** Timetable stations down the centreline (signal green), the points
-   * setting lamps at the summit, LOCK at the siding, and the outlane save
+   * setting lamps at the summit (green main, white branch), LOCK at the siding, and the outlane save
    * inserts — lit while the banker / loop line is armed. */
   lamps: [
     { id: "st1", x: 0.255, y: 0.625, rgb: "57, 255, 20" },
@@ -86,7 +86,7 @@ const GEOMETRY: TableGeometry = {
     { id: "st4", x: 0.255, y: 0.73, rgb: "57, 255, 20" },
     { id: "st5", x: 0.255, y: 0.765, rgb: "57, 255, 20" },
     { id: "pmain", x: 0.12, y: 0.092, rgb: "57, 255, 20" },
-    { id: "pbranch", x: 0.146, y: 0.152, rgb: "57, 255, 20" },
+    { id: "pbranch", x: 0.146, y: 0.152, rgb: "255, 223, 158" },
     { id: "lock", x: 0.095, y: 0.34, rgb: "255, 223, 158" },
     { id: "banker", x: 0.026, y: 0.868, rgb: "57, 255, 20" },
     { id: "loop", x: 0.494, y: 0.838, rgb: "57, 255, 20" },
@@ -180,5 +180,7 @@ export const NIGHTMAIL_SPEC: TableSpec = {
     rampGlass3d: 0x39ff14,
     accent: 0x39ff14, // signal-green element lamps
     accentDeep: 0x1cae0d,
+    bumper: 0xffa028, // lamp-room amber pop caps
+    bumperDeep: 0xb35f0e,
   },
 };

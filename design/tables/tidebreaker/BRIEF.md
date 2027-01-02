@@ -251,3 +251,27 @@ master → rules.json → DMD scenes → logo/backglass. Simcheck + soak after
 every playfield-SVG edit, as always — both need to understand layers well
 enough to flag a ball trapped in a subway, and the ball-gap invariants are
 checked per layer.
+
+## Painted playfield (2027-01-01)
+
+A colossal indigo leviathan of our own invention opens its coral maw around
+the three sonar-buoy bumpers, with its eye beside the winch ramp. Its body
+coils down the right side, under the ramp and behind the wordmark. Shafts of
+turquoise light fall from the surface into ultramarine, and a broken steamer
+with lit portholes rests on the reef above the flippers, its treasure
+spilled at the drain trench.
+
+The Current is a painted stream round the whole orbit. The dive bell,
+trench, airlock bolts, winch drum and depth gauge are all drawn as the
+objects they name, each with an arrow on its shot. The winch ramp is
+turquoise plastic between brass wires, and the habitrail stays chrome, so
+the two halves of the circuit read apart. Outside the arch is the same
+moonlit night as the other tables.
+
+Palette: `--paint-tidebreaker-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The diving bell, lamps lit, hanging on its chain
+in front of the slit pupil of Leviathan's eye, while a coil crushes the red
+steamer. Scale is the point: keep the bell tiny.

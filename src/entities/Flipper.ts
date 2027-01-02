@@ -29,7 +29,7 @@ export class Flipper {
      * touches balls inside it, gated by PhysicsWorld's pre-solve like any
      * banded wall. Ground flippers omit it (always solid at ball height).
      */
-    zBand?: { min: number; max: number },
+    readonly zBand?: { min: number; max: number },
   ) {
     const restAngle = side === "left" ? FLIPPER.restAngle : -FLIPPER.restAngle;
 

@@ -51,6 +51,27 @@ plunge — the observatory rewards patience.
 by completing the sightings list and played on the next telescope
 capture (`rules.alignScope`).
 
+## Painted playfield (2027-01-01)
+
+The first table in the painted style (STYLE-GUIDE §7). The moon is now the
+centrepiece: it fills the middle of the field inside a brass dial with
+Roman numerals, and the bumpers sit on its face. Around it: a violet to
+sunset sky, a phase calendar on the dial's shoulders, the orbit as a painted
+track, a ringed planet, one comet per standup target, and the lit
+observatory on its hill, its telescope aimed up a beam at the moon. Each
+lane lamp has a plate with its moon phase. FIRST LIGHT marks the skill shot
+band in the launch lane. Aprons carry the observatory seal and a short rules
+card.
+
+Geometry is untouched: every collision, sensor and anchor element is
+identical to the previous master.
+
+**Backglass (2027-01-01):** The observatory from the edge of a giant moondial:
+a huge golden moon, the brass telescope thrust out of the open dome, and the
+gnomon throwing its shadow towards a glowing XII while a keeper and an
+apprentice look up. XII stands nearest the viewer, so the hours run clockwise
+to the left.
+
 ## Suite results
 
 Simcheck: full moondial suite + 6 new checks (gnomon up/recover/down,

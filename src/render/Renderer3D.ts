@@ -7,8 +7,9 @@ import type { Camera } from "../core/Camera";
 import { BALL_RADIUS, FLIPPER, type FlipperSide, type Pt } from "../table/geometry";
 import { heightAt, parseTableSvg } from "../table/SvgCollision";
 import { buildSurfaces } from "../table/Surfaces";
-import { loadSvgAt, splitElevatedOverlay } from "./svgImage";
-import { roundCorners } from "./shape";
+import { bumperFace, LENS_FACE, lensFace, partPalette, slingFace } from "./paint2d";
+import { dropElements, loadBackglassBitmap, loadSvgAt, splitElevatedOverlay } from "./svgImage";
+import { isParkedBlade, roundCorners } from "./shape";
 import type {
   EffectKind,
   Renderer,
@@ -69,13 +70,14 @@ function roundElbows<T extends { x: number; y: number; h?: number }>(
 
 const RAIL_LOW = 0.011; // lower rail centre height (ball equator-ish)
 const RAIL_HIGH = 0.024; // upper rail — walls read taller than the ball
+/** Painted groups that are real geometry in 3D: left on the floor they would
+ * show as a flat twin under every rail and ramp. Cast shadows stay. */
+const SOLID_IN_3D = ["art-rails", "art-ramp-backs", "art-vine-ties", "art-vinebed", "art-bed"];
 const PALETTE = {
   bg: 0x0c0d14,
   rail: 0xbdc9dc,
   bumper: 0x123339,
   bumperGlow: 0x35e0d6,
-  slingBody: 0x23262f, // rubber (STYLE-GUIDE §7) — the lamp colour is the table accent
-  rollover: 0x8f7bff,
   ball: 0xe8ecf2,
   effect: { flash: 0xffd27a, launch: 0x9a6cff, drain: 0xff5a4a } as Record<EffectKind, number>,
 } as const;
@@ -116,6 +118,9 @@ export class Renderer3D implements Renderer {
   private ballMat?: THREE.MeshStandardMaterial;
   /** M12 multiball: pooled extra-ball meshes (hidden when unused). */
   private extraBallMeshes: THREE.Mesh[] = [];
+  /** Diverter blades: one bar per blade segment, pooled like the balls. */
+  private bladeMeshes: THREE.Mesh[] = [];
+  private bladeMat?: THREE.MeshStandardMaterial;
   private prevBallPos = new THREE.Vector3();
   private flipperMeshes: THREE.Mesh[] = [];
   private bumperGlowMats: THREE.MeshStandardMaterial[] = [];
@@ -144,6 +149,7 @@ export class Renderer3D implements Renderer {
 
   // DOM chrome: DMD + backglass panel and the HUD line
   private panelEl?: HTMLDivElement;
+  private backglassAsked = false;
   private hudEl?: HTMLDivElement;
   private dmdMounted = false;
   private hudAccum = 0;
@@ -283,9 +289,12 @@ export class Renderer3D implements Renderer {
 
     if (this.table.artSvgText) {
       // the same SVG the 2D renderer draws, rasterized once as the plane map
-      // — minus the elevated-rail art: up here the ramp is real geometry,
-      // and its painted twin on the floor read as a ghost of itself (M10)
-      const baseArt = splitElevatedOverlay(this.table.artSvgText)?.base ?? this.table.artSvgText;
+      // It leaves out the rails and ramps: up here they are real geometry, and
+      // their painted twins on the floor read as ghosts of them (M10)
+      const baseArt = dropElements(
+        splitElevatedOverlay(this.table.artSvgText)?.base ?? this.table.artSvgText,
+        SOLID_IN_3D,
+      );
       loadSvgAt(
         baseArt,
         1280,
@@ -624,11 +633,6 @@ export class Renderer3D implements Renderer {
     this.panelEl = document.createElement("div");
     this.panelEl.className = "panel3d";
     document.body.appendChild(this.panelEl);
-    if (this.table.backglassSvgText) {
-      loadSvgAt(this.table.backglassSvgText, 560, 672, (img) => {
-        this.panelEl?.appendChild(img);
-      }, "backglass");
-    }
     this.hudEl = document.createElement("div");
     this.hudEl.className = "hud3d";
     // hidden until the first snapshot says which HUD lines are enabled
@@ -653,6 +657,7 @@ export class Renderer3D implements Renderer {
       this.panelEl!.style.left = "";
     };
     if (w <= h) return clear();
+    if (h > 420) this.mountBackglass(); // shorter windows hide it (style.css)
     // Void left of the table at its widest on-screen line, css px.
     let margin: number;
     if (this.view === "flat") {
@@ -671,6 +676,17 @@ export class Renderer3D implements Renderer {
     const pw = Math.max(160, Math.min(margin - 32, 560, (h - 90) / 1.45));
     this.panelEl.style.width = `${Math.round(pw)}px`;
     this.panelEl.style.left = `${Math.round((margin - pw) / 2)}px`;
+  }
+
+  /** Fetch the backglass the first time the side panel has room for it. */
+  private mountBackglass(): void {
+    if (this.backglassAsked || !this.table.loadBackglass) return;
+    this.backglassAsked = true;
+    const px = Math.round(560 * Math.min(2, window.devicePixelRatio || 1)); // widest panel
+    loadBackglassBitmap(this.table.loadBackglass, px, Math.round(px * 1.2), (bmp) => {
+      bmp.className = "backglass3d";
+      this.panelEl?.appendChild(bmp);
+    });
   }
 
   /** Element meshes are built from the first snapshot — the renderer learns
@@ -734,7 +750,7 @@ export class Renderer3D implements Renderer {
         roughness: 0.45,
       });
       const mesh = extrudeFlat(flipperShapePts(f.side), 0.016, mat);
-      mesh.position.set(f.x, 0.002, f.y);
+      mesh.position.set(f.x, 0.002 + (f.z ?? 0), f.y);
       mesh.castShadow = true;
       this.scene.add(mesh);
       return mesh;
@@ -750,6 +766,10 @@ export class Renderer3D implements Renderer {
         envMapIntensity: 0.9,
       }),
     );
+    const bumperGlow = this.table.theme?.bumper ?? PALETTE.bumperGlow;
+    // caps and slings wear the same painted faces the 2D renderer bakes
+    const palette = partPalette(this.table.theme);
+    const capTex = faceTexture(bumperFace(palette));
     for (const b of snap.elements.bumpers) {
       const body = new THREE.Mesh(
         new THREE.CylinderGeometry(b.r * 0.92, b.r, 0.026, 24),
@@ -758,8 +778,9 @@ export class Renderer3D implements Renderer {
       body.position.set(b.x, 0.013, b.y);
       body.castShadow = true;
       const glowMat = new THREE.MeshStandardMaterial({
-        color: 0x0d2326,
-        emissive: PALETTE.bumperGlow,
+        map: capTex,
+        emissive: bumperGlow,
+        emissiveMap: capTex,
         emissiveIntensity: 0.35,
         roughness: 0.4,
       });
@@ -769,12 +790,13 @@ export class Renderer3D implements Renderer {
         new THREE.SphereGeometry(b.r * 0.72, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
         glowMat,
       );
+      planarUv(cap.geometry, b.r * 0.72);
       cap.scale.y = 0.5;
       cap.position.set(b.x, 0.026, b.y);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(b.r * 0.92, 0.002, 10, 28), bumperRimMat);
       rim.geometry.rotateX(Math.PI / 2);
       rim.position.set(b.x, 0.026, b.y);
-      const light = new THREE.PointLight(PALETTE.bumperGlow, 0, 0.16);
+      const light = new THREE.PointLight(bumperGlow, 0, 0.16);
       light.position.set(b.x, 0.05, b.y);
       this.bumperGlowMats.push(glowMat);
       this.bumperLights.push(light);
@@ -786,9 +808,11 @@ export class Renderer3D implements Renderer {
     const accent = this.table.theme?.accent ?? 0x8c6bff;
     const accentDeep = this.table.theme?.accentDeep ?? 0x4e37a8;
     for (const s of snap.elements.slings) {
+      const face = faceTexture(slingFace(s.verts, palette));
       const mat = new THREE.MeshStandardMaterial({
-        color: PALETTE.slingBody, // rubber body; the accent light lives in the emissive
+        map: face,
         emissive: accent,
+        emissiveMap: face,
         emissiveIntensity: 0.12,
         metalness: 0.05,
         roughness: 0.8,
@@ -820,10 +844,28 @@ export class Renderer3D implements Renderer {
       return mesh;
     });
 
+    // the unlit insert: the same dark lens the 2D field bakes, so a lamp that
+    // is off looks off whatever is painted around it
+    const lensMats = new Map<string, THREE.MeshBasicMaterial>();
+    const lensGeo = new THREE.CircleGeometry(LENS_FACE, 28);
+    lensGeo.rotateX(-Math.PI / 2);
+    planarUv(lensGeo, LENS_FACE);
+    const addLens = (x: number, y: number, rgb: string): void => {
+      let mat = lensMats.get(rgb);
+      if (!mat) {
+        mat = new THREE.MeshBasicMaterial({ map: faceTexture(lensFace(rgb)) });
+        lensMats.set(rgb, mat);
+      }
+      const lens = new THREE.Mesh(lensGeo, mat);
+      lens.position.set(x, 0.0008, y);
+      this.scene.add(lens);
+    };
+
     for (const r of snap.elements.rollovers) {
+      addLens(r.x, r.y, palette.accentRgb);
       const mat = new THREE.MeshStandardMaterial({
         color: 0x241f3a,
-        emissive: PALETTE.rollover,
+        emissive: accent,
         emissiveIntensity: 0.25,
         roughness: 0.4,
       });
@@ -833,7 +875,7 @@ export class Renderer3D implements Renderer {
       // lamp-insert glow under the ring: an additive disc, like the 2D art's
       // soft radial lamp bloom — the bare torus alone read as an unlit decal
       const glowMat = new THREE.MeshBasicMaterial({
-        color: PALETTE.rollover,
+        color: accent,
         transparent: true,
         opacity: 0.1,
         blending: THREE.AdditiveBlending,
@@ -850,6 +892,7 @@ export class Renderer3D implements Renderer {
     // extra insert lamps (depth gauge etc.): additive discs like the
     // rollover glow, colored per-lamp from the snapshot's rgb string
     for (const l of snap.elements.lamps) {
+      addLens(l.x, l.y, l.rgb);
       const [r, g, b] = l.rgb.split(",").map((v) => Number(v.trim()) / 255);
       const glowMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color(r, g, b),
@@ -885,6 +928,40 @@ export class Renderer3D implements Renderer {
     spinnerRig.rotation.y = -(sp.tilt ?? 0);
     spinnerRig.add(this.spinnerMesh);
     this.scene.add(spinnerRig);
+  }
+
+  /** Stand a steel bar on every segment of the blades that are in place. */
+  private placeBlades(snap: WorldSnapshot): void {
+    let n = 0;
+    for (const dv of snap.elements.diverters) {
+      if (isParkedBlade(dv.pts)) continue;
+      for (let i = 1; i < dv.pts.length; i++) {
+        const a = dv.pts[i - 1];
+        const b = dv.pts[i];
+        let bar = this.bladeMeshes[n];
+        if (!bar) {
+          this.bladeMat ??= clampBloom(
+            new THREE.MeshStandardMaterial({
+              color: 0xbdc9dc,
+              metalness: 0.9,
+              roughness: 0.35,
+              envMap: this.envTex,
+              envMapIntensity: 0.9,
+            }),
+          );
+          bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.022, 0.006), this.bladeMat);
+          bar.castShadow = true;
+          this.bladeMeshes.push(bar);
+          this.scene.add(bar);
+        }
+        bar.visible = true;
+        bar.position.set((a.x + b.x) / 2, 0.011, (a.y + b.y) / 2);
+        bar.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x);
+        bar.scale.x = Math.hypot(b.x - a.x, b.y - a.y) + 0.006; // round the joints
+        n++;
+      }
+    }
+    for (; n < this.bladeMeshes.length; n++) this.bladeMeshes[n].visible = false;
   }
 
   spawnEffect(kind: EffectKind, x: number, y: number): void {
@@ -962,6 +1039,7 @@ export class Renderer3D implements Renderer {
     snap.flippers.forEach((f, i) => {
       this.flipperMeshes[i].rotation.y = -f.angle;
     });
+    this.placeBlades(snap);
 
     snap.elements.bumpers.forEach((b, i) => {
       this.bumperGlowMats[i].emissiveIntensity = 0.35 + b.flash * 2.4;
@@ -1021,8 +1099,10 @@ export class Renderer3D implements Renderer {
       // top-down ortho framing the exact 2D scroll window [camera.y, +viewH];
       // fog off — depth is uniform straight down, it would only wash the art
       this.scene.fog = null;
-      const halfH = camera.viewH / 2;
-      const halfW = halfH * (this.lastW / this.lastAvailH);
+      const aspect = this.lastW / this.lastAvailH;
+      // never narrower than the table: on a slim phone width binds, as in 2D
+      const halfH = Math.max(camera.viewH / 2, this.table.width / 2 / aspect);
+      const halfW = halfH * aspect;
       this.camFlat.left = -halfW;
       this.camFlat.right = halfW;
       this.camFlat.top = halfH;
@@ -1245,6 +1325,23 @@ function extrudeFlat(
   geo.rotateX(Math.PI / 2); // (x, y, 0) → (x, 0, y); extrusion ends up below…
   geo.translate(0, depth - bevel, 0); // …so lift the solid back onto the floor
   return new THREE.Mesh(geo, mat);
+}
+
+/** A painted part face as a colour map; row 0 is the up-table edge. */
+function faceTexture(img: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(img);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false; // table y runs down, like the canvas
+  return tex;
+}
+
+/** Project UVs straight down onto a part of radius `r` centred on its origin. */
+function planarUv(geo: THREE.BufferGeometry, r: number): void {
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, pos.getX(i) / (2 * r) + 0.5, pos.getZ(i) / (2 * r) + 0.5);
+  }
 }
 
 /**

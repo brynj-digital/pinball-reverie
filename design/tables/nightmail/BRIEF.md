@@ -412,3 +412,27 @@ captive-ball guard). Per the feature-difficulty rule: run an instrumented
 `feature-rates` soak once geometry exists and after every placement change
 — the incline completion rate, snag rate at speed, and BRANCH-arrival rate
 with LOCK lit are this table's make-or-break numbers.
+
+## Painted playfield (2027-01-01)
+
+The mail engine comes head-on out of a sunburst dawn. It is a streamliner of
+our own design, with the Sorting Office scoop as its blazing headlamp and
+steam rolling up through the bumpers. The carriages curve away over a stone
+viaduct on the right, and the track between two brick platforms runs
+straight at the flippers.
+
+Every ball path is drawn as railway track: the main line from Platform 1
+over the arch, the branch through the exchange, the banker siding and the
+loop line. M-A-I-L is four postage stamps, the timetable is five station
+name plates with their bonus steps, and two numbered berths show where
+coupled wagons park. The incline is green glass edged in signal green with
+bright wires. At the crest the main line lamp is green and the branch lamp
+warm white, as section 2 asks.
+
+Palette: `--paint-nightmail-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The green streamliner crossing a stone viaduct
+into the dawn just after its hook has snatched a mailbag from the lineside
+post. It faces right; the playfield shows the same engine head on.

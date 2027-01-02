@@ -4,6 +4,10 @@
  *
  * The playfield SVG is both physics source (→ SvgCollision) and art (the
  * renderer rasterizes the same text at display scale): one file, both jobs.
+ * It is a table's biggest asset, so each one is its own chunk, fetched at
+ * boot for the chosen table only (`loadPlayfield`); the PWA still precaches
+ * all of them for offline play. Backglasses work the same way, but are
+ * fetched when one is about to be shown (`loadBackglass`).
  * DMD scenes are Claude Design sprite-strip masters baked to dot frames at
  * load by dmd/bake.ts (plan §5c) — never live SVG on the grid.
  */
@@ -20,23 +24,6 @@ import {
   SUMP_SONG,
   TIDEBREAKER_SONG,
 } from "../audio/songs";
-
-import moondialPlayfield from "../../design/tables/moondial/playfield.svg?raw";
-import moondialBackglass from "../../design/tables/moondial/backglass.svg?raw";
-import tidebreakerPlayfield from "../../design/tables/tidebreaker/playfield.svg?raw";
-import tidebreakerBackglass from "../../design/tables/tidebreaker/backglass.svg?raw";
-import midwayPlayfield from "../../design/tables/midway/playfield.svg?raw";
-import midwayBackglass from "../../design/tables/midway/backglass.svg?raw";
-import nightmailPlayfield from "../../design/tables/nightmail/playfield.svg?raw";
-import nightmailBackglass from "../../design/tables/nightmail/backglass.svg?raw";
-import smallhoursPlayfield from "../../design/tables/smallhours/playfield.svg?raw";
-import smallhoursBackglass from "../../design/tables/smallhours/backglass.svg?raw";
-import sumpPlayfield from "../../design/tables/sump/playfield.svg?raw";
-import sumpBackglass from "../../design/tables/sump/backglass.svg?raw";
-import glasshousePlayfield from "../../design/tables/glasshouse/playfield.svg?raw";
-import glasshouseBackglass from "../../design/tables/glasshouse/backglass.svg?raw";
-import summitPlayfield from "../../design/tables/summit/playfield.svg?raw";
-import summitBackglass from "../../design/tables/summit/backglass.svg?raw";
 
 import orbitScene from "../../design/dmd-scenes/orbit.svg?raw";
 import multiplierScene from "../../design/dmd-scenes/multiplier.svg?raw";
@@ -97,17 +84,33 @@ import callerScene from "../../design/dmd-scenes/caller.svg?raw";
 import onairScene from "../../design/dmd-scenes/onair.svg?raw";
 import staticScene from "../../design/dmd-scenes/static.svg?raw";
 import dawnScene from "../../design/dmd-scenes/dawn.svg?raw";
-import thunderheadPlayfield from "../../design/tables/thunderhead/playfield.svg?raw";
-import thunderheadBackglass from "../../design/tables/thunderhead/backglass.svg?raw";
 import barographScene from "../../design/dmd-scenes/barograph.svg?raw";
 import chargeScene from "../../design/dmd-scenes/chargescene.svg?raw";
 import strikeScene from "../../design/dmd-scenes/strike.svg?raw";
 import squallScene from "../../design/dmd-scenes/squallscene.svg?raw";
 import eyeScene from "../../design/dmd-scenes/eyescene.svg?raw";
 
+const PLAYFIELDS = import.meta.glob<string>("../../design/tables/*/playfield.svg", {
+  query: "?raw",
+  import: "default",
+});
+
+/** Fetch one table's playfield master (its own chunk). */
+export function loadPlayfield(id: TableId): Promise<string> {
+  return PLAYFIELDS[`../../design/tables/${id}/playfield.svg`]();
+}
+
+const BACKGLASSES = import.meta.glob<string>("../../design/tables/*/backglass.svg", {
+  query: "?raw",
+  import: "default",
+});
+
+/** Fetch one table's backglass master (its own chunk, kept once loaded). */
+export function loadBackglass(id: TableId): Promise<string> {
+  return BACKGLASSES[`../../design/tables/${id}/backglass.svg`]();
+}
+
 export interface TableAssets {
-  playfieldSvg: string;
-  backglassSvg: string;
   /** Table-specific DMD scenes: key → sprite-strip master + frame count. */
   dmdScenes: Record<string, { svg: string; frames: number }>;
   song: Song;
@@ -115,8 +118,6 @@ export interface TableAssets {
 
 export const TABLE_ASSETS: Record<TableId, TableAssets> = {
   moondial: {
-    playfieldSvg: moondialPlayfield,
-    backglassSvg: moondialBackglass,
     dmdScenes: {
       orbit: { svg: orbitScene, frames: 8 },
       moon: { svg: multiplierScene, frames: 6 },
@@ -128,8 +129,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: MOONDIAL_SONG,
   },
   tidebreaker: {
-    playfieldSvg: tidebreakerPlayfield,
-    backglassSvg: tidebreakerBackglass,
     dmdScenes: {
       sonar: { svg: sonarScene, frames: 6 },
       winch: { svg: winchScene, frames: 8 },
@@ -145,8 +144,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: TIDEBREAKER_SONG,
   },
   midway: {
-    playfieldSvg: midwayPlayfield,
-    backglassSvg: midwayBackglass,
     dmdScenes: {
       coaster: { svg: coasterScene, frames: 8 },
       striker: { svg: strikerScene, frames: 8 },
@@ -163,8 +160,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: MIDWAY_SONG,
   },
   nightmail: {
-    playfieldSvg: nightmailPlayfield,
-    backglassSvg: nightmailBackglass,
     // gantry/incline/loop keys fall back to text scenes until authored
     dmdScenes: {
       board: { svg: boardScene, frames: 8 },
@@ -177,8 +172,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: NIGHTMAIL_SONG,
   },
   smallhours: {
-    playfieldSvg: smallhoursPlayfield,
-    backglassSvg: smallhoursBackglass,
     dmdScenes: {
       dial: { svg: dialScene, frames: 8 },
       mast: { svg: mastScene, frames: 8 },
@@ -190,8 +183,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: SMALLHOURS_SONG,
   },
   sump: {
-    playfieldSvg: sumpPlayfield,
-    backglassSvg: sumpBackglass,
     dmdScenes: {
       gauge: { svg: gaugeScene, frames: 8 },
       gate: { svg: gateScene, frames: 8 },
@@ -204,8 +195,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: SUMP_SONG,
   },
   glasshouse: {
-    playfieldSvg: glasshousePlayfield,
-    backglassSvg: glasshouseBackglass,
     dmdScenes: {
       moth: { svg: mothScene, frames: 8 },
       bloom: { svg: bloomScene, frames: 8 },
@@ -217,8 +206,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: GLASSHOUSE_SONG,
   },
   summit: {
-    playfieldSvg: summitPlayfield,
-    backglassSvg: summitBackglass,
     dmdScenes: {
       wind: { svg: windScene, frames: 8 },
       car: { svg: carScene, frames: 8 },
@@ -231,8 +218,6 @@ export const TABLE_ASSETS: Record<TableId, TableAssets> = {
     song: SUMMIT_SONG,
   },
   thunderhead: {
-    playfieldSvg: thunderheadPlayfield,
-    backglassSvg: thunderheadBackglass,
     song: THUNDERHEAD_SONG,
     dmdScenes: {
       barograph: { svg: barographScene, frames: 8 },

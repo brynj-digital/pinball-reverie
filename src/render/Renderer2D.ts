@@ -1,46 +1,83 @@
 import type { Camera } from "../core/Camera";
-import { BALL_RADIUS, FLIPPER, flipperVerts } from "../table/geometry";
+import { BALL_RADIUS } from "../table/geometry";
 import type {
   EffectKind,
+  ElementsSnapshot,
   Renderer,
   TableRenderData,
   WorldSnapshot,
 } from "./Renderer";
 
-import { loadSvgAt, splitElevatedOverlay } from "./svgImage";
-import { hexColor, rgbTriplet, roundCorners } from "./shape";
+import {
+  bakeField,
+  buildSprites,
+  drawSprite,
+  opaqueBounds,
+  partPalette,
+  type PartSprites,
+} from "./paint2d";
+import { isParkedBlade } from "./shape";
+import { loadBackglassBitmap, loadSvgBitmap, splitElevatedOverlay } from "./svgImage";
+
+/** A full-table raster, or the part of one that carries any art. */
+interface Layer {
+  bmp: HTMLCanvasElement;
+  /** Offset of the bitmap within the full table raster (px). */
+  x: number;
+  y: number;
+  /** Raster px per metre. */
+  scale: number;
+}
+
+/** Break a "a · b · c" line into lines of at most `chars` characters. With no
+ * room beside the table (portrait) it stays one line, as on a small window. */
+function wrapParts(text: string, chars: number): string[] {
+  if (chars < 24 || text.length <= chars) return [text];
+  const lines: string[] = [];
+  for (const part of text.split(" · ")) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && last.length + 3 + part.length <= chars) {
+      lines[lines.length - 1] = `${last} · ${part}`;
+    } else lines.push(part);
+  }
+  return lines;
+}
 
 /**
- * Canvas-2D placeholder renderer for Milestones 0–3. Reads a WorldSnapshot;
- * never touches the physics world (plan §2 decoupling rule). Real playfield
- * art arrives from Claude Design at milestone 3.5.
+ * The default renderer: plain Canvas 2D. Reads a WorldSnapshot; never
+ * touches the physics world (plan §2 decoupling rule).
+ *
+ * All the detail is painted once per display scale (`paint2d.ts`) into
+ * bitmaps; a frame only blits them. Per-frame code must not draw SVG images,
+ * build gradients or fill art paths.
  */
 export class Renderer2D implements Renderer {
   private ctx: CanvasRenderingContext2D;
   private table!: TableRenderData;
-  private art?: HTMLImageElement;
-  private artScale = 0; // px per metre the current art raster was built for
+  private field?: Layer; // playfield art + every immovable part
+  private parts?: PartSprites; // parts that move or light
+  private partsScale = 0;
   private artPendingScale = 0;
+  private artBuild = 0; // newest build started; older ones are dropped
   /** Elevated-rail art (M10), stripped from the base raster and drawn as a
    * SEMI-TRANSPARENT overlay — over the ball on the main field (it shows
    * through the ramp plastic), under the ball on the raised layer. Without
    * the split, a ball passing UNDER the wireform reads as riding it. */
   private baseSvgText?: string;
   private overlaySvgText?: string;
-  private overlayArt?: HTMLImageElement;
-  private overlayPendingScale = 0;
-  private ballArt?: HTMLImageElement;
-  private backglass?: HTMLImageElement;
-  /** Table-accent element-lamp colour (STYLE-GUIDE §7), derived from the
-   * theme in init(). Defaults = Moondial violet for theme-less dev tables. */
-  private accentHex = "#8c6bff";
-  private accentDeepHex = "#4e37a8";
-  private accentRgb = "140, 107, 255";
+  private overlay?: Layer;
+  private ballArt?: HTMLCanvasElement;
+  private backglass?: HTMLCanvasElement;
+  private backglassPx = 0; // width it was last painted for (device px)
+  /** Table colours for the painted parts (STYLE-GUIDE §7). */
+  private palette = partPalette();
   /** Recent ball positions for the speed-scaled motion trail. */
   private trail: { x: number; y: number }[] = [];
   private lastCharge = 0;
   private strikeAt = -Infinity; // performance.now()/1000 of the last release
   private lastOx = 0; // table centering offset (device px), for panel layout
+  private hudCharW = 0; // one monospace HUD character (css px)
+  private hintLines = 0; // key hint lines at the bottom left, kept clear of the backglass
   private lastTop = 0; // device px reserved above the table (portrait DMD strip)
   private portrait = false; // portrait layout: DMD strip on top, no side panel
   // frame-time diagnostics for the HUD (worst frame + slow count, trailing 2s)
@@ -55,52 +92,83 @@ export class Renderer2D implements Renderer {
 
   init(table: TableRenderData): void {
     this.table = table;
-    if (table.theme) {
-      this.accentHex = hexColor(table.theme.accent);
-      this.accentDeepHex = hexColor(table.theme.accentDeep);
-      this.accentRgb = rgbTriplet(table.theme.accent);
-    }
+    this.palette = partPalette(table.theme);
     const split = table.artSvgText ? splitElevatedOverlay(table.artSvgText) : undefined;
     this.baseSvgText = split?.base ?? table.artSvgText;
     this.overlaySvgText = split?.overlay;
     if (table.ballSvgText) {
       // one-time: 128 px is plenty for a ball that renders at ~40–90 px
-      loadSvgAt(table.ballSvgText, 128, 128, (img) => (this.ballArt = img), "ball");
-    }
-    if (table.backglassSvgText) {
-      loadSvgAt(table.backglassSvgText, 600, 720, (img) => (this.backglass = img), "backglass");
+      loadSvgBitmap(table.ballSvgText, 128, 128, (bmp) => (this.ballArt = bmp), "ball");
     }
   }
 
+  /** Fetch and paint the backglass `px` wide, again if the panel outgrows it. */
+  private ensureBackglass(px: number): void {
+    if (!this.table.loadBackglass) return;
+    if (Math.abs(px - this.backglassPx) / px < 0.15) return;
+    this.backglassPx = px;
+    loadBackglassBitmap(this.table.loadBackglass, px, Math.round(px * 1.2), (bmp) => {
+      if (px === this.backglassPx) this.backglass = bmp;
+    });
+  }
+
   /**
-   * (Re)rasterize the playfield SVG at the current display scale. SVG images
-   * rasterize at their intrinsic size, so the master's width/height attrs
-   * are rewritten to the target pixel size before loading — that keeps the
-   * art vector-crisp at any zoom / DPR. Rebuilds only on >15% scale change.
+   * (Re)build the bitmaps at the current display scale. SVG images rasterize
+   * at their intrinsic size, so the master's width/height attrs are rewritten
+   * to the target pixel size before loading: that keeps the art vector-crisp
+   * at any zoom / DPR. Rebuilds only on a >15% scale change.
    */
-  private ensureArt(pxPerMetre: number): void {
-    if (!this.baseSvgText) return;
-    if (this.art && Math.abs(pxPerMetre - this.artScale) / pxPerMetre < 0.15) return;
-    if (this.artPendingScale === pxPerMetre) return;
+  private ensureArt(pxPerMetre: number, el: ElementsSnapshot): void {
+    if (!this.parts || Math.abs(pxPerMetre - this.partsScale) / pxPerMetre >= 0.15) {
+      this.parts = buildSprites(pxPerMetre, el, this.palette);
+      this.partsScale = pxPerMetre;
+    }
+    if (this.field && Math.abs(pxPerMetre - this.field.scale) / pxPerMetre < 0.15) return;
+    // one build at a time while the scale is close to it (window resizes)
+    if (Math.abs(pxPerMetre - this.artPendingScale) / pxPerMetre < 0.15) return;
     this.artPendingScale = pxPerMetre;
+    const build = ++this.artBuild;
     const w = Math.ceil(this.table.width * pxPerMetre);
     const h = Math.ceil(this.table.height * pxPerMetre);
-    // on failure loadSvgAt logs and artPendingScale stays set, intentionally
-    // blocking a same-scale retry loop; a zoom/resize retries at a new scale
-    loadSvgAt(
-      this.baseSvgText,
-      w,
-      h,
-      (img) => {
-        this.art = img;
-        this.artScale = pxPerMetre;
-        this.artPendingScale = 0;
-      },
-      "playfield",
-    );
-    if (this.overlaySvgText && this.overlayPendingScale !== pxPerMetre) {
-      this.overlayPendingScale = pxPerMetre;
-      loadSvgAt(this.overlaySvgText, w, h, (img) => (this.overlayArt = img), "overlay");
+    const finish = (bmp: HTMLCanvasElement): void => {
+      if (build !== this.artBuild) return;
+      bakeField(bmp.getContext("2d")!, pxPerMetre, el, this.palette);
+      this.field = { bmp, x: 0, y: 0, scale: pxPerMetre };
+      this.artPendingScale = 0;
+    };
+    // no art (dev tables), or art that failed to load: the parts still need a
+    // field to sit on. The failed scale is not retried; a resize is.
+    const plain = (): void => {
+      const bmp = document.createElement("canvas");
+      bmp.width = w;
+      bmp.height = h;
+      const g = bmp.getContext("2d")!;
+      g.fillStyle = "#1b1e2c";
+      g.fillRect(0, 0, w, h);
+      finish(bmp);
+    };
+    if (!this.baseSvgText) {
+      plain();
+      return;
+    }
+    loadSvgBitmap(this.baseSvgText, w, h, finish, "playfield", plain);
+    if (this.overlaySvgText) {
+      loadSvgBitmap(
+        this.overlaySvgText,
+        w,
+        h,
+        (full) => {
+          if (build !== this.artBuild) return;
+          const box = opaqueBounds(full, w, h);
+          if (!box) return;
+          const bmp = document.createElement("canvas");
+          bmp.width = box.w;
+          bmp.height = box.h;
+          bmp.getContext("2d")!.drawImage(full, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+          this.overlay = { bmp, x: box.x, y: box.y, scale: pxPerMetre };
+        },
+        "overlay",
+      );
     }
   }
 
@@ -176,9 +244,9 @@ export class Renderer2D implements Renderer {
 
     // Playfield art — draw only the visible slice (the table is ~1.9 screens
     // tall; blitting all of it rasterized ~45% wasted pixels every frame).
-    this.ensureArt(s); // s is device px per metre (canvas is DPR-sized)
-    if (this.art) {
-      this.drawArtSlice(this.art, camera);
+    this.ensureArt(s, snap.elements); // s is device px per metre (canvas is DPR-sized)
+    if (this.field) {
+      this.drawLayer(this.field, camera);
     } else {
       ctx.fillStyle = "#1b1e2c";
       ctx.fillRect(0, 0, this.table.width, this.table.height);
@@ -189,40 +257,20 @@ export class Renderer2D implements Renderer {
     this.drawEffects();
     this.drawPlunger(snap.plungerCharge);
 
-    // flippers
-    for (const f of snap.flippers) {
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.angle);
-      // brass ramp along the bat + rim light on the striking face (§7)
-      const dir = f.side === "left" ? 1 : -1;
-      const bat = ctx.createLinearGradient(0, 0, dir * FLIPPER.length, 0);
-      bat.addColorStop(0, "#f4d27a");
-      bat.addColorStop(0.55, "#e0b64e");
-      bat.addColorStop(1, "#9c7c2c");
-      ctx.beginPath();
-      flipperVerts(f.side).forEach((p, i) =>
-        i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y),
-      );
-      ctx.closePath();
-      ctx.fillStyle = bat;
-      ctx.fill();
-      ctx.strokeStyle = "#07080d";
-      ctx.lineWidth = 0.0025;
-      ctx.stroke();
-      // round base over the pivot, matching the physics fixture
-      ctx.beginPath();
-      ctx.arc(0, 0, FLIPPER.baseRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(dir * 0.006, -FLIPPER.baseRadius + 0.0025);
-      ctx.lineTo(dir * (FLIPPER.length - 0.005), -0.0055);
-      ctx.strokeStyle = "rgba(255, 246, 214, 0.75)";
-      ctx.lineWidth = 0.0022;
-      ctx.lineCap = "round";
-      ctx.stroke();
-      ctx.restore();
+    // flippers: shadow first, offset in table space so it stays put as the
+    // bat turns, then the painted bat
+    const parts = this.parts!;
+    for (const [set, dx, dy] of [
+      [parts.flipperShadow, 0.004, 0.0075],
+      [parts.flipper, 0, 0],
+    ] as const) {
+      for (const f of snap.flippers) {
+        ctx.save();
+        ctx.translate(f.x + dx, f.y + dy);
+        ctx.rotate(f.angle);
+        drawSprite(ctx, set[f.side], 0, 0);
+        ctx.restore();
+      }
     }
 
     // motion trail: additive ghosts, fading in above ~0.6 m/s
@@ -253,7 +301,7 @@ export class Renderer2D implements Renderer {
     // sorts into the same two passes.
     const balls = [b, ...snap.extraBalls];
     for (const eb of balls) if (eb.layer <= 0) this.drawOneBall(eb);
-    if (this.overlayArt) this.drawArtSlice(this.overlayArt, camera);
+    if (this.overlay) this.drawLayer(this.overlay, camera);
     for (const eb of balls) if (eb.layer === 1) this.drawOneBall(eb);
 
     if (snap.debugShapes) this.drawDebug(snap);
@@ -278,12 +326,10 @@ export class Renderer2D implements Renderer {
     const br = BALL_RADIUS * (1 + Math.max(0, b.h) * 8 + Math.min(0, b.h) * 4);
     ctx.save();
     ctx.globalAlpha = b.alpha * (b.layer === -1 ? 0.55 : 1);
-    if (b.h > 0.002) {
-      // shadow cast on the field below (offset toward the key light's away side)
-      ctx.beginPath();
-      ctx.ellipse(b.x + b.h * 0.5, b.y + b.h * 0.7, BALL_RADIUS * 0.9, BALL_RADIUS * 0.6, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(7, 8, 13, ${0.35 * b.alpha})`;
-      ctx.fill();
+    if (b.layer !== -1 && this.parts) {
+      // contact shadow away from the key light; height slides it out and down
+      const lift = Math.max(0, b.h);
+      drawSprite(ctx, this.parts.ballShadow, b.x + 0.0035 + lift * 0.5, b.y + 0.006 + lift * 0.7);
     }
     if (this.ballArt) {
       ctx.drawImage(this.ballArt, b.x - br, b.y - br, br * 2, br * 2);
@@ -321,19 +367,24 @@ export class Renderer2D implements Renderer {
   }
 
   /**
-   * Blit the visible slice of a full-table raster. Quantize the slice to
-   * WHOLE source pixels and derive the destination from them: browsers snap
+   * Blit the visible slice of a table layer. Quantize the slice to WHOLE
+   * source pixels and derive the destination from them: browsers snap
    * drawImage source rects to texels, so a fractionally-moving source
    * judders against the smooth transform. With integer source + matching
    * dest the mapping is constant and all scroll motion comes from the
    * transform — as smooth as a full blit.
    */
-  private drawArtSlice(img: HTMLImageElement, camera: Camera): void {
+  private drawLayer(l: Layer, camera: Camera): void {
     const pad = 0.03 + Math.abs(camera.shakeY); // slack for shake + rounding
-    const pxPerM = img.height / this.table.height;
-    const sy = Math.max(0, Math.floor((camera.y - pad) * pxPerM));
-    const sh = Math.min(img.height - sy, Math.ceil((camera.viewH + 2 * pad) * pxPerM) + 2);
-    this.ctx.drawImage(img, 0, sy, img.width, sh, 0, sy / pxPerM, this.table.width, sh / pxPerM);
+    const { bmp, scale } = l;
+    const top = Math.max(0, Math.floor((camera.y - pad) * scale) - l.y);
+    const end = Math.min(bmp.height, Math.ceil((camera.y + camera.viewH + pad) * scale) + 2 - l.y);
+    if (end <= top) return;
+    const sh = end - top;
+    this.ctx.drawImage(
+      bmp, 0, top, bmp.width, sh,
+      l.x / scale, (l.y + top) / scale, bmp.width / scale, sh / scale,
+    );
   }
 
   private effects: { kind: EffectKind; x: number; y: number; born: number }[] = [];
@@ -414,13 +465,14 @@ export class Renderer2D implements Renderer {
 
     // backglass art below the DMD when the panel is wide enough (§4.5); no room
     // for it in the portrait top strip
-    if (this.backglass && !this.portrait && wide) {
-      const bw = w;
-      const bh = bw * 1.2;
+    if (!this.portrait && wide) {
       const by = y + h + 22;
-      const avail = this.canvas.height / dpr - by - 30;
-      const scale = Math.min(1, avail / bh);
-      if (scale > 0.4) ctx.drawImage(this.backglass, x, by, bw * scale, bh * scale);
+      const avail = this.canvas.height / dpr - by - 14 - this.hintLines * 16;
+      const scale = Math.min(1, avail / (w * 1.2));
+      if (scale > 0.4) {
+        this.ensureBackglass(Math.round(w * scale * dpr));
+        if (this.backglass) ctx.drawImage(this.backglass, x, by, w * scale, w * scale * 1.2);
+      }
     }
   }
 
@@ -529,217 +581,100 @@ export class Renderer2D implements Renderer {
     this.glowQueue.length = 0;
   }
 
-  /** Placeholder element art per the style guide's materials card. */
+  /** The parts that move or light; everything else is baked into the field. */
   private drawElements(snap: WorldSnapshot): void {
     const { ctx } = this;
     const el = snap.elements;
+    const parts = this.parts!;
+    const { accentRgb, bumperRgb } = this.palette;
 
-    // rollover inserts — the art carries the unlit moon-phase inserts;
-    // the renderer only adds the lit glow (or a plain insert pre-art)
-    for (const r of el.rollovers) {
-      if (r.lit > 0) {
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, 0.011, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(140, 107, 255, ${0.4 + 0.6 * r.lit})`;
-        ctx.fill();
-        this.drawGlow(r.x, r.y, 0.026, "140, 107, 255", r.lit);
-      } else if (!this.art) {
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, 0.011, 0, Math.PI * 2);
-        ctx.fillStyle = "#2f2547";
-        ctx.fill();
-        ctx.lineWidth = 0.002;
-        ctx.strokeStyle = "#07080d";
-        ctx.stroke();
+    // insert lamps: the unlit plastic is baked; lit = the hot lens + a halo
+    const lens = (x: number, y: number, rgb: string, lit: number): void => {
+      if (lit <= 0.01) return;
+      const s = parts.lens.get(rgb);
+      if (s) {
+        ctx.globalAlpha = Math.min(1, 0.4 + 0.6 * lit);
+        drawSprite(ctx, s, x, y);
       }
-    }
-
-    // extra insert lamps (depth gauge etc.) — art carries the unlit insert;
-    // the renderer adds the lit fill + additive halo, like the rollovers
+      this.drawGlow(x, y, 0.032, rgb, lit);
+    };
+    for (const r of el.rollovers) lens(r.x, r.y, accentRgb, r.lit);
     for (const l of el.lamps) {
-      if (l.lit <= 0.01) continue;
-      ctx.beginPath();
-      ctx.arc(l.x, l.y, 0.009, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${l.rgb}, ${0.4 + 0.6 * l.lit})`;
-      ctx.fill();
-      this.drawGlow(l.x, l.y, 0.022, l.rgb, l.lit);
+      // a lamp under a magnet's brass cap is only its halo
+      const capped = el.magnets.some((m) => Math.hypot(m.x - l.x, m.y - l.y) < 0.005);
+      if (capped) this.drawGlow(l.x, l.y, 0.032, l.rgb, l.lit);
+      else lens(l.x, l.y, l.rgb, l.lit);
     }
+    ctx.globalAlpha = 1;
 
-    // spinner — bar whose projected thickness fakes rotation about the lane
-    // axis; tilt lays the bar across a diagonal lane (Night Mail's channel)
+    // spinner: the blade's projected thickness fakes rotation about the
+    // axle; tilt lays the bar across a diagonal lane (Night Mail's channel)
     const sp = el.spinner;
-    this.drawGlow(sp.x, sp.y, 0.03, "244, 210, 122", sp.spin * 0.9);
-    const thick = Math.max(0.003, 0.013 * Math.abs(Math.cos(sp.angle)));
+    this.drawGlow(sp.x, sp.y, 0.045, "244, 210, 122", sp.spin * 0.9);
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.rotate(sp.tilt ?? 0);
-    ctx.fillStyle = "#e0b64e";
-    ctx.strokeStyle = "#07080d";
-    ctx.lineWidth = 0.0015;
-    ctx.beginPath();
-    ctx.rect(-sp.halfW + 0.004, -thick / 2, sp.halfW * 2 - 0.008, thick);
-    ctx.fill();
-    ctx.stroke();
+    ctx.scale(1, Math.max(0.2, Math.abs(Math.cos(sp.angle))));
+    drawSprite(ctx, parts.spinner, 0, 0);
     ctx.restore();
 
-    // slingshots — rubber over a table-accent lamp (STYLE-GUIDE §7): the
-    // chrome-800 body rounds the physics triangle's corners (render-side
-    // only; the fixture keeps its sharp verts), a steel rim marks the
-    // striking face, and the centroid insert fires the accent on a kick
-    for (const s of el.slings) {
-      const cx = s.verts.reduce((a, p) => a + p.x, 0) / s.verts.length;
-      const cy = s.verts.reduce((a, p) => a + p.y, 0) / s.verts.length;
-      ctx.beginPath();
-      roundCorners(s.verts, 0.012).forEach((p, i) =>
-        i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y),
-      );
-      ctx.closePath();
-      ctx.fillStyle = "#23262f";
-      ctx.fill();
-      ctx.lineWidth = 0.003;
-      ctx.strokeStyle = "#07080d";
-      ctx.stroke();
-      // steel-300 rim along the striking face (apex → second vertex), ends
-      // pulled in so the line dies into the rounded corners
-      const ex = s.verts[1].x - s.verts[0].x;
-      const ey = s.verts[1].y - s.verts[0].y;
-      const elen = Math.hypot(ex, ey) || 1;
-      const inset = Math.min(0.009, elen * 0.2);
-      ctx.beginPath();
-      ctx.moveTo(s.verts[0].x + (ex / elen) * inset, s.verts[0].y + (ey / elen) * inset);
-      ctx.lineTo(s.verts[1].x - (ex / elen) * inset, s.verts[1].y - (ey / elen) * inset);
-      ctx.strokeStyle = "rgba(127, 143, 201, 0.8)";
-      ctx.lineWidth = 0.0025;
-      ctx.lineCap = "round";
-      ctx.stroke();
-      // accent lamp insert: unlit = accent at 30%, kick = full + halo (§7)
-      ctx.beginPath();
-      ctx.arc(cx, cy, 0.0095, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${this.accentRgb}, ${0.3 + 0.7 * s.flash})`;
-      ctx.fill();
-      ctx.lineWidth = 0.0015;
-      ctx.strokeStyle = "#07080d";
-      ctx.stroke();
-      this.drawGlow(cx, cy, 0.055, this.accentRgb, 0.12 + 0.88 * s.flash);
-    }
+    // slingshots: a kick lights the whole plastic from underneath
+    el.slings.forEach((s, i) => {
+      if (s.flash <= 0.01) return;
+      const lit = parts.slingLit[i];
+      ctx.globalAlpha = s.flash;
+      drawSprite(ctx, lit, 0, 0);
+      this.drawGlow(lit.x + lit.w / 2, lit.y + lit.h / 2, 0.1, accentRgb, s.flash);
+    });
 
-    // drop targets — table-accent plastic faces (STYLE-GUIDE §7) with a
-    // faint standing glow; dropped = dim outline
-    for (const t of el.targets) {
-      ctx.beginPath();
-      ctx.rect(t.x - t.hw, t.y - t.hh, t.hw * 2, t.hh * 2);
-      if (t.up) {
-        const tg = ctx.createLinearGradient(t.x - t.hw, 0, t.x + t.hw, 0);
-        tg.addColorStop(0, this.accentHex);
-        tg.addColorStop(1, this.accentDeepHex);
-        ctx.fillStyle = tg;
-        ctx.fill();
-        ctx.lineWidth = 0.002;
-        ctx.strokeStyle = "#07080d";
-        ctx.stroke();
-        this.drawGlow(t.x, t.y, Math.max(t.hw, t.hh) * 2.2, this.accentRgb, 0.16);
-      } else {
-        ctx.lineWidth = 0.0015;
-        ctx.strokeStyle = "#2c3352";
-        ctx.stroke();
-      }
-    }
+    // pop bumpers: a hit lights the cap and throws a pool on the field
+    el.bumpers.forEach((b, i) => {
+      if (b.flash <= 0.01) return;
+      ctx.globalAlpha = b.flash;
+      drawSprite(ctx, parts.bumperLit[i], b.x, b.y);
+      this.drawGlow(b.x, b.y, b.r * 3.6, bumperRgb, b.flash);
+      this.drawGlow(b.x, b.y, b.r * 2, "255, 255, 255", 0.5 * b.flash);
+    });
+    ctx.globalAlpha = 1;
 
-    // pop bumpers — chrome skirt, cyan cap, brass button (materials card)
-    for (const b of el.bumpers) {
-      ctx.lineWidth = 0.002;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = "#23262f";
-      ctx.fill();
-      ctx.strokeStyle = "#07080d";
-      ctx.stroke();
-      const capR = b.r * 0.76;
-      const cap = ctx.createRadialGradient(
-        b.x - capR * 0.35,
-        b.y - capR * 0.35,
-        capR * 0.15,
-        b.x,
-        b.y,
-        capR,
-      );
-      cap.addColorStop(0, "#52e0e8");
-      cap.addColorStop(0.6, "#2fc9d6");
-      cap.addColorStop(1, "#147986");
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, capR, 0, Math.PI * 2);
-      ctx.fillStyle = cap;
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = "#f4d27a";
-      ctx.fill();
-      // always-powered lamp: faint idle glow; hit: bright additive burst
-      this.drawGlow(b.x, b.y, b.r * 1.8, "82, 224, 232", 0.16 + 0.84 * b.flash);
-      if (b.flash > 0.01) {
-        this.drawGlow(b.x, b.y, b.r * 3.2, "255, 255, 255", 0.55 * b.flash);
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r * (1 + 0.2 * b.flash), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.35 * b.flash})`;
-        ctx.fill();
-      }
-    }
+    // drop targets: standing ones only; the empty slot is baked
+    el.targets.forEach((t, i) => {
+      if (t.up) drawSprite(ctx, parts.targetUp[i], t.x, t.y);
+    });
 
     // M12 diverters — the SOLID blade drawn as a steel gate over the art
     // (the art carries the housing; the moving blade must track physics)
     for (const dv of el.diverters) {
-      if (dv.pts.length < 2) continue;
+      if (isParkedBlade(dv.pts)) continue;
       ctx.beginPath();
       dv.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.lineCap = "round";
-      ctx.lineWidth = 0.007;
+      ctx.lineWidth = 0.009;
       ctx.strokeStyle = "#07080d";
       ctx.stroke();
-      ctx.lineWidth = 0.004;
-      ctx.strokeStyle = "#4a5680";
+      ctx.lineWidth = 0.006;
+      ctx.strokeStyle = "#7c859b";
       ctx.stroke();
-      ctx.lineWidth = 0.0015;
-      ctx.strokeStyle = "#d7dce8";
+      ctx.lineWidth = 0.002;
+      ctx.strokeStyle = "#f4f6fb";
       ctx.stroke();
     }
 
-    // M12 magnets — brass core cap (ball-touch, per the guide); armed = green
-    // signal glow, holding = hot
+    // M12 magnets: the brass cap is baked; armed = green, holding = hot
     for (const m of el.magnets) {
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, 0.007, 0, Math.PI * 2);
-      const mg = ctx.createRadialGradient(m.x - 0.002, m.y - 0.002, 0.001, m.x, m.y, 0.007);
-      mg.addColorStop(0, "#f4d27a");
-      mg.addColorStop(1, "#9c7c2c");
-      ctx.fillStyle = mg;
-      ctx.fill();
-      ctx.lineWidth = 0.0015;
-      ctx.strokeStyle = "#07080d";
-      ctx.stroke();
-      if (m.holding) this.drawGlow(m.x, m.y, 0.035, "255, 255, 255", 0.8);
-      else if (m.lit) this.drawGlow(m.x, m.y, 0.028, "57, 255, 20", 0.55);
+      if (m.holding) this.drawGlow(m.x, m.y, 0.05, "255, 255, 255", 0.8);
+      else if (m.lit) this.drawGlow(m.x, m.y, 0.036, "57, 255, 20", 0.55);
     }
 
-    // M12 discs — flush steel turntable: rim ring + rotating spoke marks
-    // (art may carry a richer face; this keeps the rotation readable)
-    for (const d of el.discs) {
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.lineWidth = 0.003;
-      ctx.strokeStyle = "#2c3352";
-      ctx.stroke();
-      ctx.lineWidth = 0.0015;
-      ctx.strokeStyle = "#7f8fc9";
-      for (let i = 0; i < 4; i++) {
-        const a = d.angle + (i * Math.PI) / 2;
-        ctx.beginPath();
-        ctx.moveTo(d.x + Math.cos(a) * d.r * 0.35, d.y + Math.sin(a) * d.r * 0.35);
-        ctx.lineTo(d.x + Math.cos(a) * d.r * 0.9, d.y + Math.sin(a) * d.r * 0.9);
-        ctx.stroke();
-      }
+    // M12 discs: rim ring + rotating spoke marks over the art's own face
+    el.discs.forEach((d, i) => {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.angle);
+      drawSprite(ctx, parts.disc[i], 0, 0);
+      ctx.restore();
       if (d.spinning) this.drawGlow(d.x, d.y, d.r * 1.3, "127, 143, 201", 0.25);
-    }
+    });
   }
 
   private drawDebug(snap: WorldSnapshot): void {
@@ -789,20 +724,26 @@ export class Renderer2D implements Renderer {
 
     ctx.font = "12px ui-monospace, monospace";
     ctx.fillStyle = "#8790b3";
+    // both stay in the void beside the table rather than run onto it: the
+    // hints wrap, the stats (the DMD sits right under them) drop their tail
+    this.hudCharW ||= ctx.measureText("M").width;
+    const chars = Math.floor((this.lastOx / dpr - 20) / this.hudCharW);
     if (snap.hudStats) {
       const speed = Math.hypot(snap.ball.vx, snap.ball.vy);
-      ctx.fillText(
-        `${snap.fps.toFixed(0)} fps · worst ${worst.toFixed(0)}ms · ${slow} slow/2s · js ${snap.jsMs.toFixed(1)}ms   ball ${speed.toFixed(2)} m/s`,
-        10,
-        18,
+      const [line] = wrapParts(
+        `${snap.fps.toFixed(0)} fps · worst ${worst.toFixed(0)}ms · ${slow} slow/2s · js ${snap.jsMs.toFixed(1)}ms · ball ${speed.toFixed(2)} m/s`,
+        chars,
       );
+      ctx.fillText(line, 10, 18);
     }
+    this.hintLines = 0;
     if (snap.hudKeys) {
-      ctx.fillText(
+      const lines = wrapParts(
         "Enter — start · Z / Shift — flippers · hold Space — plunger · arrows — nudge · Esc — settings",
-        10,
-        ch - 12,
+        chars,
       );
+      this.hintLines = lines.length;
+      lines.forEach((line, i) => ctx.fillText(line, 10, ch - 12 - (lines.length - 1 - i) * 16));
     }
 
     if (snap.dmd) {

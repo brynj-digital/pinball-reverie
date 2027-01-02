@@ -342,3 +342,27 @@ completion rate, the switchboard capture rate with CALLER lit, and the
 W-A-V-E lane feed (the full arc has no crest windows; if the lanes starve
 like Midway's and the Night Mail's did, open flank mouths using the
 proven apex-cover pattern) are this table's make-or-break numbers.
+
+## Painted playfield (2027-01-01)
+
+A red and cream lattice mast stands on the studio roof and carries the
+right-hand bumper as its beacon, throwing concentric amber, orange and
+raspberry signal rings across the sky above a lit skyline. The register is a
+late 1970s travel poster. As section 0 requires, there are no performers, no
+boom boxes and no real station marks.
+
+The phone scoop is the rotary dial of a big raspberry telephone. The
+switchboard is a wooden patch panel, the clock a panel of five hours, and
+the record deck sits in a lit studio with its tape machine and mixing desk.
+The aerial run is amber plastic between chrome wires, and the launch lane is
+an FM scale. Empty rooftop, a pool of studio light and one cat leave the
+flipper approach calm.
+
+Palette: `--paint-smallhours-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The rooftop studio from behind the ledge: a big
+vintage microphone in front, tape reels and an ON AIR sign in the lit hut, the
+cat on its roof, and the mast throwing signal rings over the city. §0 still
+applies: equipment, never performers.

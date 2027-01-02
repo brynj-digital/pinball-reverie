@@ -13,13 +13,18 @@ neon inserts on deep blue-violet fields, amber plasma score displays — but an
 original world (no DICE table themes, names, art, or music). Rules of the era,
 kept deliberately:
 
-- **Airbrush economy.** Gradients have at most 3 stops. Visible banding is
-  acceptable and authentic; dithering is optional flavor, never required.
+- **Airbrush economy.** Gradients have at most 3 stops (a painted playfield
+  or backglass may use up to 6, see §7). Visible banding is acceptable and authentic;
+  dithering is optional flavor, never required.
 - **Ink everywhere.** Every shape carries a crisp `--ink` outline. No
-  outline-less flat design, no photorealism, no soft ambient blur.
-- **Saturation lives in the accents.** Compositions are ~70% field/steel
-  darks, ~20% chrome/steel mids, ≤10% neon (`magenta / cyan / violet /
-  green / brass`). The dark field is what makes lamps read as *lit*.
+  outline-less flat design, no photorealism. Softness is painted (§7), never
+  a blur filter.
+- **Playfields and backglasses are painted and saturated (amended
+  2027-01-01).** Each is one big scene, edge to edge, in three or four rich
+  hues plus metal. It replaces the original 70% dark, 10% neon budget, which
+  left the tables looking like line art on black. The old budget still governs
+  menus and every other surface. Lamps stay readable because each sits on
+  its own dark plate, not because the whole field is dark.
 - **Could-be-real.** Every drawn element must be plausible on a physical
   machine: printed playfield art, plastic inserts, lamps, screened metal.
 
@@ -58,8 +63,13 @@ its feature color; The Sump uses the **culvert** ramp
 2026-07-17 per the table 9 brief, the only field variant that is a
 *surface of weather* rather than ground) with **storm yellow**
 (`--yellow-400/600`) as its feature color. Any new variant adds its
-tokens here first, keeps `--ink`/steel/chrome/brass unchanged, and stays
-within the §1 saturation discipline.
+tokens here first and keeps `--ink`/steel/chrome/brass unchanged.
+
+**Painted field palettes** (added 2027-01-01): since the repaint, the field
+variants above colour the walls, the 3D cabinet and the chrome around the
+table, while the printed field itself uses a wider painted palette per table.
+Those hues are listed in tokens.css as `--paint-<table>-*`. Shading steps
+between two listed hues need no token of their own; a new hue does.
 
 **Transmitter amber** (added 2026-07-16 for table 5): `--amber-400/600`,
 the fifth neon family — sodium-vapour orange-amber, claimed by Small
@@ -76,15 +86,6 @@ chase-lamp rows, platform gas lamps and lit carriage windows — tiny lit
 points, never area fills, so the §1 neon budget
 holds. It is not brass (brass stays ball-touch only) and not DMD amber
 (display glass only).
-
-**Midway runs the accent budget hot** (amended 2026-07-05, per the table 3
-brief and direction): a funfair at night is *loud* — Midnight Midway may
-push accents to ~15–20% of the composition and use the whole neon family
-at once (pennant bunting, balloons, painted gondola cars, letter-coloured
-inserts, candy stripes, `--alert-400` on beacons/barber posts). The
-discipline that survives: saturation lives in MANY SMALL SHAPES and lit
-points over the dark plum field — never large saturated area fills — so
-lamps and the ball still pop. Moondial and Tidebreaker keep the ≤10% rule.
 
 **Elevated structure may be an OPEN WIREFORM** (amended 2026-07-05, table
 3): where a glass bed would cross busy field art (Midway's coaster and
@@ -109,8 +110,9 @@ layers deep leaf (`--conservatory-500/300`, 2026-07-17, table 7), Summit
 layers moonlit granite (`--alpine-500/300`, 2026-07-17, table 8),
 Thunderhead layers storm iron (`--stratus-500/300`, 2026-07-17,
 table 9) — always
-over a 16 mm ink base with a `chrome-200`
-core, and kept DARK so the ball and lamps pop. **Elevated (layer 1)
+over a 16 mm ink base. **Rails are bevelled metal (amended 2027-01-01):** ink
+base, a deep shade, the body, a lighter mid and a 1.5 mm highlight, each
+step offset towards the key light, all derived from that table's pair. **Elevated (layer 1)
 structure reads as glass between chrome** on every table: the edge wires
 are OPAQUE bright chrome, and only the ramp BED between them — a wide
 translucent wash (~0.15) spanning the full rail-to-rail interior along
@@ -343,6 +345,20 @@ See [previews/materials.html](previews/materials.html).
   highlight offset ≈ −35% of radius in x and y. One highlight per object.
 - **Ball:** 3-stop radial chrome (`chrome-50 → chrome-400 → chrome-600`),
   center offset to the key light, plus one crisp small `chrome-50` highlight.
+- **Painted parts (added 2027-01-01):** the 2D parts are painted once per
+  display scale by `src/render/paint2d.ts`. Parts that never move are baked
+  into the playfield bitmap with their shadows; parts that move or light up
+  are ready-made sprites. **Nothing is painted per frame**: no gradients, no
+  SVG draws and no art path fills in `drawFrame`. Extra detail then costs
+  load time only. The 3D renderer wears the same bumper and sling faces and
+  the same unlit lamp lens, and leaves the painted rails and ramps
+  (`art-rails`, `art-ramp-backs`, `art-vine-ties`, `art-vinebed`, `art-bed`)
+  off its floor, because there they are solid. A new group painted for a solid
+  part joins that list (`SOLID_IN_3D` in `Renderer3D.ts`).
+- **Cast shadows (added 2027-01-01):** every wall and part throws a shadow
+  down and to the right on the field. Walls use the `art-shadows` group
+  (stacked translucent strokes, offset 5.5, 9 mm); raised ramps use
+  `art-shadows-elevated`, which falls further and softer.
 - **Flippers / kicker mechanicals (brass):** 3-stop brass ramp along the bat,
   2 mm ink outline, thin `brass-300` rim light on the striking face. Brass is
   reserved for the flippers and kicker/plunger mechanicals — slingshots and
@@ -350,14 +366,17 @@ See [previews/materials.html](previews/materials.html).
   share the flipper ramp and read as one material).
 - **Rubbers / posts:** near-black (`chrome-800`) with a `--steel-300` top rim
   arc — rubber reads by its rim, not its body.
-- **Slingshots (2026-07-16):** rubber material, not brass — `chrome-800` body
-  with the `--steel-300` rim along the striking face, corners rounded ~12 mm
-  (render-side only; physics keeps the sharp verts and the rounding stays
-  inside them). A **table-accent lamp insert** sits at the centroid: unlit =
-  accent at 30%, kick = full token + additive halo (the standard insert rule).
-- **Drop targets (2026-07-16):** table-accent plastic faces (accent-600 →
-  accent-400 ramp toward the key light) with a faint accent glow while
-  standing; dropped = the dim `steel-700` outline, unchanged.
+- **Pop bumpers (added 2027-01-01):** a faceted translucent cap with a brass
+  centre, on a chrome skirt with an ink ring. The cap pair comes from
+  `TableSpec.theme.bumper`, default `cyan-400/600`; pick a hue that stands
+  out from both the painted field and the table accent. Hit = the lit cap
+  sprite plus a light pool.
+- **Slingshots (reworked 2027-01-01):** an accent-coloured plastic with
+  chevrons, held by three screws inside a pale rubber band. The rubber
+  follows the physics outline exactly, so what the player sees is what the
+  ball hits. Kick = the whole plastic lights from underneath.
+- **Drop targets (2026-07-16):** table-accent plastic faces with a pale
+  centre stripe, standing in a baked slot; dropped = the empty slot.
 - **Table accent (2026-07-16):** each table names one neon pair as its
   element-lamp accent, carried by `TableSpec.theme` so both renderers stay in
   step — Moondial `violet-400/600`, Tidebreaker `cyan-400/600`, Midnight
@@ -375,12 +394,34 @@ See [previews/materials.html](previews/materials.html).
   never brass). Slings and drop
   targets draw their coloured light from it; new per-table element lamps
   should too before inventing a new colour.
-- **Playfield:** `field-800` base; `field-900` occlusion pooling along walls;
-  8% corner vignette; art printed *into* the field sits 10% desaturated so
-  physical parts pop above it.
-- **Inserts / lamps:** unlit = the accent at 30% over field; lit = full token
-  plus an additive halo 2× the insert diameter. Lamp states are art variants,
-  not runtime filters.
+- **Playfield (reworked 2027-01-01):** a painted scene with one strong light
+  source, a backdrop, a middle distance and a foreground. Solids have a lit
+  edge top-left, a shaded side bottom-right and an ink outline of 1.5 to
+  2.6 mm. Every shot has a bold arrow insert aimed at it, every lane lamp a
+  plate with its letter or icon, and the dead corners under the inlanes are
+  aprons. Keep the silver ball easy to see: no large pale grey, lilac or ice
+  blue areas (the lightest facet on Summit is `#69b2dc`), no ball-sized steel
+  discs, and nothing busy directly in front of the flippers.
+- **No filters, masks or text in playfield masters (2027-01-01).** SVG filters
+  cost about 200 ms on every load and Safari handles them poorly. Glow is a
+  radial gradient or stacked translucent strokes. Airbrushed cloud is at most
+  two small embedded WebP noise images (128 px wide or less). Lettering is
+  outlined from an openly licensed face. A master stays under 170 KB, or
+  60 KB gzipped, because its table downloads it at boot.
+- **Inserts / lamps:** a domed lens on a dark bezel. Unlit = the accent,
+  dimmed; lit = full token plus an additive halo. Lamp states are art
+  variants, not runtime filters. **Placement (2027-01-01):** a lamp and its
+  painted ring share one centre, stand clear of every wall, and never sit
+  bare in a ball's path, where a lit white lens passes for a second ball.
+- **Lettering on the field (2027-01-01):** anything the player acts on is at
+  least 12 mm tall, turned to run up a narrow lane if that is what it takes.
+  At 390 px wide a phone shows 12 mm as about 8 px; below that it is texture.
+- **Backglass (reworked 2027-01-01):** one dramatic moment from one viewpoint,
+  in the palette and typeface of its own playfield but never a crop of it. The
+  focal point is in the upper two thirds, the title in the lower third and
+  readable with the picture 200 px wide. Master 300×360, full bleed, with a
+  thin printed border. The playfield's ban on filters, masks and text applies.
+  A master stays under 56 KB, or 20 KB gzipped.
 
 ## 8. Layout (plan §4.5)
 
@@ -450,7 +491,10 @@ See [previews/layouts.html](previews/layouts.html).
 Before any asset ships into the game:
 
 1. Colors are tokens from §2 — no new hexes without amending this guide.
-2. Drawn at master scale (§3), ink-outlined, ≤3-stop gradients.
+   Painted playfields and backglasses: every hue is a `--paint-<table>-*`
+   token, or a shade of one or between two of them.
+2. Drawn at master scale (§3), ink-outlined, ≤3-stop gradients (≤6 on a
+   painted playfield or backglass).
 3. Key light from top-left (§7).
 4. Playfield elements: collision/sensor/anchor layers named per §4 and
    verified against the in-game debug overlay.

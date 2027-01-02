@@ -343,7 +343,8 @@ Two *proposed* amendments, to be authored in Claude Design and added to
    only), not DMD amber (display-only). This is the token that makes the
    table read as a funfair.
 
-**On "lots of bright neon":** the §1 saturation discipline (≤10% neon)
+**On "lots of bright neon"** (superseded for the playfield on 2027-01-01, see
+the last section)**:** the §1 saturation discipline (≤10% neon)
 holds — the park reads bright *because* the field stays dark. Brightness
 comes from **many small lit points** — bulb strings tracing every ride
 silhouette, chase lamps, insert halos — not from saturated area fills.
@@ -409,3 +410,29 @@ logo/backglass → `src/game/midway.ts` + `src/table/defs/midway.ts`.
 Simcheck + soak after every playfield-SVG edit, as always — the chicken
 exit's subway-to-plunger return is a new path shape both scripts must see
 as legal (a ball re-entering the queue is not a trap and not OOB).
+
+## Painted playfield (2027-01-01)
+
+A huge lit ferris wheel turns behind the coaster, its hub built round the
+five live gondola lamps, while a rim-lit crowd watches from behind the
+wordmark. Big top, helter skelter and stalls fill the middle distance and
+fireworks burst over the arch. It stays a night scene seen from the gate,
+theatrical rather than cartoon, as section 0 requires.
+
+Four of the five bumpers sit in painted dodgem cars on a teal steel arena.
+The fifth is under the coaster plastic, so it has no car. The striker ramp
+carries the ride's name and no grades, because the game grades the speed of
+the swing and not the distance climbed. The coaster is tangerine tube rail
+on sleepers. The Ghost Train alone uses ghost green. The accent budget rule
+in STYLE-GUIDE §2 no longer limits this field: the whole fair is saturated,
+and the lamps read because each has a dark socket.
+
+Palette: `--paint-midway-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** A coaster train coming over its crest towards the
+viewer with arms-up riders in silhouette, the big wheel, big top and fireworks
+behind and below. It stays a night scene, as section 0 requires. The coaster
+machines section 0 names are the nearest neighbours here, so keep the car our
+own design and the riders as silhouettes.
