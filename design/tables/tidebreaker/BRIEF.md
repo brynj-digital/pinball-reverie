@@ -239,7 +239,7 @@ curtain's far side.
 
 ## 6. Audio direction
 
-ChipMusic brief: sparse low-tempo bassline around a sonar-ping motif (one
+Original brief: sparse low-tempo bassline around a sonar-ping motif (one
 high square-wave blip, long delay); density/tempo layer up as the depth
 gauge advances. LEVIATHAN drops the melody: sub-bass + the ping at half
 speed. SFX: bumpers = pings at different pitches, spinner = ratcheting

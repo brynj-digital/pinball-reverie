@@ -336,7 +336,7 @@ to the figures for the coupling.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~132 BPM, driving 12/8** — wheel-clack ostinato bass
+Original brief: **~132 BPM, driving 12/8** — wheel-clack ostinato bass
 (the rhythm IS the train), a lonely two-note whistle motif (bent square
 lead) over it. A rhythmic density layer per timetable station, so the
 train audibly gathers speed as the night goes on; DEPARTURE adds the full

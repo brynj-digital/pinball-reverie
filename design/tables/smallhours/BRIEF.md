@@ -287,7 +287,7 @@ the jackpot and its bonus as one figure, the sum that was paid.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~100 BPM, swung** — the lineup's first shuffle
+Original brief: **~100 BPM, swung** — the lineup's first shuffle
 (`swing` per section; Night Mail runs straight time, this table leans
 back). "The Small Hours": a walking bounce bass under a smoky pulse lead
 with late phrase entries; the chorus (the show in full flight) tightens

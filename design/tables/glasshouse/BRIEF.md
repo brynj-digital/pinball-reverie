@@ -239,7 +239,7 @@ circle the seconds, and in the century the flower turns behind them.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~116 BPM in 3/4** — the lineup's first waltz:
+Original brief: **~116 BPM in 3/4** — the lineup's first waltz:
 "Nocturne for the Night Shift". A music-box lead (short decay, high
 register) over a soft pulsing bass in slow triple time; the chorus adds
 a counter-melody like a second moth; the breather is condensation —

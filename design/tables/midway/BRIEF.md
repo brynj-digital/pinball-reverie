@@ -376,7 +376,7 @@ SOON and still paid as FAIR. The bar beneath burns down to the end of the swing.
 
 ## 6. Audio direction
 
-ChipMusic brief: **upbeat and major-key, ~160 BPM** — the fastest theme in
+Original brief: **upbeat and major-key, ~160 BPM** — the fastest theme in
 the lineup. Fairground organ voice (square waves with vibrato) over an
 oom-pah bass, calliope arpeggio runs in the middle eight; a layer of
 melodic density is added per ride-pass punch, so the park gets louder as

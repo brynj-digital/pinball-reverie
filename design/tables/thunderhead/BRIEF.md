@@ -287,12 +287,22 @@ island town.
 The storm route is numbered 1 to 4 on the field: cells, spine, circuit,
 nacelle. The spine is yellow storm glass between copper rails, the nacelle
 is a pod round the scoop, and the ballast targets each have a plain sandbag:
-numbers belong to the storm route alone. Barometer and compass dials sit
+the only numbers on the field are the route's 1 to 4 and the ship's own 09.
+Barometer and compass dials sit
 outside the arch, with a barograph strip at the drain.
 
 Palette: `--paint-thunderhead-*` in `design/tokens.css`. Geometry is untouched: every
 collision, sensor, anchor and height profile element is identical to the
 previous master.
+
+**Ship's number (2027-01-02):** the airship carries 09 on her hull, on the
+playfield and the backglass alike, in the block figures she wears on the
+display. It is drawn over the hull's own curve, without a ring; on the
+playfield it slopes forward a little, or the slant of the hull turns the 0
+into a D. It replaces a
+lightning bolt in a ring, which was too close to a well known comic book
+emblem; the STORM WATCH badge has the number between its wings for the same
+reason. Keep bolts to the weather, the gauges and the STATIC plate.
 
 **Backglass (2027-01-01):** The airship from below in three-quarter view as a
 forked bolt runs along its lightning rod, its searchlight on the little lit

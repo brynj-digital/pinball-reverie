@@ -234,7 +234,7 @@ Awards due at the same moment play one after the other.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~76 BPM, straight, wide** — the lineup's slowest and
+Original brief: **~76 BPM, straight, wide** — the lineup's slowest and
 most open song: "Thin Air". Long pedal bass notes, a lead that moves in
 whole phrases with real silence between them, fifths and fourths (cold
 intervals); the chorus is the cable car moving — a steady climbing

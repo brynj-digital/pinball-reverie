@@ -239,7 +239,7 @@ The panel has one colour, so its words say SAFE and never green.
 
 ## 6. Audio direction
 
-ChipMusic brief: **~92 BPM, straight time, dub-spaced** — the lineup's
+Original brief: **~92 BPM, straight time, dub-spaced** — the lineup's
 most reverberant song (long echo on the lead, huge gaps): "Under the
 City". A deep pulse bass like distant pumps, a sparse lead that answers
 itself in echo; the chorus doubles the pulse when the floodgate opens;
