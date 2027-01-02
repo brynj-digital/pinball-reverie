@@ -26,7 +26,7 @@ import { Spinner } from "../src/entities/Spinner";
 import { Subway } from "../src/entities/Subway";
 import { Scoring } from "../src/game/Scoring";
 import type { TableLogic } from "../src/game/TableLogic";
-import { contactApplies, sensorApplies } from "../src/table/Surfaces";
+import { ballsMeet, contactApplies, sensorApplies } from "../src/table/Surfaces";
 import { onPlayfieldSide, type Pt, type TableGeometry } from "../src/table/geometry";
 import type { TableId, TableSpec } from "../src/table/specs";
 import { DEFAULT_TUNING } from "../src/tuning";
@@ -75,8 +75,11 @@ export function buildMachine(g: TableGeometry, svg: string) {
   /** The ball an event is about; one that names none was made up by a test,
    * and means the first. Undefined once that ball has been removed. */
   const ballOf = (id?: number): Ball | undefined => (id === undefined ? ball : byId.get(id));
-  pw.setZGate((tag, x, y, ballTag) =>
-    contactApplies(tag, table.surfaces, x, y, (ballOf(ballTag?.ballId) ?? ball).height.z));
+  pw.setZGate((tag, x, y, ballTag) => {
+    const { height } = ballOf(ballTag?.ballId) ?? ball;
+    if (tag.kind === "ball") return ballsMeet(height, (ballOf(tag.ballId) ?? ball).height);
+    return contactApplies(tag, table.surfaces, x, y, height.z);
+  });
 
   const bat = (side: "left" | "right", at: Pt, far = false) => new Flipper(pw.world, table.body, side, t, at, undefined, far);
   const flippers = [bat("left", g.flippers.left), bat("right", g.flippers.right)];
@@ -187,6 +190,7 @@ export function buildRig(spec: TableSpec, opts: RigOptions = {}) {
     scoring,
     sfx: () => {},
     saverActive: () => opts.saverActive?.() ?? false,
+    liveBalls: () => m.balls.length,
     shake: () => {},
     push: () => {},
     scene: () => ({ update: () => true }),

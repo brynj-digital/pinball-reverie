@@ -73,7 +73,9 @@ for (const tableId of tables) {
         // main-flipper press edge drives lane change, as in Game
         if (pressed[i] && i < 2) logic.onFlipper?.(i === 0 ? "left" : "right");
       }
-      flippers[i].update(pressed[i], t);
+      // a third bat on a main button goes where that button goes
+      const shared = i === 2 && g.flippers.upper?.button;
+      flippers[i].update(pressed[shared ? (shared === "left" ? 0 : 1) : i], t);
     }
 
     // relaunch from the lane whenever the ball settles there

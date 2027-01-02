@@ -1,10 +1,11 @@
-import type { Compiled, MusicState, Song } from "./notation";
+import type { Compiled, MusicState, NoteCall, Song, TuneNote, Voice } from "./notation";
 import type { Order, Product } from "./prepare";
 import { Rolling } from "./Rolling";
 import { Sampler } from "./Sampler";
 import { Sequencer, type Score } from "./Sequencer";
 import { DEFAULTS, type Layer, type Palette, type SfxDef, type SfxName, type SfxOpts } from "./sfx";
 import { degree } from "./theory";
+import { askedFor, registerOf } from "./voices";
 
 export type { SfxName, SfxOpts } from "./sfx";
 
@@ -18,6 +19,7 @@ export interface TableSound {
 export interface MusicSource {
   musicState?(): "main" | "mode" | "multiball" | "wizard";
   intensity?(): number;
+  awake?(part: string): boolean;
   modeRemaining?(): number;
   musicBend?(): number;
 }
@@ -39,6 +41,10 @@ const VARY = 25;
 /** Places across the table that effects are panned to, and how far out. */
 const PLACES = 9;
 const SPREAD = 0.65;
+/** A note struck at once (see `note`): what makes it as loud on the effects
+ * bus as one in the music, at the default volumes, and its length. */
+const STRIKE_TRIM = 0.6;
+const STRIKE_S = 0.16;
 /** An effect asked for while the clock is still starting plays if it is
  * younger than this (ms) when it does. */
 const STALE_MS = 250;
@@ -101,7 +107,7 @@ export class AudioEngine {
   private titlePlayed = false;
   private hidden = false;
   private early: { name: SfxName; o: SfxOpts; at: number }[] = [];
-  private faulty = new Set<string>();
+  protected faulty = new Set<string>();
   private dice = 1;
 
   constructor() {
@@ -256,7 +262,8 @@ export class AudioEngine {
       rolls.gain.value = ROLL_TRIM;
       rolls.connect(sfxGain);
       this.rolling = new Rolling(ctx, rolls, sampler);
-      this.music = new Sequencer(ctx, { music: duckGain, sting: stingGain }, sampler, sound.song, {
+      const out = { music: duckGain, sting: stingGain, fault: (what: string, e: unknown) => this.fault(what, e) };
+      this.music = new Sequencer(ctx, out, sampler, sound.song, {
         sections: this.sections,
         fill: this.sections.get("(fill)")!,
         room,
@@ -343,7 +350,72 @@ export class AudioEngine {
     if (!tilted && mode !== "main" && left !== this.lastTick && left > 0 && left <= 5) this.sfx("tick");
     this.lastTick = left;
     music.intensity = logic.intensity?.() ?? 0;
+    music.awake = logic.awake ? (part) => logic.awake!(part) : undefined;
     if (logic.musicBend) music.setBend(logic.musicBend(), now);
+  }
+
+  /**
+   * A note from the table's rules (`ctx.note`), for one of its song's voices.
+   * The music plays it at the next point of the beat; what has to sound at
+   * once sounds here, as an effect: a quiet strike ahead of a long wait, or
+   * the whole note when the music is off.
+   */
+  note({ voice, degree: step, x, v = 0.7 }: NoteCall): void {
+    const { sound, ctx, music } = this;
+    if (!sound || !ctx || this.hidden || !this.running() || this.faulty.has("notes")) return;
+    try {
+      const def = this.voice(voice);
+      if (!def) return;
+      if (!Number.isFinite(step)) {
+        if (!this.faulty.has("a step")) this.fault("a step", `${voice} cannot play ${step}`);
+        return;
+      }
+      const now = this.now();
+      const level = 0.5 + 0.5 * Math.min(1, Math.max(0, v));
+      const side = x === undefined ? 0 : Math.min(1, Math.max(-1, (2 * x) / this.width - 1));
+      const heard = this.musicVol > 0 && !this.faulty.has("music") ? music : undefined;
+      if (!heard) return this.strike(def, askedFor(sound.song, registerOf(sound.song, def), step), level, x);
+      const { n, v: loud } = heard.note(voice, step, level, side, now);
+      if (loud) this.strike(def, n, loud, x);
+    } catch (e) {
+      this.fault("notes", e);
+    }
+  }
+
+  private voice(name: string): Voice | undefined {
+    const voice = this.sound?.song.voices?.[name];
+    if (!voice && !this.faulty.has(`voice ${name}`)) this.fault(`voice ${name}`, "no such voice");
+    return voice;
+  }
+
+  /** Sound a voice at once, as an effect. */
+  protected strike({ i, v }: Voice, n: number, level: number, x?: number): void {
+    const { song } = this.sound!;
+    const l: Layer = { i, v: level * v * (song.gain ?? 1) * STRIKE_TRIM, d: STRIKE_S };
+    this.layer(l, this.place(false, x), this.now(), 1, 0, song, 0, undefined, n);
+  }
+
+  /** Play a recorded tune in time over the music (`ctx.perform`). */
+  perform(tune: readonly TuneNote[], voice: string): void {
+    if (!this.music || this.faulty.has("notes") || this.faulty.has("music")) return;
+    try {
+      if (this.voice(voice)) this.music.perform(tune, voice, this.now());
+    } catch (e) {
+      this.fault("notes", e);
+    }
+  }
+
+  /** Where the music is within the beat, 0 to 1; undefined while there is none
+   * to be heard. */
+  beat(): number | undefined {
+    if (!this.ctx || !this.music || !this.musicVol || this.faulty.has("music") || !this.running()) return undefined;
+    return this.music.beat(this.now());
+  }
+
+  /** Sixteenths into the tune being performed, if one is. */
+  tuneAt(): number | undefined {
+    if (!this.ctx || !this.music || !this.musicVol || this.faulty.has("music") || !this.running()) return undefined;
+    return this.music.tuneAt(this.now());
   }
 
   /** The ball under the camera: speed in m/s, 0 when held or out of play. */
@@ -465,18 +537,19 @@ export class AudioEngine {
 
   private layer(
     l: Layer,
-    head: GainNode,
+    head: AudioNode,
     now: number,
     detune: number,
     take: number,
     song: Song,
     lift: number,
     tones: number[] | undefined,
+    exact?: number,
   ): void {
     const ctx = this.ctx!;
     const inst = this.sampler?.bank[l.i];
     if (!inst) return;
-    let note = 60;
+    let note = exact ?? 60;
     if (!inst.foley && l.deg !== undefined) {
       note = degree(song, l.deg + lift);
       if (tones) note = nearest(note, tones);

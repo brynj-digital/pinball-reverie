@@ -46,7 +46,7 @@ import { buildTableFromSvg, type DevTable } from "../table/DevTable";
 import ballSvgRaw from "../../design/ball.svg?raw";
 import type { TableSpec } from "../table/specs";
 import { loadBackglass, loadDmdBook } from "../table/assets";
-import { contactApplies, sensorApplies } from "../table/Surfaces";
+import { ballsMeet, contactApplies, sensorApplies } from "../table/Surfaces";
 import type {
   PartSnapshot,
   RenderMode,
@@ -428,6 +428,10 @@ export class Game {
       scoring: this.scoring,
       // a tilted machine plays dead, whatever the ball still rolls over
       sfx: (name, o) => void (this.tilted || this.audio.sfx(name, o)),
+      note: (n) => void (this.tilted || this.audio.note(n)),
+      perform: (tune, voice) => void (this.tilted || this.audio.perform(tune, voice)),
+      beat: () => (this.tilted ? undefined : this.audio.beat()),
+      tuneAt: () => (this.tilted ? undefined : this.audio.tuneAt()),
       shake: (mag) => this.camera.shake(mag),
       push: (scene, prio) => this.dmdQueue.push(scene, prio),
       scene: (key, text) => this.scenes.scene(key, text),
@@ -450,6 +454,7 @@ export class Game {
             delay: 0.15 + i * 0.5,
           });
       },
+      liveBalls: () => 1 + this.extraBalls.length + this.spawnQueue.length,
       saverActive: () =>
         this.phase === "play" &&
         this.ballStarted &&
@@ -535,7 +540,7 @@ export class Game {
     this.touch = new TouchControls(
       this.input,
       canvas.parentElement ?? document.body,
-      spec.geometry.flippers.upper != null,
+      spec.geometry.flippers.upper != null && !spec.geometry.flippers.upper.button,
       this.haptics,
       spec.geometry.table.plungerSide ?? "right",
     );
@@ -969,12 +974,13 @@ export class Game {
     const flippersLive = !this.tilted && this.phase !== "initials" && !browsing;
     const flipL = flippersLive && (s.left || tapL);
     const flipR = flippersLive && (s.right || tapR);
-    const flipU = flippersLive && (s.upper || tapU);
+    const shared = this.spec.geometry.flippers.upper?.button;
+    const flipU = shared ? (shared === "left" ? flipL : flipR) : flippersLive && (s.upper || tapU);
     // the pair the ball can be on right now
     const pair = this.physics.gravityScale < 0 && this.farFlippers.length ? this.farFlippers : this.flippers;
     if (flipL !== this.prevFlip.left) this.flipperSound(flipL, pair[0]);
     if (flipR !== this.prevFlip.right) this.flipperSound(flipR, pair[1]);
-    if (this.upperFlipper && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
+    if (this.upperFlipper && !shared && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
     // lane change (flippersLive already excludes tilt): main flippers only —
     // the upper defaults to sharing the right keys, so it must not re-fire
     if (this.phase === "play") {
@@ -1031,7 +1037,8 @@ export class Game {
     // M12 multiball: serve queued extra balls (staggered releases)
     if (this.spawnQueue.length && this.phase === "play") {
       for (const q of this.spawnQueue) q.delay -= dt;
-      while (this.spawnQueue.length && this.spawnQueue[0].delay <= 0)
+      // never one ball inside another: the next waits until its place is free
+      while (this.spawnQueue.length && this.spawnQueue[0].delay <= 0 && this.isFree(this.spawnQueue[0].at))
         this.spawnExtra(this.spawnQueue.shift()!);
     }
     const live = this.liveBalls();
@@ -1050,7 +1057,8 @@ export class Game {
       d.update(dt);
     }
     for (const b of this.belts) b.speed = this.logic.beltSpeed?.(b.def.id) ?? 0;
-    this.scenery?.update(dt, this.logic.scene?.(), live);
+    // a ball in a scoop or a subway is in nobody's way
+    this.scenery?.update(dt, this.logic.scene?.(), live.filter((b) => !b.height.transiting && !this.kickers.some((k) => k.holds(b))));
     for (const dv of this.diverters) {
       const was = dv.blade;
       dv.setBlade(this.logic.diverterBlade?.(dv.def.id) ?? dv.def.initial, live);
@@ -1330,6 +1338,14 @@ export class Game {
       this.lifts.some((l) => l.carries(b)) ||
       this.magnets.some((m) => m.holds(b))
     );
+  }
+
+  /** Is there room for a ball here? */
+  private isFree(at: { x: number; y: number }): boolean {
+    return this.liveBalls().every((b) => {
+      const p = b.body.getPosition();
+      return Math.hypot(p.x - at.x, p.y - at.y) > 2 * BALL_RADIUS + 0.002;
+    });
   }
 
   /** Serve one multiball extra (from TableLogicCtx.addBalls, staggered). */

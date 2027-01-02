@@ -649,6 +649,30 @@ shared defaults in `src/audio/sfx.ts` and one palette a table in
   tempo and hand it back, so they set no bpm. `lost`, `bonus` and `start` end
   it and lead into another state, so they set one. Write music only for
   states and stingers the table's rules can reach; `songcheck` refuses the rest.
+- **Notes played by the ball.** A song may declare `voices`: an instrument, a
+  register (`low` to `high`, two octaves is a good size), level, pan and sends,
+  and if need be a `grid` in steps. The rules then call `ctx.note` with a step
+  of the scale and never with a pitch or a moment. The note lands on the next
+  half beat (between two of them while play is busy), on a strong beat as a tone
+  of the chord and elsewhere as one of its scale, and never a semitone from
+  anything sounding, in any octave. After a wait of more than a tenth of a
+  second a quiet strike of the same note answers the ball at once. Ten hits in
+  half a second become a run that is over within half a second of the last.
+- **Leave the voices room.** Put them above or below the song's own tune, level
+  with it or just under. Elements that play notes need effects without a pitch
+  of their own (the defaults for bumpers, slings, targets and rollovers have
+  one), or every hit is heard twice.
+- **A tune played back** (`ctx.perform`) belongs to the state it is asked for
+  with, is heard alone the first time round and with its octave after that. Name
+  the song's own tune in the voice's `rests`, so that only one is playing.
+  Regular rhythms and steps that move in one direction stay recognisable
+  through changes of chord; wide zigzags do not.
+- **Voices are checked by playing them.** `npm run songcheck` sends simulated
+  balls and tunes through every state for a minute each and fails on a note out
+  of time, off the chord on a strong beat, or rubbing for longer than it takes
+  to let go; only a tune may brush past such a tone, between beats. It finds a
+  voice in the rules by its literal name (`voice: "bells"`, `perform(tune,
+  "bells")`, or a list called `..._VOICES`). `npm run render-audio <table> <dir> notes` renders the same play.
 - **IP.** No melody, riff or sound taken or paraphrased from a game, film or
   recording, the classic pinball games above all; section 0 of each BRIEF says
   what its table must not resemble.

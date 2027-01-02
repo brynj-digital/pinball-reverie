@@ -3,6 +3,7 @@ import { compile, type Compiled, type MusicState, type Note, type Song } from ".
 import type { Layer, SfxDef } from "./sfx";
 import { noise, seed, type Sample } from "./synth";
 import { degree, zoneFor } from "./theory";
+import { octaveOf, registerOf } from "./voices";
 
 /**
  * Everything that has to be worked out before a table can be heard: its
@@ -75,6 +76,12 @@ export function* prepare({ song, effects }: Order): Generator<Product> {
   }
   yield { kind: "section", name: FILL, section: fill(song) };
   for (const t of Object.keys(song.fill)) want(song.tracks[t].i, song.tracks[t].n ?? 60);
+  // a voice may be asked for any note of its register, and for its octave when
+  // it plays a tune back
+  for (const v of Object.values(song.voices ?? {})) {
+    const { low, high } = registerOf(song, v);
+    for (let n = low; n <= high; n++) for (const k of [n, octaveOf(BANK[v.i], n) ?? n]) want(v.i, k);
+  }
   yield { kind: "room", rate: ROOM_RATE, data: room(song.reverb.secs, song.reverb.tone) };
   for (const [key, make] of jobs) yield { kind: "sample", key, sample: make() };
 }

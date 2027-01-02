@@ -86,8 +86,12 @@ scripts.
   scale; `voice` is one of the table's `voices`, declared with its song.
 - `TableLogicCtx.perform?(tune: readonly TuneNote[], voice: string): void`
   plays a recorded tune in time over the current music, looping until the
-  state changes. `TuneNote` is `{ step: number; degree: number }`.
-- `TableLogicCtx.beat?(): number`: where the music is within the beat, 0 to 1.
+  state changes. `TuneNote` is `{ step: number; degree: number }`, `step` in
+  sixteenths, at most eight bars. Asked for in the same breath as a new state
+  it belongs to that state and starts with it; otherwise on the next bar.
+- `TableLogicCtx.beat?(): number | undefined`: where the music is within the
+  beat, 0 to 1, and undefined when there is none to be heard (volume at 0
+  included), so keep a clock of your own to fall back on.
   The simulators have none of the three, so rules must never depend on them to
   make progress.
 

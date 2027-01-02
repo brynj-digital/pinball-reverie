@@ -300,7 +300,7 @@ function reachable(m: Machine, solids: Solid[]): CellMap {
  * the other? What the engine waits for does not count. */
 function survives(m: Machine, from: Full, to: Full, x: number, y: number): boolean {
   for (const { id, keepClear: box } of m.g.diverters ?? [])
-    if (box && from.blades[id] !== to.blades[id] && Math.abs(x - box.x) <= box.hw && Math.abs(y - box.y) <= box.hh) return false;
+    if (box && from.blades[id] !== to.blades[id] && (box.blade ?? to.blades[id]) === to.blades[id] && Math.abs(x - box.x) <= box.hw && Math.abs(y - box.y) <= box.hh) return false;
   return (
     from.scene === to.scene ||
     !standing(m).some((s) => s.set && surfaceHeightNear(s, x, y, BALL_RADIUS) !== null)

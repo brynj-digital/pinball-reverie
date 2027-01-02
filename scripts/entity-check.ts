@@ -674,6 +674,19 @@ const mm = (v: number) => `${(v * 1000).toFixed(0)}`;
   rig.place(0.15, 0.3);
   rig.run(0.05);
   check("diverter: waits for its keepClear box to empty", waited === "open" && bottom.blade === "shut");
+  // a box that guards one blade holds up nothing else: the cap comes off over
+  // a ball that lies where it would be shut in
+  const guard = bottom.def.keepClear!;
+  guard.blade = "shut";
+  rig.ask.diverterBlade = () => "open";
+  rig.place(0.15, 0.48);
+  rig.run(0.05);
+  const off: string = bottom.blade;
+  rig.ask.diverterBlade = () => "shut";
+  rig.place(0.15, 0.48);
+  rig.run(0.05);
+  check("diverter: a keepClear box with a blade guards that one only", off === "open" && bottom.blade === "open");
+  delete guard.blade;
   // clear of blade and box when asked, past both one step later: 5 m/s is
   // 42 mm a step, and the blade must not shut behind the ball
   let caught = 0;

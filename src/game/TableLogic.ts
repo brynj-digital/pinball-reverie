@@ -1,6 +1,7 @@
 import type { EventBus } from "../core/EventBus";
 import type { Scoring } from "./Scoring";
 import type { SfxName, SfxOpts } from "../audio/sfx";
+import type { NoteCall, TuneNote } from "../audio/notation";
 import type { DmdScene } from "../render/dmd/DmdScene";
 import type { DmdMode, SceneText } from "../render/dmd/book";
 
@@ -62,6 +63,33 @@ export interface TableLogicCtx {
    * provide a stand-in window so saver-gated geometry gets soak coverage.
    */
   saverActive?: () => boolean;
+  /** Balls in play, with those asked for and not yet served; parked ones do
+   * not count. The rules hear nothing when an extra ball drains, so a
+   * multiball ends by asking. Absent: one. */
+  liveBalls?: () => number;
+  /**
+   * Play a note on one of the song's `voices`: `degree` counts up the scale.
+   * It sounds on the next half beat (or what the voice's `grid` says), moved
+   * to a pitch that agrees with the music there, so any shot at any time is in
+   * tune; notes asked for in one frame sound together. Write the voice's name
+   * as a literal after `voice:`, or in an array whose name ends in _VOICES:
+   * songcheck reads both. The sims have none of these three, and a player may
+   * have no sound: rules must never wait for them.
+   */
+  note?: (n: NoteCall) => void;
+  /**
+   * Play a tune back in time over the music, from the next bar, again and
+   * again until the music's state changes. Asked for as a mode begins, it
+   * starts with that mode's music. Steps are sixteenths; at most eight bars.
+   * Asked for again while it plays, the notes change and it keeps its place;
+   * an empty tune stops it.
+   */
+  perform?: (tune: readonly TuneNote[], voice: string) => void;
+  /** Where the music is within the beat, 0 to 1. Undefined without music, so
+   * keep a clock of your own to fall back on. */
+  beat?: () => number | undefined;
+  /** Sixteenths into the tune `perform` is playing. Undefined when none is. */
+  tuneAt?: () => number | undefined;
 }
 
 /** What the music can be asked for during play (src/audio/notation.ts). */
@@ -198,6 +226,9 @@ export interface TableLogic {
   musicState?(): MusicState;
   /** Progress toward the wizard mode, 0 to 1: layers join the main tune. */
   intensity?(): number;
+  /** Has this part of the band joined in? Asked for every track of main that
+   * names a `part`; the names are the song's. */
+  awake?(part: string): boolean;
   /** Seconds left of a timed mode: the last five tick. 0 when untimed. */
   modeRemaining?(): number;
   /** Detunes the music, in cents (Small Hours' record deck). */
