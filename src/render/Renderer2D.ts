@@ -426,7 +426,7 @@ export class Renderer2D implements Renderer {
    * the void left of the table if it's wide enough, else a compact strip under
    * the fps readout, with backglass below. Steel bezel + chrome top rim.
    */
-  private drawDmdPanel(dmd: HTMLCanvasElement): void {
+  private drawDmdPanel(dmd: HTMLCanvasElement, fitDmd: WorldSnapshot["fitDmd"]): void {
     const { ctx } = this;
     const dpr = this.dprEff;
     const inset = 12;
@@ -461,7 +461,10 @@ export class Renderer2D implements Renderer {
     ctx.moveTo(x - 4, y - 8);
     ctx.lineTo(x + w + 4, y - 8);
     ctx.stroke();
-    ctx.drawImage(dmd, x, y, w, h);
+    // on whole device pixels, where a canvas of the right size is a plain copy
+    const pw = Math.round(w * dpr);
+    fitDmd?.(pw);
+    ctx.drawImage(dmd, Math.round(x * dpr) / dpr, Math.round(y * dpr) / dpr, pw / dpr, Math.round(pw / 4) / dpr);
 
     // backglass art below the DMD when the panel is wide enough (§4.5); no room
     // for it in the portrait top strip
@@ -747,7 +750,7 @@ export class Renderer2D implements Renderer {
     }
 
     if (snap.dmd) {
-      this.drawDmdPanel(snap.dmd);
+      this.drawDmdPanel(snap.dmd, snap.fitDmd);
     } else {
       // pre-DMD fallback: plain score text
       ctx.font = "16px ui-monospace, monospace";

@@ -1,7 +1,7 @@
 import { loadBackglassBitmap } from "../render/svgImage";
 import { fmtScore } from "../render/dmd/DmdScene";
 import { HighScores } from "../game/HighScores";
-import { TABLE_ORDER, TABLE_SPECS, type TableId } from "../table/specs";
+import { CATALOGUE, TABLE_ORDER, type TableId } from "../table/catalogue";
 import { loadBackglass } from "../table/assets";
 import { touchAvailable } from "./TouchControls";
 
@@ -37,7 +37,7 @@ export class TableSelect {
     private current: TableId,
     private onPlay: () => void,
     private onSwitch: (id: TableId) => void,
-    private sfx: (name: "rollover" | "target") => void,
+    private sfx: (name: "menuMove" | "menuConfirm") => void,
   ) {
     this.focused = current;
     this.root = document.createElement("div");
@@ -53,7 +53,7 @@ export class TableSelect {
     this.root.appendChild(row);
 
     for (const id of TABLE_ORDER) {
-      const spec = TABLE_SPECS[id];
+      const entry = CATALOGUE[id];
       const card = document.createElement("div");
       card.className = "tablesel-card";
 
@@ -63,13 +63,13 @@ export class TableSelect {
 
       const name = document.createElement("div");
       name.className = "tablesel-name";
-      name.textContent = spec.name;
+      name.textContent = entry.name;
       const tag = document.createElement("div");
       tag.className = "tablesel-tag";
-      tag.textContent = spec.tagline;
+      tag.textContent = entry.tagline;
       const score = document.createElement("div");
       score.className = "tablesel-score";
-      const top = new HighScores(spec.highScoreKey).top;
+      const top = new HighScores(entry.highScoreKey).top;
       score.textContent = top ? `HI  ${top.initials}  ${fmtScore(top.score)}` : "NO SCORES YET";
       card.append(glass, name, tag, score);
 
@@ -144,7 +144,7 @@ export class TableSelect {
       ? "SWIPE OR TAP TO CHOOSE · TAP THE LIT TABLE TO PLAY"
       : "FLIPPERS CHOOSE · PLUNGER PLAYS · ESC BACKS OUT";
     this.root.style.display = "flex";
-    this.sfx("rollover");
+    this.sfx("menuMove");
     this.armIdleClose();
   }
 
@@ -169,8 +169,8 @@ export class TableSelect {
       return;
     }
     this.switching = true;
-    this.sfx("target");
-    this.hint.textContent = `LOADING ${TABLE_SPECS[this.focused].name.toUpperCase()}…`;
+    this.sfx("menuConfirm");
+    this.hint.textContent = `LOADING ${CATALOGUE[this.focused].name.toUpperCase()}…`;
     this.onSwitch(this.focused);
   }
 
@@ -178,7 +178,7 @@ export class TableSelect {
     if (id === this.focused) return;
     this.focused = id;
     this.applyFocus();
-    this.sfx("rollover");
+    this.sfx("menuMove");
     this.armIdleClose();
   }
 

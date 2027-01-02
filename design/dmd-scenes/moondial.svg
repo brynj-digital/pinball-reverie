@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150">
+  <title>Moondial: display sprites</title>
+  <desc>One unit is one dot. Greys #000 to #fff are levels 0 to 15. See src/render/dmd/sheet.ts for the convention.</desc>
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#777"/><stop offset=".25" stop-color="#bbb"/><stop offset=".6" stop-color="#777"/><stop offset="1" stop-color="#333"/></linearGradient>
+    <radialGradient id="copper" cx=".34" cy=".42" r=".78"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ccc"/><stop offset=".65" stop-color="#888"/><stop offset="1" stop-color="#333"/></radialGradient>
+    <radialGradient id="planet" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#bbb"/><stop offset=".8" stop-color="#555"/><stop offset="1" stop-color="#222"/></radialGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ddd"/><stop offset=".4" stop-color="#999"/><stop offset="1" stop-color="#444"/></linearGradient>
+  </defs>
+
+  <!-- the moon's face, evenly lit: wrapped round a lit ball in code -->
+  <g data-sprite="moon" data-rect="0 0 64 64">
+    <circle cx="32" cy="32" r="32.5" fill="#fff"/>
+    <g fill="#999"><path d="M12 14c5-6 14-7 18-3 3 3-1 6 1 9 3 4 0 9-6 9-5 0-7 4-11 2-6-3-7-11-2-17z"/><path d="M34 8c6-3 13 0 14 5 1 4-4 7-8 5-3-1-10-6-6-10z"/><path d="M40 24c6-3 15 0 16 6 1 5-5 8-9 6-5-2-13-9-7-12z"/><path d="M8 36c4-3 9 0 10 4 1 5-5 8-8 5-3-2-5-6-2-9z"/></g>
+    <g fill="#777"><path d="M15 17c4-4 9-4 11-2 2 3-2 4-1 7 1 3-2 5-5 4-5-1-9-4-5-9z"/><path d="M43 27c4-2 9 0 10 3 0 3-4 4-6 3-3-1-6-4-4-6z"/></g>
+    <circle cx="31" cy="47" r="6.5" fill="#aaa"/><path d="M24.5 47a6.5 6.5 0 0 1 13.0 0" fill="none" stroke="#666" stroke-width="2.2"/><path d="M24.5 47a6.5 6.5 0 0 0 13.0 0" fill="none" stroke="#fff" stroke-width="1.9"/>
+    <circle cx="46" cy="48" r="4" fill="#aaa"/><path d="M42 48a4 4 0 0 1 8 0" fill="none" stroke="#666" stroke-width="1.4"/><path d="M42 48a4 4 0 0 0 8 0" fill="none" stroke="#fff" stroke-width="1.2"/>
+    <circle cx="20" cy="52" r="3.2" fill="#aaa"/><path d="M16.8 52a3.2 3.2 0 0 1 6.4 0" fill="none" stroke="#666" stroke-width="1.1"/><path d="M16.8 52a3.2 3.2 0 0 0 6.4 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="38" cy="36" r="2.6" fill="#aaa"/><path d="M35.4 36a2.6 2.6 0 0 1 5.2 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M35.4 36a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="54" cy="41" r="2.4" fill="#aaa"/><path d="M51.6 41a2.4 2.4 0 0 1 4.8 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M51.6 41a2.4 2.4 0 0 0 4.8 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="27" cy="36" r="2.2" fill="#aaa"/><path d="M24.8 36a2.2 2.2 0 0 1 4.4 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M24.8 36a2.2 2.2 0 0 0 4.4 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="10" cy="28" r="2" fill="#aaa"/><path d="M8 28a2 2 0 0 1 4 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M8 28a2 2 0 0 0 4 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="50" cy="18" r="2.4" fill="#aaa"/><path d="M47.6 18a2.4 2.4 0 0 1 4.8 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M47.6 18a2.4 2.4 0 0 0 4.8 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="32" cy="20" r="2" fill="#aaa"/><path d="M30 20a2 2 0 0 1 4 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M30 20a2 2 0 0 0 4 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="40" cy="57" r="2.6" fill="#aaa"/><path d="M37.4 57a2.6 2.6 0 0 1 5.2 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M37.4 57a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="24" cy="8" r="1.8" fill="#aaa"/><path d="M22.2 8a1.8 1.8 0 0 1 3.6 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M22.2 8a1.8 1.8 0 0 0 3.6 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="57" cy="24" r="1.6" fill="#aaa"/><path d="M55.4 24a1.6 1.6 0 0 1 3.2 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M55.4 24a1.6 1.6 0 0 0 3.2 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="17" cy="44" r="1.6" fill="#aaa"/><path d="M15.4 44a1.6 1.6 0 0 1 3.2 0" fill="none" stroke="#666" stroke-width="1.0"/><path d="M15.4 44a1.6 1.6 0 0 0 3.2 0" fill="none" stroke="#fff" stroke-width="1.0"/>
+    <circle cx="31" cy="47" r="1.4" fill="#fff"/>
+  </g>
+  <!-- the same face with only the features that survive at 30 dots -->
+  <g data-sprite="moon-small" data-rect="66 0 30 30">
+    <circle cx="81" cy="15" r="15.5" fill="#fff"/><path d="M71 7c3-4 8-4 10-1 1 2-1 4 0 6s-2 4-5 3-5 3-7-1c-1-2 0-5 2-7z" fill="#999"/><path d="M84 11c4-2 8 0 8 4s-4 4-6 3-5-5-2-7z" fill="#999"/><path d="M73 9h4v3h-4z" fill="#777"/><path d="M87 13h3v2h-3z" fill="#777"/><circle cx="81" cy="23" r="3" fill="#aaa"/><path d="M78 23a3 3 0 0 1 6 0" fill="none" stroke="#666" stroke-width="1.2"/><circle cx="88" cy="22" r="1.5" fill="#999"/><circle cx="74" cy="20" r="1.5" fill="#999"/>
+  </g>
+  <!-- the ringed planet -->
+  <g data-sprite="planet" data-rect="98 0 52 30">
+    <g transform="translate(124 15) rotate(-16)">
+      <path d="M-24 0a24 6.5 0 0 1 48 0" fill="none" stroke="#777" stroke-width="2.4"/><path d="M-19 0a19 4.6 0 0 1 38 0" fill="none" stroke="#444" stroke-width="1.6"/>
+      <circle r="11.5" fill="url(#planet)"/><path d="M-10.800 -3.500q10.800 3.400 21.600 0v2.200q-10.800 3.400-21.600 0z" fill="#777" opacity=".7"/><path d="M-9.500 5q9.500 3 19 0l-2 2.500q-7.500 2.500-15 0z" fill="#333" opacity=".6"/>
+      <path d="M-24 0a24 6.500 0 0 0 48 0" fill="none" stroke="#000" stroke-width="5"/><path d="M-24 0a24 6.500 0 0 0 48 0" fill="none" stroke="#fff" stroke-width="2.600"/><path d="M-19 0a19 4.600 0 0 0 38 0" fill="none" stroke="#999" stroke-width="1.600"/>
+    </g>
+  </g>
+  <!-- the ridge: pines in front of the sky, rims lit by the moon -->
+  <g data-sprite="ridge" data-rect="0 66 128 12">
+    <g transform="translate(0 -32)">
+    <path d="M0 110V107.4L0 107.4L4 108.2L8 108.8L12 108.9L16 108.5L20 107.8L24 106.8L28 105.8L32 104.9L36 104.4L40 104.2L44 104.2L48 104.5L52 104.6L56 104.7L60 104.5L64 104.0L68 103.5L72 103.1L76 102.9L80 103.1L84 103.7L88 104.7L92 105.8L96 106.9L100 107.8L104 108.3L108 108.4L112 108.1L116 107.5L120 106.9L124 106.3L128 106.1V110z" fill="#222" stroke="#666" stroke-width="1"/>
+    <path d="M3 103.1l2.2 6.4h-4.3zM9 103.6l2.3 6.7h-4.6zM13 103.4l2.3 6.9h-4.7zM22 101.5l2.5 7.3h-5.0zM27 100.8l2.3 6.7h-4.6zM35 98.7l2.5 7.3h-4.9zM58 101.5l1.6 4.6h-3.1zM64 99.6l2.0 5.9h-4.0zM69 97.6l2.5 7.3h-5.0zM77 98.0l2.2 6.4h-4.4zM92 100.1l2.4 7.2h-4.9zM97 103.9l1.6 4.8h-3.3zM104 103.9l2.0 5.9h-4.0zM112 104.3l1.8 5.2h-3.6zM118 102.5l2.1 6.1h-4.2zM124 101.6l2.1 6.2h-4.2z" fill="#111"/>
+    </g>
+  </g>
+  <!-- the observatory, shut and dark: code opens the slit and lights the lamps -->
+  <g data-sprite="dome" data-rect="0 80 36 27">
+    <path d="M3 95a15 15 0 0 1 30 0z" fill="url(#copper)"/>
+    <path d="M10 95q0-10 7-15M26.500 95q0-10-7.500-15" fill="none" stroke="#555" stroke-width="1"/>
+    <path d="M1 95h34v1H1z" fill="#fff"/><path d="M1 96h34v1H1z" fill="#777"/>
+    <path d="M4 97h28v10H4z" fill="url(#wall)"/><path d="M4 97h28v1H4z" fill="#444"/>
+    <path d="M7 99h5v5H7zM24 99h5v5h-5zM15 99h6v8h-6z" fill="#222"/>
+    <path d="M0 106h15v1H0zM21 106h15v1H21z" fill="#555"/>
+  </g>
+  <!-- the keeper: arms thrown up, then head in hands -->
+  <g data-sprite="keeper" data-rect="40 80 24 31" data-frames="2">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M49 92L43.500 87L42.500 81.500M55 92L60.500 87L61.500 81.500" stroke="#bbb" stroke-width="3"/>
+    </g>
+    <path d="M42 80h2v2h-2zM61 80h2v2h-2z" fill="#fff"/>
+    <path d="M47 92h10l2.500 12h-15z" fill="url(#coat)"/><path d="M52 92v12" stroke="#222" stroke-width="1"/>
+    <path d="M47 104h4v6h-5zM53 104h4l1 6h-5z" fill="#666"/><path d="M44 109h7v2h-7zM53 109h7v2h-7z" fill="#ccc"/>
+    <circle cx="52" cy="88" r="3.600" fill="#fff"/><path d="M50 88h1v1h-1zM53 88h1v1h-1z" fill="#000"/><path d="M50 90h4v1h-4z" fill="#000"/>
+    <path d="M46 85h12v1.500H46zM48.500 81h7v4h-7z" fill="#999"/><path d="M48.500 84h7v1h-7z" fill="#333"/>
+
+    <path d="M71 97h10l2.500 9h-15z" fill="url(#coat)"/><path d="M76 99v7" stroke="#222" stroke-width="1"/>
+    <path d="M70 105h5v5h-5zM77 105h5v5h-5z" fill="#666"/><path d="M68 109h7v2h-7zM77 109h7v2h-7z" fill="#ccc"/>
+    <circle cx="76" cy="93" r="4" fill="#fff"/><path d="M73.500 92h2v1h-2zM76.500 92h2v1h-2z" fill="#000"/><path d="M75 95h2v2h-2z" fill="#000"/>
+    <path d="M70 89h12v1.500H70zM72.500 85h7v4h-7z" fill="#999"/><path d="M72.500 88h7v1h-7z" fill="#333"/>
+    <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M71 98.500L66.500 101.500L70.500 94M81 98.500l4.500 3L81.500 94" stroke="#000" stroke-width="4.600"/>
+      <path d="M71 98.500L66.500 101.500L70.500 94M81 98.500l4.500 3L81.500 94" stroke="#bbb" stroke-width="2.600"/>
+    </g>
+  </g>
+  <!-- the keeper going home: a dark coat and a lantern, two steps -->
+  <g data-sprite="home" data-rect="90 80 14 16" data-frames="2">
+    <path d="M95 86h6l1 6h-8z" fill="#777"/><path d="M95 86h2l-1 6h-2z" fill="#ccc"/><circle cx="98" cy="84" r="2" fill="#eee"/><path d="M94.500 82h7v1h-7zM96 80h4v2h-4z" fill="#aaa"/>
+    <path d="M95 92h2l-2 4h-2zM99 92h2l2 4h-2z" fill="#888"/><path d="M95 87h-3v1h3z" fill="#aaa"/><path d="M91 88h3v4h-3z" fill="#fff"/>
+    <path d="M109 86h6l1 6h-8z" fill="#777"/><path d="M109 86h2l-1 6h-2z" fill="#ccc"/><circle cx="112" cy="84" r="2" fill="#eee"/><path d="M108.500 82h7v1h-7zM110 80h4v2h-4z" fill="#aaa"/>
+    <path d="M110 92h4v4h-2v-3h-1v3h-1z" fill="#888"/><path d="M109 87h-3v1h3z" fill="#aaa"/><path d="M105 88h3v4h-3z" fill="#fff"/>
+  </g>
+  <!-- a horse's head of dust, black against the glow, its edge on fire -->
+  <g data-sprite="horse" data-rect="120 80 50 34">
+    <path d="M118 116C121 106 124 96 133 89C134 88 134 85 133.500 82C136 83 138 85 139.500 86.500C146 88 150 92 154 97C157 100 161 102 162 105.500C162.500 109 158 111 155 109.500C151 107 148 106.500 145.500 107.500C143.500 109.500 146 112 148 116z" fill="#000" stroke="#eee" stroke-width="1.6"/>
+    <path d="M126 112C128 103 131 97 136 92M133 113C133 106 135 101 139 97M140 114C139 109 140 105 142 103" fill="none" stroke="#333" stroke-width="1.400"/>
+    <circle cx="146.500" cy="94.500" r="1.300" fill="#fff"/>
+    <path d="M157.500 104.500h2v1.200h-2z" fill="#888"/>
+  </g>
+</svg>

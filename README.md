@@ -2,7 +2,7 @@
 
 A browser-based retro pinball game in the spirit of the classic Amiga/DOS pinball era: tall
 vertically-scrolling playfields, realistic planar physics (Planck.js at a fixed 120 Hz step), a
-128×32 amber dot-matrix display for score and event animations, and original chiptune audio.
+128×32 amber dot-matrix display for score and event animations, and an original soundtrack for every table that follows the play.
 Nine original tables ship in the lineup: **Moondial**, **Tidebreaker**, **Midnight Midway**,
 **The Night Mail**, **Small Hours**, **The Sump**, **Glasshouse**, **Summit** and **Thunderhead**.
 
@@ -118,7 +118,7 @@ All nine tables share the same base awards (only the full orbit differs), read f
 | **THE CURRENT** (full orbit) | 3,000 pts; loops inside a 10 s window combo ×2 per step up to ×4 (3,000 → 6,000 → 12,000). |
 | **Winch ramp + habitrail** | Ride the ramp up and around the wireform circuit (the spinner is the reel): 3,000 pts + 250 bonus units. |
 | **Trench subway** | The under-field transit from the trench mouth to the dive bell: 2,500 pts + 500 bonus units. |
-| **Dive bell scoop** (kickout) | Awards the next *salvage haul*, wrapping: **BRASS COMPASS** 5,000 → **CARGO CRATE** 10,000 → **CAPTAINS SAFE** 15,000 → **THE MOTHERLODE** 25,000 (+500 bonus units each). Every haul lights the **TRENCH GUTTER** (right-outlane subway that saves the ball back to the hatch). The MOTHERLODE also counts as an airlock cycle. |
+| **Dive bell scoop** (kickout) | Awards the next *salvage haul*, wrapping: **BRASS COMPASS** 5,000 → **CARGO CRATE** 10,000 → **CAPTAIN'S SAFE** 15,000 → **THE MOTHERLODE** 25,000 (+500 bonus units each). Every haul lights the **TRENCH GUTTER** (right-outlane subway that saves the ball back to the hatch). The MOTHERLODE also counts as an airlock cycle. |
 | **SONAR SWEEP** (video mode) | Completing the haul list lights it; the next dive bell capture holds the ball for 10 seconds while a sweep line crosses the scope. Flip as it passes each of the 3 contacts for 15,000 apiece. |
 | **SOUNDING** (skill shot) | A soft plunge that peaks in the lit band of the shooter lane pays 15,000 + 500 bonus units and spots one D-I-V-E lane. Once per ball. |
 | **Airlock bank** (L-O-C-K) | Four drop targets recessed in the orbit wall, a right-flipper cross shot. 5,000 per cycle; cycles feed LEVIATHAN. |
@@ -316,6 +316,8 @@ defaults never pops the panel open.
 | `npm run simcheck [table]` | Headless physics smoke test (all tables by default) — run after any physics or playfield-SVG change |
 | `npm run soak [seed] [table]` | Randomized 10-minute play simulation that flags ball traps and out-of-bounds escapes |
 | `npm run entcheck` | Headless behaviour checks for the diverter, lift, magnet and disc entities in a synthetic world: run after touching any of them |
+| `npm run songcheck [table]` | Checks every song and sound palette: notes in range, every state and effect present, samples clean. Run after touching `src/audio/` |
+| `npm run render-audio <table> [dir] [part]` | Renders a table's music and effects to WAV files to listen to, and measures them (needs Playwright's Chromium) |
 | `npm run verify:touch` | Headless browser test of the touch overlay and portrait layout (needs `npx playwright install chromium`) |
 | `npm run icons` | Regenerate the PWA and favicon PNGs from the SVG masters in `design/` (needs Playwright's Chromium) |
 

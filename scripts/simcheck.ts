@@ -3,7 +3,7 @@
  * playfield SVG and verifies core behaviours plus every known ball-trap
  * scenario. Run with `npm run simcheck [table]` (default: all tables).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Vec2 } from "planck";
 import { EventBus } from "../src/core/EventBus";
 import { PhysicsWorld, FIXED_DT } from "../src/core/PhysicsWorld";
@@ -36,6 +36,14 @@ import { ThunderheadLogic } from "../src/game/thunderhead";
 import { FLIPPER, onPlayfieldSide } from "../src/table/geometry";
 import { TABLE_SPECS, TABLE_ORDER, type TableId } from "../src/table/specs";
 import { DEFAULT_TUNING } from "../src/tuning";
+import type { SceneBook } from "../src/render/dmd/book";
+import { CUT_S, mixCut, type Cut } from "../src/render/dmd/cuts";
+import { MessageScene, ScoreScene, type DmdScene } from "../src/render/dmd/DmdScene";
+import type { DotMatrix } from "../src/render/dmd/DotMatrix";
+import { DMD_COLS, DMD_ROWS, Dots, STYLE, widthOf, type Sprite } from "../src/render/dmd/Dots";
+import { AttractScene, BonusScene, ReportScene } from "../src/render/dmd/machine";
+import { sharedScenes } from "../src/render/dmd/shared";
+import { parseSheet } from "../src/render/dmd/sheet";
 import moondialRules from "../design/tables/moondial/rules.json";
 
 let failures = 0;
@@ -131,7 +139,7 @@ function buildRig(id: TableId) {
     saverActive: () => flags.saver,
     shake: () => {},
     push: () => {},
-    baked: () => undefined,
+    scene: () => ({ update: () => true }),
     holdScoop: (id, open) => {
       const k = kickers.find((k) => k.def.id === id);
       if (open) state.videoModes++;
@@ -2891,6 +2899,142 @@ function newGameSuite(): void {
   }
 }
 
+/**
+ * The display: a converted table's sprite sheet is sound, every scene its
+ * rules ask for exists (a missing one would quietly show words instead), and
+ * every scene draws something from start to finish without throwing.
+ */
+async function displaySuite(id: TableId): Promise<void> {
+  const file = (path: string) => new URL(`../${path}`, import.meta.url);
+  const bookUrl = file(`src/render/dmd/scenes/${id}.ts`);
+  const converted = existsSync(bookUrl);
+  const book: SceneBook = converted ? (await import(bookUrl.href)).default : { scenes: {} };
+
+  const svg = converted ? readFileSync(file(`design/dmd-scenes/${id}.svg`), "utf8") : "";
+  const sheet = parseSheet(svg);
+  const art = new Map<string, Sprite>();
+  if (converted) {
+    const box = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
+    const bad = sheet.filter(
+      ({ x, y, w, h, frames }) =>
+        ![x, y, w, h, frames].every(Number.isInteger) || w < 1 || h < 1 || frames < 1 ||
+        x + w * frames > Number(box?.[1]) || y + h > Number(box?.[2]),
+    );
+    for (const { name, w, h, frames } of sheet)
+      art.set(name, { w, h, frames: Array.from({ length: frames }, () => new Uint8Array(w * h).fill(9)) });
+    const fault = svgFault(svg) || (bad.length ? `bad rect: ${bad.map((d) => d.name).join(" ")}` : "") || (art.size < sheet.length ? "two sprites share a name" : "");
+    check(`${id}: display sprites are sound`, fault === "" && sheet.length > 0, fault || `${sheet.length} sprites`);
+    const drawn = [...readFileSync(bookUrl, "utf8").matchAll(/\bart\("([^"]+)"/g)].map((m) => m[1]);
+    const lost = [...new Set(drawn)].filter((name) => !art.has(name));
+    check(`${id}: every sprite a scene draws is on the sheet`, lost.length === 0, lost.join(" "));
+    const source = readFileSync(bookUrl, "utf8");
+    const idle = [...art.keys()].filter((name) => !source.includes(`"${name}"`));
+    check(`${id}: every sprite on the sheet is drawn`, idle.length === 0, idle.join(" "));
+  }
+
+  const rules = readFileSync(file(`src/game/${id}.ts`), "utf8");
+  const asked = [...rules.matchAll(/\bscene\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  for (const [, list] of rules.matchAll(/_SCENES\b[^=]*=\s*\[([^\]]*)\]/g)) asked.push(...[...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  for (const [key] of book.attract ?? []) asked.push(key);
+  const missing = [...new Set(asked)].filter((key) => !(book.scenes[key] ?? sharedScenes[key]));
+  check(`${id}: every display scene asked for exists`, missing.length === 0, missing.join(" ") || `${new Set(asked).size} scenes`);
+
+  const faults: string[] = [];
+  for (const [key, def] of Object.entries({ ...sharedScenes, ...book.scenes })) {
+    const shot = {
+      t: 0, dur: def.durS, caption: "3 WORDS HERE", sub: "AND A SECOND LINE", points: "1,234,567", value: 1234567,
+      marks: [true, false, true], live: undefined, art: (name: string) => art.get(name) ?? { w: 0, h: 0, frames: [new Uint8Array(0)] },
+    };
+    let lit = 0;
+    try {
+      for (const u of [0, 0.02, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 0.999]) {
+        const dots = new Dots();
+        shot.t = u * def.durS;
+        def.draw(dots, shot);
+        lit = Math.max(lit, dots.grid.filter((v) => v > 0).length);
+      }
+    } catch (err) {
+      faults.push(`${key}: ${String(err)}`);
+      continue;
+    }
+    if (!lit && !key.endsWith("-game")) faults.push(`${key}: blank`); // a game draws only live
+  }
+  check(`${id}: every display scene plays through`, faults.length === 0, faults.join("; "));
+
+  // the words the rules really use, each in its own scene: none may run off the
+  // panel, and none should be so long that it falls to the tiny face
+  const cut: string[] = [];
+  const small: string[] = [];
+  const calls = rules.split(/\bscene\(\s*(?=")/).slice(1);
+  for (const call of calls) {
+    const key = /^"([^"]+)"/.exec(call)![1];
+    const def = book.scenes[key] ?? sharedScenes[key];
+    if (!def || !converted) continue;
+    const words = (name: string) => new RegExp(`^[^;]*?\\b${name}: "([^"]*)"`).exec(call.slice(0, 400))?.[1] ?? "";
+    const [caption, sub] = [words("caption"), words("sub")];
+    small.push(...[caption, sub].filter((line) => widthOf(line, STYLE.small) > 126));
+    const shot = {
+      t: 0, dur: def.durS, caption, sub, points: /^[^;]*?\bvalue:/.test(call) ? "1,234,560" : "", value: 1234560,
+      marks: [true, false, true], live: undefined, art: (name: string) => art.get(name) ?? { w: 0, h: 0, frames: [new Uint8Array(0)] },
+    };
+    const dots = new Dots();
+    for (let u = 0.5; u < 1; u += 0.1) {
+      shot.t = u * def.durS;
+      dots.clear();
+      def.draw(dots, shot);
+      if (dots.clipped) cut.push(`${key} "${caption}" at ${shot.t.toFixed(2)} s`);
+    }
+  }
+  check(`${id}: no scene runs its words off the panel`, cut.length === 0, cut.join("; "));
+  check(`${id}: no scene's words are too long to read`, small.length === 0, small.join("; "));
+  const tips = (TABLE_SPECS[id].attractTips ?? []).filter((tip) => tip.some((line) => widthOf(line, STYLE.small) > 126));
+  check(`${id}: attract tips fit the panel`, tips.length === 0, tips.join("; "));
+}
+
+/** The machine's own display scenes, and the cuts between scenes. */
+function machineDisplaySuite(): void {
+  console.log("\n── display ──");
+  const size = DMD_COLS * DMD_ROWS;
+  const over: string[] = [];
+  const out = new Uint8Array(size);
+  for (const cut of Object.keys(CUT_S) as Cut[])
+    for (const [from, to] of [[15, 15], [0, 15], [15, 0], [0, 0]])
+      for (let u = 0; u <= 1; u += 0.02) {
+        mixCut(cut, u, new Uint8Array(size).fill(from), new Uint8Array(size).fill(to), out);
+        if (out.some((v) => v > 15)) over.push(`${cut} at ${u.toFixed(2)}`);
+      }
+  check("no cut asks for a level past 15", over.length === 0, over.slice(0, 5).join("; "));
+
+  // enough of a DotMatrix for a scene: it draws, and nothing is shown
+  const panel = Object.assign(new Dots(), { cut() {}, step() {}, endCut() {}, cutting: false }) as unknown as DotMatrix;
+  // without the match drum, the list of tables or the scoreboard, which roll past
+  const played: [string, DmdScene][] = [
+    ["a small bonus", new BonusScene(1, 1, 1, () => {})],
+    ["a bonus", new BonusScene(4250, 3, 12750, () => {})],
+    ["a vast bonus", new BonusScene(1234560, 5, 6172800, () => {})],
+    ["a report", new ReportScene([["MOONS LIT", "2 OF 3"], ["NEXT SIGHTING", "METEOR SHOWER"]])],
+    ["a card", new MessageScene([["MODE TOTAL", "1,234,560"], ["SHOOT THE ORBIT"], ["ALIGN THE SCOPE", "FLIPPERS NUDGE IT"]], 1.4, true)],
+    ["a score", new ScoreScene(() => ({ score: 91234560, ball: 3, mult: 5, factor: 2 }), () => "SHOOT THE TELESCOPE")],
+    ["a mode", new ScoreScene(
+      () => ({ score: 91234560, ball: 3, mult: 5, factor: 2 }),
+      () => undefined,
+      () => ({ title: "CENTURY BLOOM", left: 4.9, total: 30, value: 1250000, label: "JACKPOT" }),
+    )],
+    ["the attract show", new AttractScene({
+      top: () => [], title: "MIDNIGHT MIDWAY", tables: [],
+      tips: TABLE_ORDER.flatMap((t) => TABLE_SPECS[t].attractTips ?? []), startHint: () => ["HOLD THE PLUNGER", "TO START"],
+      scene: () => undefined, showOff: () => [],
+    })],
+  ];
+  const clipped: string[] = [];
+  for (const [name, scene] of played) {
+    let worst = 0;
+    for (let t = 0; t < 60 && !scene.update(1 / 60, panel); t += 1 / 60) worst = Math.max(worst, panel.clipped);
+    if (worst) clipped.push(`${name} (${worst} dots)`);
+  }
+  check("the machine's own scenes keep their words on the panel", clipped.length === 0, clipped.join("; "));
+}
+
 for (const id of TABLE_ORDER) {
   if (which && which !== id) continue;
   for (const file of ["playfield", "backglass"]) {
@@ -2898,7 +3042,9 @@ for (const id of TABLE_ORDER) {
     const fault = svgFault(readFileSync(url, "utf8"));
     check(`${id}: ${file}.svg is well formed`, fault === "", fault);
   }
+  await displaySuite(id);
 }
+machineDisplaySuite();
 if (!which || which === "moondial") moondialSuite();
 if (!which || which === "tidebreaker") tidebreakerSuite();
 if (!which || which === "midway") midwaySuite();

@@ -1,6 +1,6 @@
 # Retro Pinball Clone — Build Plan
 
-> **Status:** milestones 0 to 16 are built. Where this plan and the code differ, the code wins: music is the synthesised `ChipMusic` sequencer (§6 route 2), and per-table code lives in `src/table/defs/<id>.ts` and `src/game/<id>.ts`.
+> **Status:** milestones 0 to 16 are built. Where this plan and the code differ, the code wins: music and effects are synthesised samples played by the sequencer in `src/audio/` (§6 route 2; `Sequencer.ts` took the place of the `ChipMusic.ts` in the tree below), and per-table code lives in `src/table/defs/<id>.ts` and `src/game/<id>.ts`.
 
 A browser-based pinball game in the spirit of **Pinball Fantasies / Pinball Dreams** (DICE, 1992) and **Obsession**: vertically-scrolling single-table view, "could-be-real" tables (no video-game-only gimmicks), realistic physics, chip-music soundtrack, and an LED/dot-matrix score display. **All visuals — table, ball, DMD, backglass, UI — are authored in Claude Design** (see §5).
 

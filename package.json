@@ -10,6 +10,8 @@
     "entcheck": "tsx scripts/entity-check.ts",
     "simcheck": "tsx scripts/simcheck.ts",
     "soak": "tsx scripts/soak.ts",
+    "songcheck": "tsx scripts/songcheck.ts",
+    "render-audio": "tsx scripts/render-audio.ts",
     "icons": "tsx scripts/make-icons.ts",
     "verify:touch": "tsx scripts/verify-touch.ts"
   },

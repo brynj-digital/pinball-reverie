@@ -1,46 +1,42 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/midway/rules.json";
 
-/**
- * RING THE BELL — the DMD video mode (SIGNAL BOX pattern: pure display;
- * the logic owns every timer and outcome, sim-safe).
- */
-export class BellGameScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      power: number; // 0..1 meter position
-      results: (number | null)[]; // 0 miss, 1 fair, 2 strong, 3 ding
-    },
-  ) {}
-
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("RING THE BELL", 0, 3);
-    // the tower: a vertical track at centre with the puck at power height
-    const x = 64;
-    for (let y = 8; y <= 28; y++) dmd.set(x, y, 1);
-    dmd.set(x - 2, 8, 4);
-    dmd.set(x + 2, 8, 4);
-    dmd.set(x, 7, 4); // the bell
-    const py = 28 - Math.round(s.power * 19);
-    for (let k = -2; k <= 2; k++) dmd.set(x + k, py, 4);
-    // swing results as bells bottom-left
-    s.results.forEach((r, i) => {
-      const bx = 12 + i * 10;
-      const lv = r === null ? 1 : r >= 3 ? 4 : r >= 2 ? 3 : 2;
-      dmd.set(bx, 28, lv);
-      dmd.set(bx - 1, 29, lv);
-      dmd.set(bx + 1, 29, lv);
-    });
-    return false;
-  }
+/** What RING THE BELL is doing, for its scene to draw. The logic owns every
+ * timer and outcome; the scene reads this and decides nothing. */
+export interface BellState {
+  /** Seconds since the mode began. The first `lead` are for instructions. */
+  t: number;
+  lead: number;
+  /** Seconds each swing may wait before it is lost. */
+  every: number;
+  /** Where the puck is now, 0 (the pad) to 1 (the bell), and the two heights
+   * a swing is judged against. */
+  power: number;
+  /** How fast it is moving, in power a second, up or down. */
+  speed: number;
+  strong: number;
+  ding: number;
+  /** One per swing: null to come, 0 missed, 1 fair, 2 strong, 3 ding. */
+  results: readonly (number | null)[];
+  /** For each swing judged: the height, the moment and the points. */
+  heights: readonly number[];
+  moments: readonly number[];
+  paid: readonly number[];
 }
+
+/** RING THE BELL: seconds before the puck moves, seconds allowed for each
+ * swing, how fast the puck swings (radians a second), and the lowest powers
+ * that count as STRONG and as a DING. */
+const BELL_LEAD_S = 1.6;
+const BELL_EVERY_S = 2.6;
+const BELL_RATE = 2.6;
+const BELL_STRONG = 0.6;
+const BELL_DING = 0.88;
+
+/** A picture for each prize on the booth's list, in the same order. */
+const PRIZE_SCENES = ["paper-hat", "goldfish", "teddy-bear", "giant-panda"];
 
 /** Entry→exit (either direction) within this window counts as a Sky Ride loop. */
 const SKYRIDE_PAIR_WINDOW = 3.5;
@@ -91,6 +87,13 @@ export class MidwayLogic implements TableLogic {
   private bgStart = 0;
   private bgResults: (number | null)[] = [];
   private bgSwing = 0;
+  // for the display: how each swing went, and gondola news held until the end
+  private bgHeights: number[] = [];
+  private bgMoments: number[] = [];
+  private bgPaid: number[] = [];
+  private bgNews: DmdScene | undefined;
+  private bgNewsTurned = false;
+  private bellState: BellState | undefined;
   private finaleStartTotal = 0;
   private prizeIdx = 0;
   private boothLit = false;
@@ -142,20 +145,38 @@ export class MidwayLogic implements TableLogic {
     ctx.bus.on("bankComplete", () => {
       if (this.ctx.scoring.muted) return;
       this.boothLit = true;
-      this.punch("tower");
-      const frames = this.ctx.baked("tower");
-      const drop = frames
-        ? new SequenceScene([
-            new BakedDmdScene(frames, 9, "TOWER DROPPED"),
-            new MessageScene([["PRIZE BOOTH LIT"]], 1.0, true),
-          ])
-        : new MessageScene([["TOWER DROPPED", "PRIZE BOOTH LIT"]], 1.4);
-      this.ctx.push(drop, 2);
+      const pass = this.punch("tower");
+      this.show(2, [
+        this.ctx.scene("tower", { caption: "TOWER DROPPED", value: this.ctx.scoring.payout(rules.points.bankComplete) }),
+        // a full pass has its own word for the booth
+        ...(this.fireworksReady ? [] : [this.ctx.scene("booth-lit", { caption: "PRIZE BOOTH LIT" })]),
+        ...pass,
+      ]);
     });
+  }
+
+  /** Scenes due at one moment play back to back: pushed one by one, only the
+   * most important would be seen. */
+  private show(priority: number, scenes: DmdScene[]): void {
+    if (scenes.length) this.ctx.push(scenes.length > 1 ? new SequenceScene(scenes) : scenes[0], priority);
   }
 
   get fireworksActive(): boolean {
     return this.now < this.fireworksUntil;
+  }
+
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    return this.fireworksActive ? "wizard" : this.bgActive ? "mode" : "main";
+  }
+
+  /** Rides punched on the pass. */
+  intensity(): number {
+    return this.fireworksReady ? 1 : (this.pass.size / rules.ridePass.rides.length) * 0.9;
+  }
+
+  modeRemaining(): number {
+    return Math.max(0, this.fireworksUntil - this.now);
   }
 
   update(dt: number): void {
@@ -166,10 +187,11 @@ export class MidwayLogic implements TableLogic {
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "fireworksEnd" });
       this.ctx.push(
-        new MessageScene(
-          [["THE SMOKE CLEARS", "GOODNIGHT"], ["FINALE TOTAL", fmtScore(this.ctx.scoring.total - this.finaleStartTotal)]],
-          1.4,
-        ),
+        this.ctx.scene("smoke-clears", {
+          caption: "THE SMOKE CLEARS",
+          sub: "FINALE TOTAL",
+          value: this.ctx.scoring.total - this.finaleStartTotal,
+        }),
         2,
       );
     }
@@ -218,8 +240,9 @@ export class MidwayLogic implements TableLogic {
     if (this.litLanes.size === 4) {
       this.litLanes.clear();
       this.stampLit = true;
-      this.ctx.sfx("multiplier");
-      this.loadGondola("P-A-R-K");
+      this.ctx.sfx("awardBig");
+      const news = this.loadGondola("P-A-R-K");
+      this.show(this.gondolas ? 1 : 2, [news]);
     }
   }
 
@@ -283,33 +306,17 @@ export class MidwayLogic implements TableLogic {
       this.ghostLit = false;
       this.turnstileSpins = 0;
       if (this.ctx.scoring.muted) return;
-      this.ctx.scoring.award(rules.ghostTrain.points, "GHOST TRAIN");
+      this.ctx.sfx("award");
+      const points = this.ctx.scoring.award(rules.ghostTrain.points, "GHOST TRAIN");
       this.ctx.scoring.bonusUnits += rules.ghostTrain.bonusUnit;
-      this.punch("ghost");
-      const frames = this.ctx.baked("ghost");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, `GHOST TRAIN ${fmtScore(rules.ghostTrain.points)}`)
-          : new MessageScene([["GHOST TRAIN"]], 1.0),
-      );
+      const pass = this.punch("ghost");
+      this.show(pass.length > 1 ? 2 : 1, [this.ctx.scene("ghost-train", { caption: "GHOST TRAIN", value: points }), ...pass]);
     } else if (id === "stamp") {
       this.stampLit = false;
-      const frames = this.ctx.baked("stamp");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "BACK IN THE PARK")
-          : new MessageScene([["HAND STAMP", "BACK IN THE PARK"]], 1.2),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("hand-stamp", { caption: "HAND STAMP", sub: "BACK IN THE PARK" }), 2);
     } else if (id === "chicken") {
       this.chickenLit = false;
-      const frames = this.ctx.baked("chicken");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 10, "CHICKEN EXIT")
-          : new MessageScene([["CHICKEN EXIT", "BACK TO THE QUEUE"]], 1.2),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("chicken-exit", { caption: "CHICKEN EXIT", sub: "BACK TO THE QUEUE" }), 2);
     }
   }
 
@@ -323,37 +330,34 @@ export class MidwayLogic implements TableLogic {
     this.boothLit = false;
     const B = rules.prizeBooth;
     const prize = B.prizes[this.prizeIdx];
+    const picture = PRIZE_SCENES[this.prizeIdx];
     const last = this.prizeIdx === B.prizes.length - 1;
     this.prizeIdx = (this.prizeIdx + 1) % B.prizes.length;
     if (this.prizeIdx === 0) this.bellLit = true; // every prize won: swing
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(prize.points, prize.name);
     this.ctx.scoring.bonusUnits += B.bonusUnit;
     this.chickenLit = true;
     this.ctx.bus.emit("telescope", { name: prize.name, points, spotted: last });
     // the ball sits captive under the canopy while this plays
-    const frames = this.ctx.baked("booth");
-    const reveal = frames
-      ? new BakedDmdScene(frames, 8, `${prize.name} ${fmtScore(points)}`)
-      : new MessageScene([[prize.name, fmtScore(points)]], 1.6, true);
-    this.ctx.push(reveal, 2);
-    if (last && B.lastLoadsGondola) this.loadGondola(prize.name);
+    const scenes = [this.ctx.scene(picture, { caption: prize.name, value: points })];
+    if (last && B.lastLoadsGondola) scenes.push(this.loadGondola(prize.name));
+    this.show(2, scenes);
   }
 
   /** Full coaster circuit (drop-off sensor into the right inlane). */
   private onCoaster(): void {
     if (this.ctx.scoring.muted) return;
     const jackpot = this.fireworksActive;
-    const points = jackpot ? rules.fireworks.coasterJackpot : rules.coaster.points;
-    this.ctx.scoring.award(points, jackpot ? "COASTER JACKPOT" : "COASTER");
+    const worth = jackpot ? rules.fireworks.coasterJackpot : rules.coaster.points;
+    this.ctx.sfx(jackpot ? "jackpot" : "rampComplete");
+    const points = this.ctx.scoring.award(worth, jackpot ? "COASTER JACKPOT" : "COASTER");
     this.ctx.scoring.bonusUnits += rules.coaster.bonusUnit;
-    this.punch("coaster");
-    const frames = this.ctx.baked("coaster");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 10, `${jackpot ? "JACKPOT" : "COASTER"} ${fmtScore(points)}`)
-        : new MessageScene([[jackpot ? "COASTER JACKPOT" : "COASTER", fmtScore(points)]], 1.2),
-      jackpot ? 2 : 1,
-    );
+    const pass = this.punch("coaster");
+    const ride = jackpot
+      ? this.ctx.scene("coaster-jackpot", { caption: "JACKPOT", value: points })
+      : this.ctx.scene("coaster", { caption: "COASTER", value: points });
+    this.show(jackpot || pass.length > 1 ? 2 : 1, [ride, ...pass]);
   }
 
   // ── the high striker ──
@@ -376,29 +380,29 @@ export class MidwayLogic implements TableLogic {
     const S = rules.striker;
     const tier =
       dt < S.dingS ? "DING" : dt < S.strongS ? "STRONG" : "FAIR";
-    const points = tier === "DING" ? S.points.ding : tier === "STRONG" ? S.points.strong : S.points.fair;
+    const worth = tier === "DING" ? S.points.ding : tier === "STRONG" ? S.points.strong : S.points.fair;
     if (this.ctx.scoring.muted) return;
-    this.ctx.scoring.award(points, tier === "DING" ? "DING!" : `${tier} SWING`);
+    const points = this.ctx.scoring.award(worth, tier === "DING" ? "DING!" : `${tier} SWING`);
     this.ctx.scoring.bonusUnits += S.bonusUnit;
-    this.ctx.sfx(tier === "DING" ? "bank" : "target");
+    this.ctx.sfx(tier === "DING" ? "special" : tier === "STRONG" ? "award" : "hit");
     this.ctx.bus.emit("mode", { kind: `striker${tier}` });
-    if (tier !== "FAIR") this.punch("striker");
-    const frames = this.ctx.baked("striker");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 12, `${tier === "DING" ? "DING!" : tier} ${fmtScore(points)}`)
-        : new MessageScene([[tier === "DING" ? "DING!" : `${tier} SWING`, fmtScore(points)]], 1.2),
-      2,
-    );
-    if (tier === "DING") this.loadGondola("DING");
+    const pass = tier === "FAIR" ? [] : this.punch("striker");
+    const swing =
+      tier === "DING"
+        ? this.ctx.scene("striker-ding", { caption: "DING!", value: points })
+        : tier === "STRONG"
+          ? this.ctx.scene("striker-strong", { caption: "STRONG!", value: points })
+          : this.ctx.scene("striker-fair", { caption: "FAIR SWING", value: points });
+    this.show(2, [swing, ...(tier === "DING" ? [this.loadGondola("DING")] : []), ...pass]);
   }
 
   /** Roll-back out of the striker lane: a swing that never rang anything. */
   private onSwingBack(): void {
     if (this.swingActive && !this.swingScored && this.now - this.aAt < SWING_WINDOW) {
       if (!this.ctx.scoring.muted) {
-        this.ctx.scoring.award(rules.striker.points.weak, "WEAK SWING");
-        this.ctx.push(new MessageScene([["WEAK SWING", "PUT YOUR BACK IN IT"]], 1.0));
+        this.ctx.sfx("miss");
+        const points = this.ctx.scoring.award(rules.striker.points.weak, "WEAK SWING");
+        this.ctx.push(this.ctx.scene("striker-weak", { caption: "WEAK SWING", sub: "PUT YOUR BACK IN IT", value: points }));
       }
     }
     this.swingReset();
@@ -421,31 +425,30 @@ export class MidwayLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "TEST YOUR STRENGTH");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["TEST YOUR STRENGTH", fmtScore(points)]], 1.4, true), 2);
-    this.loadGondola("SKILL SHOT");
+    this.ctx.sfx("skillShot");
+    this.show(2, [
+      this.ctx.scene("test-your-strength", { caption: "TEST YOUR STRENGTH", value: points }),
+      this.loadGondola("SKILL SHOT"),
+    ]);
   }
 
-  private loadGondola(source: string): void {
+  /** One more gondola on the ring, or the wheel turns. Returns the scene that
+   * says so, for the caller to show after its own. */
+  private loadGondola(source: string): DmdScene {
     this.gondolas++;
     const W = rules.ferrisWheel;
     if (this.gondolas < W.gondolas) {
-      this.ctx.push(
-        new MessageScene([[source, `GONDOLA ${this.gondolas} OF ${W.gondolas}`]], 1.2),
-        1,
-      );
-      return;
+      return this.ctx.scene("gondola", {
+        caption: source,
+        sub: `GONDOLA ${this.gondolas} OF ${W.gondolas}`,
+        marks: Array.from({ length: W.gondolas }, (_, i) => i < this.gondolas),
+      });
     }
     this.gondolas = 0;
     this.wheelTurns++;
     this.ctx.scoring.multiplier = Math.min(this.wheelTurns + 1, W.maxMultiplier);
     this.ctx.sfx("multiplier");
-    const caption = `WHEEL TURNS  X${this.ctx.scoring.multiplier}`;
-    const frames = this.ctx.baked("wheel");
-    this.ctx.push(
-      frames ? new BakedDmdScene(frames, 8, caption) : new MessageScene([[caption]], 1.4, true),
-      2,
-    );
+    return this.ctx.scene("wheel-turns", { caption: "WHEEL TURNS", sub: `×${this.ctx.scoring.multiplier}` });
   }
 
   // ── the sky ride ──
@@ -467,36 +470,35 @@ export class MidwayLogic implements TableLogic {
     this.comboStep =
       this.now - this.lastLoopAt < combo.windowS ? Math.min(combo.maxStep, this.comboStep + 1) : 1;
     this.lastLoopAt = this.now;
-    if (this.comboStep >= combo.passChain) this.punch("skyride");
+    const pass = this.comboStep >= combo.passChain ? this.punch("skyride") : [];
+    const completes = pass.length > 1; // the punch, and the perfect day it makes
     const factor = 2 ** (this.comboStep - 1);
-    const points = rules.points.orbit * factor;
     const label = factor > 1 ? `SKY RIDE X${factor}` : "SKY RIDE";
-    if (this.ctx.scoring.award(points, label) > 0) {
-      const frames = this.ctx.baked("skyride");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, `${label} ${fmtScore(points)}`)
-          : new MessageScene([[label, fmtScore(points)]], 1.2),
-        1,
-      );
+    const points = this.ctx.scoring.award(rules.points.orbit * factor, label);
+    if (points > 0) {
+      this.ctx.sfx("combo");
+      pass.unshift(this.ctx.scene("sky-ride", { caption: factor > 1 ? `SKY RIDE ×${factor}` : label, value: points }));
     }
+    this.show(completes ? 2 : 1, pass);
   }
 
   // ── the ride pass + fireworks finale ──
 
-  private punch(ride: string): void {
-    if (this.pass.has(ride) || this.fireworksReady || this.fireworksActive) return;
+  /** Returns the scenes this earns, for the caller to show after its own. */
+  private punch(ride: string): DmdScene[] {
+    if (this.pass.has(ride) || this.fireworksReady || this.fireworksActive) return [];
+    const { rides } = rules.ridePass;
+    // for the picture: null to come, false punched before, true punched now
+    const marks = rides.map((r) => (r === ride ? true : this.pass.has(r) ? false : null));
     this.pass.add(ride);
-    this.ctx.push(
-      new MessageScene([["RIDE PASS", `${this.pass.size} OF ${rules.ridePass.rides.length} PUNCHED`]], 1.1),
-      1,
-    );
-    if (this.pass.size >= rules.ridePass.rides.length) {
+    const scenes = [this.ctx.scene("ride-pass", { caption: "RIDE PASS", sub: `${this.pass.size} OF ${rides.length} PUNCHED`, marks })];
+    if (this.pass.size >= rides.length) {
       this.fireworksReady = true;
       this.ctx.bus.emit("mode", { kind: "fireworksReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["A PERFECT DAY", "SHOOT THE PRIZE BOOTH"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      scenes.push(this.ctx.scene("perfect-day", { caption: "A PERFECT DAY", sub: "SHOOT THE PRIZE BOOTH" }));
     }
+    return scenes;
   }
 
   private startFireworks(): void {
@@ -507,17 +509,10 @@ export class MidwayLogic implements TableLogic {
     this.fireworksWasActive = true;
     this.ctx.scoring.eclipseFactor = rules.fireworks.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "fireworksStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("fireworks");
     this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, `ALL SCORES X${rules.fireworks.scoreFactor}`, 1.0)
-        : new MessageScene(
-            [["FIREWORKS FINALE", `ALL SCORES X${rules.fireworks.scoreFactor}`]],
-            1.5,
-            true,
-          ),
+      this.ctx.scene("fireworks", { caption: "FIREWORKS FINALE", sub: `ALL SCORES ×${rules.fireworks.scoreFactor}` }),
       3,
     );
   }
@@ -525,8 +520,27 @@ export class MidwayLogic implements TableLogic {
   /** Live ticker for the score readout (DMD pass). */
   dmdStatus(): string | undefined {
     if (this.fireworksActive) return `FINALE ${Math.ceil(this.fireworksUntil - this.now)}`;
-    const letters = ["P", "A", "R", "K"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
+    // whatever is waiting at the booth takes turns with the two counts
+    if (this.now % 6 < 2.5) {
+      if (this.fireworksReady) return "SHOOT THE PRIZE BOOTH";
+      if (this.boothLit) return this.bellLit ? "BOOTH RINGS THE BELL" : "PRIZE BOOTH IS LIT";
+    }
+    const letters = ["P", "A", "R", "K"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
     return `${letters}  WHEEL ${this.gondolas}/${rules.ferrisWheel.gondolas}`;
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus). */
+  dmdMode(): DmdMode | undefined {
+    if (this.fireworksActive) {
+      return {
+        title: "FIREWORKS",
+        left: this.fireworksUntil - this.now,
+        total: rules.fireworks.durationS,
+        value: this.ctx.scoring.payout(rules.fireworks.coasterJackpot),
+        label: "COASTER",
+      };
+    }
+    return undefined;
   }
 
   /** Both-flipper progress readout (DMD pass). */
@@ -540,31 +554,48 @@ export class MidwayLogic implements TableLogic {
 
   // ─────────────── RING THE BELL (DMD video mode) ───────────────
   // The power meter oscillates; a flipper press takes the swing at the
-  // meter's current height (DING >= 0.88, STRONG >= 0.6, else FAIR); an
-  // unswung window judges as a miss. Ends at bellGame.durationS (sim-safe).
+  // meter's current height (BELL_DING, BELL_STRONG, else FAIR); an unswung
+  // window judges as a miss. Ends at bellGame.durationS (sim-safe).
 
   private bgPower(): number {
-    const t = this.now - this.bgStart - 1.6;
-    return t < 0 ? 0 : Math.abs(Math.sin(t * 2.6));
+    const t = this.now - this.bgStart - BELL_LEAD_S;
+    return t < 0 ? 0 : Math.abs(Math.sin(t * BELL_RATE));
   }
 
   private bgSwingNow(): void {
     if (this.bgSwing >= this.bgResults.length || this.bgResults[this.bgSwing] !== null) return;
     const p = this.bgPower();
-    const tier = p >= 0.88 ? 3 : p >= 0.6 ? 2 : 1;
+    const tier = p >= BELL_DING ? 3 : p >= BELL_STRONG ? 2 : 1;
     this.bgResults[this.bgSwing] = tier;
+    let points: number;
     if (tier === 3) {
-      this.ctx.scoring.award(rules.bellGame.dingValue, "DING");
-      this.ctx.sfx("bank");
-      if (rules.bellGame.dingLoadsGondola) this.loadGondola("BELL GAME");
+      points = this.ctx.scoring.award(rules.bellGame.dingValue, "DING");
+      this.ctx.sfx("special");
+      if (rules.bellGame.dingLoadsGondola) this.holdNews(this.loadGondola("BELL GAME"));
     } else if (tier === 2) {
-      this.ctx.scoring.award(Math.floor(rules.bellGame.dingValue / 2), "STRONG");
-      this.ctx.sfx("rollover");
+      points = this.ctx.scoring.award(Math.floor(rules.bellGame.dingValue / 2), "STRONG");
+      this.ctx.sfx("award");
     } else {
-      this.ctx.scoring.award(Math.floor(rules.bellGame.dingValue / 5), "FAIR");
-      this.ctx.sfx("target");
+      points = this.ctx.scoring.award(Math.floor(rules.bellGame.dingValue / 5), "FAIR");
+      this.ctx.sfx("hit");
     }
+    this.noteSwing(p, points);
     this.bgSwing++;
+  }
+
+  /** Remember how the current swing went, for the picture. */
+  private noteSwing(height: number, points: number): void {
+    this.bgHeights[this.bgSwing] = height;
+    this.bgMoments[this.bgSwing] = this.now - this.bgStart;
+    this.bgPaid[this.bgSwing] = points;
+  }
+
+  /** Gondola news waits until the game gives the panel back. The last counts,
+   * unless the wheel turned. */
+  private holdNews(scene: DmdScene): void {
+    if (this.bgNewsTurned) return;
+    this.bgNews = scene;
+    this.bgNewsTurned = this.gondolas === 0;
   }
 
   private startBellGame(): void {
@@ -573,33 +604,44 @@ export class MidwayLogic implements TableLogic {
     this.bgStart = this.now;
     this.bgSwing = 0;
     this.bgResults = Array.from({ length: rules.bellGame.swings }, () => null);
+    this.bgHeights = [];
+    this.bgMoments = [];
+    this.bgPaid = [];
+    this.bgNews = undefined;
+    this.bgNewsTurned = false;
+    const state: BellState = {
+      t: 0, lead: BELL_LEAD_S, every: BELL_EVERY_S, power: 0, speed: 0, strong: BELL_STRONG, ding: BELL_DING,
+      results: this.bgResults, heights: this.bgHeights, moments: this.bgMoments, paid: this.bgPaid,
+    };
+    this.bellState = state;
     this.ctx.holdScoop?.("booth", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        (() => {
-          const f = this.ctx.baked("bellgame");
-          return f
-            ? new BakedDmdScene(f, 9, "FLIP AT THE TOP")
-            : new MessageScene([["RING THE BELL", "FLIP AT THE TOP"]], 1.4, true);
-        })(),
-        new BellGameScene(() => ({
-          active: this.bgActive,
-          power: this.bgPower(),
-          results: this.bgResults,
-        })),
-      ]),
+      // pure display: the timers and outcomes are all here
+      this.ctx.scene("bell-game", {
+        caption: "RING THE BELL",
+        sub: "FLIP AT THE BELL",
+        live: () => {
+          if (!this.bgActive || this.bellState !== state) return undefined;
+          state.t = this.now - this.bgStart;
+          state.power = this.bgPower();
+          const swing = (state.t - BELL_LEAD_S) * BELL_RATE;
+          state.speed = swing < 0 ? 0 : BELL_RATE * Math.cos(swing) * Math.sign(Math.sin(swing));
+          return state;
+        },
+      }),
       3,
     );
   }
 
   private updateBellGame(): void {
     const t = this.now - this.bgStart;
-    // each swing window is 2.6 s; letting it lapse judges as a miss
-    const windowEnd = 1.6 + (this.bgSwing + 1) * 2.6;
+    // letting a swing's window lapse judges it as a miss
+    const windowEnd = BELL_LEAD_S + (this.bgSwing + 1) * BELL_EVERY_S;
     if (this.bgSwing < this.bgResults.length && t >= windowEnd) {
       this.bgResults[this.bgSwing] = 0;
-      this.ctx.sfx("target");
+      this.noteSwing(0, 0);
+      this.ctx.sfx("miss");
       this.bgSwing++;
     }
     if (t >= rules.bellGame.durationS) this.endBellGame(false);
@@ -610,13 +652,14 @@ export class MidwayLogic implements TableLogic {
     this.ctx.holdScoop?.("booth", false);
     if (abandoned) return;
     const dings = this.bgResults.filter((r) => r === 3).length;
-    this.ctx.push(
-      new MessageScene(
-        [dings === this.bgResults.length ? ["EVERY SWING RANG", "THE WHOLE MIDWAY HEARD"] : [`${dings} DINGS`]],
-        1.4,
-        dings === this.bgResults.length,
-      ),
-      3,
-    );
+    const all = dings === this.bgResults.length;
+    const points = this.bgPaid.reduce((sum, n) => sum + n, 0);
+    const result = this.ctx.scene("bell-result", {
+      caption: all ? "EVERY SWING RANG" : `${dings || "NO"} DING${dings === 1 ? "" : "S"}`,
+      sub: all ? "THE WHOLE FAIR HEARD" : "",
+      value: points || undefined,
+      marks: this.bgResults.map((r) => r === 3),
+    });
+    this.show(3, this.bgNews ? [result, this.bgNews] : [result]);
   }
 }

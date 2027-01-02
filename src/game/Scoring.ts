@@ -55,10 +55,15 @@ export class Scoring {
     this.lastLabelAge += dt;
   }
 
+  /** What `award` would pay for this many points at the moment. */
+  payout(points: number): number {
+    return Math.round(points * this.multiplier * this.eclipseFactor);
+  }
+
   /** Returns the multiplied points actually added (0 while muted). */
   award(points: number, label: string): number {
     if (this.muted) return 0; // also blocks Modes-driven awards (orbits) on a tilted ball
-    const p = Math.round(points * this.multiplier * this.eclipseFactor);
+    const p = this.payout(points);
     this.total += p;
     this.lastLabel = label;
     this.lastLabelAge = 0;

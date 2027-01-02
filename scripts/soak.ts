@@ -105,7 +105,7 @@ for (const tableId of tables) {
     saverActive: () => simNow - lastLaunch < 8,
     shake: () => {},
     push: () => {},
-    baked: () => undefined,
+    scene: () => ({ update: () => true }),
     holdScoop: (id, open) => {
       const k = kickers.find((k) => k.def.id === id);
       if (open) k?.beginExtendedHold();

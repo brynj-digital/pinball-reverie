@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { TidebreakerLogic } from "../../game/tidebreaker";
@@ -135,9 +136,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const TIDEBREAKER_SPEC: TableSpec = {
-  id: "tidebreaker",
-  name: "TIDEBREAKER",
-  tagline: "AN ABYSSAL SALVAGE",
+  ...CATALOGUE.tidebreaker,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new TidebreakerLogic(ctx),
@@ -145,7 +144,6 @@ export const TIDEBREAKER_SPEC: TableSpec = {
     ["D-I-V-E DEEPENS", "THE GAUGE"],
     ["HAUL THE BELL", "WAKE LEVIATHAN"],
   ],
-  highScoreKey: "pinball-highscores-tidebreaker-v1",
   // dark verdigris field walls (abyss-300/500 blend); habitrail stays chrome;
   // ramp glass is cyan-400 abyssal blue, not the dayglo default (STYLE-GUIDE §2)
   theme: {
@@ -156,3 +154,5 @@ export const TIDEBREAKER_SPEC: TableSpec = {
     accentDeep: 0x147986,
   },
 };
+
+export default TIDEBREAKER_SPEC;

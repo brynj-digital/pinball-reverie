@@ -352,19 +352,27 @@ Same trick real night fairs use. Art gradient down the table: moon + wheel
 against deep sky → ride silhouettes ablaze → the sodium wash of the
 midway → ticket booth and gates at the slings.
 
-## 5. DMD scenes (masters in `design/dmd-scenes/`, baked as always)
+## 5. Display (redrawn 2027-01-02)
 
-1. **Coaster POV** — chain-lift climb, pause at the crest, the drop. Worth
-   the most frames.
-2. **High striker** — hammer swing, puck climbing the tower, meter verdict;
-   DING rings the bell.
-3. **Ghost train** — tunnel doors bang open, one ghost swoop, doors slam.
-4. **Wheel turn** — the ferris wheel rotating one stop, gondola lamps
-   filling; doubles as the bonus-X fanfare.
-5. **Fireworks finale** — skyline silhouette, three bursts. Also the
-   attract-loop closer.
+The amber display is the **ticket-booth marquee sign** here, and every ride
+plays on it: the coaster hangs on its crest and dives at the viewer, the
+ghost train doors burst, the tower brakes in a shower of sparks (and somebody's
+shoe follows it down), each booth prize makes its own entrance, and the pass is
+bitten one star at a time. It is meant to be bright and busy: behind the words
+there is always a tent, a string of bulbs, a crowd or the skyline of the
+painted table. A weak swing is overtaken by a snail, and the chicken exit
+leaves an egg behind, which hatches. Crowds are black against the lights; only
+people on a ride, or just off one, have faces. The five icons on the pass are a loop
+of track, the toothed ghost train door, the tower, a cabin and the bell.
 
-The amber DMD is diegetically the **ticket-booth marquee sign** here.
+Sprites are in `design/dmd-scenes/midway.svg` and the scenes in
+`src/render/dmd/scenes/midway.ts`. Behind the score the big wheel turns slowly;
+in the finale rockets burst in the gap between the score and the seconds.
+RING THE BELL lays the tower along the panel with the bell nearest the player:
+where the puck is drawn is where a swing is judged, the three stretches are
+painted FAIR, STRONG and DING, and the DING stretch blazes for exactly as long
+as a swing would ring. A swing taken before the puck has moved is told TOO
+SOON and still paid as FAIR. The bar beneath burns down to the end of the swing.
 
 ## 6. Audio direction
 
@@ -377,6 +385,25 @@ stack. SFX: bumpers = dodgem klaxons at three pitches, spinner =
 turnstile ratchet, high striker = rising slide-whistle + bell DING, scoop
 = ticket-machine chunk-chunk, kickback = rubber-stamp thump, coaster crest
 = whistling drop, tilt = the PA "park is now closing" chime.
+
+**Built (2027-01-02):** "The Barker's Waltz-That-Isn't", C major, 158 BPM, 96
+bars of main (2 minutes 26 seconds) for the sampled engine. Calliope and
+trombone over a tuba that hands its oom-pah to a string bass; both are round
+and deep in every state, with next to nothing above 1 kHz. The hook is four
+notes in the rhythm 3+3+2+2 that a horn answers while the park claps along on
+two and four. The verse is a clown's walk, one wide step up and two long ones
+down, and the same walk in three is the real waltz in the middle, sixteen bars
+of it laid over twelve of four. A pianola solo goes round the dominants. Each
+punch on the ride pass adds a layer: a flute tune, shaker and toms, a tracker
+arpeggio, low brass, then the bulbs. RING THE BELL climbs by semitones, and
+FIREWORKS FINALE runs at 172 with the drums in double time. Effects keep the
+list above, with two changes: the five dodgems have five horns, not three, and
+the biggest awards, the DING among them, end in a ripple of applause. Two
+things to keep out of this song: a figure of three notes going round in the
+pianola, and two lone claps after the hook, because each belongs to somebody
+else's well known tune. Song in `src/audio/music/midway.ts`, effects in
+`src/audio/palettes/midway.ts`, the tuba, string bass, pianola and drum roll at
+the end of `src/audio/bank.ts`.
 
 ## 7. Engine requirements & cut line
 

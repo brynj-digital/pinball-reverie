@@ -34,7 +34,7 @@ See [tokens.css](tokens.css) and [previews/colors.html](previews/colors.html).
 Families: **field** (playfield darks), **steel** (blue structure), **chrome**
 (ball/rails/bezels), **brass** (flippers, warm mechanicals), **neon** accents
 (magenta / cyan / green / violet / amber / red / rose / ice / yellow, plus
-alert red), **DMD amber** (5-level ramp), and
+alert red), **DMD amber** (six stops of a 16-level ramp), and
 **debug** (green bodies / orange sensors — engineering overlay only, never in
 shipped art; these exact values are what the in-game debug overlay draws).
 
@@ -317,25 +317,50 @@ See [previews/typography.html](previews/typography.html).
 - **UI text:** pixel-grotesk voice; in code, `ui-monospace` stack at 12/16 px
   with 10 px captions and 13 px letter-spaced uppercase headers, `--steel-300`
   on dark, `--chrome-200` for emphasis.
-- **DMD text:** bitmap fonts only — `BIG_DIGITS` 8×12 for score, `FONT_5X7` for
-  everything else. Glyphs are part of this system (defined in the DMD preview);
-  scenes never render vector type onto the dot grid.
+- **DMD text:** bitmap fonts only, all drawn for this game
+  (`src/render/dmd/fonts.ts`): `TINY` 3×5 labels, `SMALL` 5×7 running text,
+  `BOLD` 9 rows, `DISPLAY` 13 rows for the word of the moment, `MID` 12 and
+  `SCORE` 16 rows for numerals. Use the finishes in `STYLE` (`Dots.ts`) so the
+  nine tables match; scenes never render vector type onto the dot grid.
 
 ## 6. The DMD (plan §5b/§5c)
 
 See [previews/dmd.html](previews/dmd.html) — the rendered reference.
 
-- **Grid 128 × 32**, round dots, dot diameter 0.72 of cell pitch.
-- **4 levels per dot (0 to 3):** off, dim, mid, lit. `--dmd-hi` is only the hot
-  core drawn inside a lit dot, never a level of its own. Scenes are authored
-  in these 4 levels; no intermediate colours.
-- Lit dots bloom: soft halo ~40% of dot diameter (the LED dot sprites add this
-  in-game; bake plain levels, not pre-bloomed art).
+- **Grid 128 × 32**, round dots with a soft rim, about 0.8 of cell pitch.
+- **16 levels per dot (0 to 15)** along the `--dmd-*` ramp, from unlit brown to
+  hot white. In between levels are dithered, never new colours.
+- The panel adds the glow round bright dots; draw plain levels, never a halo.
+- **Fill the panel.** A scene uses all 32 rows, has one big silhouette that
+  reads in half a second, is shaded (light from the top left, §7), and moves
+  from its first frame. Thin dim outlines on black read as nothing.
+- **Words win.** Lettering sits at levels 11 to 15 with its dark halo; whatever
+  is behind it stays at level 6 or lower. What lives behind the score stays at
+  level 4 or lower. An award shows its points in big numerals.
+- **Two beats.** The caption hits the middle of the panel alone, then moves up
+  as the points land under it (`prize` in `src/render/dmd/shared.ts`). Two
+  clear rows stay above and below, so bulbs round the edge never touch words.
+  Leave at least half a second to read the points.
+- **Light on letters only.** A sweep of light crosses the word (`shine`), never
+  the picture behind it. A shake stretches the edge dots, so no black border
+  opens up.
+- In the attract show on a phone the settings button covers the top right of
+  the panel, 16 dots each way: put nothing there that has to be seen.
+- A prompt never clips: 21 glyphs of `SMALL` fill the row, and `fit` steps down
+  a size when a word might not.
 - Panel sits behind smoked glass (`--dmd-bg`) in a `--steel-700` bezel with a
   1 mm `--chrome-400` top rim.
-- Authoring pipeline: scene authored at 128×32 logical → quantised to dot
-  frames once at load (`src/render/dmd/bake.ts`) → LED dot sprites at
-  runtime. Never live SVG/DOM at 60 fps.
+- **Art:** one sheet per table, `design/dmd-scenes/<table>.svg`, one unit to
+  one dot. Each top-level `<g data-sprite="name" data-rect="x y w h">` is a
+  sprite (`data-frames="n"` for frames side by side to the right,
+  `data-glow="1"` for pure light). Paint in the sixteen greys `#000` to `#fff`:
+  the repeated digit is the level. Unpainted is see-through. The sheet becomes
+  levels once at load (`src/render/dmd/sheet.ts`); never live SVG at 60 fps.
+- **Movement:** `src/render/dmd/scenes/<table>.ts`, one draw function of time
+  per scene over the toolkit in `Dots.ts`. Scenes show what the rules decided
+  and decide nothing. Rules ask by name: `ctx.scene("comet", { caption, value })`.
+- Letters of a set still to be won are shown unlit, never as dots or dashes:
+  write them small (`"GAle"`) and the display dims them.
 
 ## 7. Materials & lighting
 
@@ -498,7 +523,7 @@ Before any asset ships into the game:
 3. Key light from top-left (§7).
 4. Playfield elements: collision/sensor/anchor layers named per §4 and
    verified against the in-game debug overlay.
-5. DMD scenes: 128×32, 4 levels, bitmap type only (§6).
+5. DMD scenes: 128×32, 16 levels, bitmap type only, panel filled (§6).
 6. Original IP — evokes the era, copies nothing.
 7. App icon: the master is `design/app-icon.svg` (512, full-bleed void
    field, subject inside the central 80% maskable-safe circle — one master
@@ -516,3 +541,55 @@ Before any asset ships into the game:
    emits `favicon-{16,32}.png` from this master and copies it through as
    `public/icons/favicon.svg` (linked from `index.html` ahead of the PNG
    fallbacks).
+
+## 10. Audio (added 2027-01-02)
+
+Everything heard is synthesised from code in this repository. Songs are text
+(the notation is documented at the top of `src/audio/notation.ts`), one file a
+table in `src/audio/music/`; effects are layers of the same instruments, with
+shared defaults in `src/audio/sfx.ts` and one palette a table in
+`src/audio/palettes/`.
+
+- **Levels**, measured with `npm run render-audio <table>` at the default
+  volumes: main music at -20 LUFS (give or take 1), mode and multiball within
+  2 of it, ready and attract 4 to 7 quieter. No true peak above -1 dB with
+  everything sounding at once. Set a song's `gain` last, to land there.
+- **Balance.** Kick, bass, snare and melody stay near the centre; everything
+  else is panned. Only the melody and the bass may be loud: pads and
+  arpeggios sit 6 dB or more below the tune.
+- **An effect has two halves:** a mechanical layer (what the machine did:
+  thump, coil, knock, clack) and a musical one (what it means). The musical
+  half is written in steps of the song's scale, never as fixed pitches, so it
+  always belongs to the music under it; `chord: true` moves it to the chord
+  sounding at that moment. Layers with a pitch stay in tune; only mechanical
+  layers are detuned from one play to the next (`vary`).
+- **Rank.** Flippers, walls and rollovers never duck the music. Awards dip it a
+  little, jackpots more, and only a wizard start, a super jackpot and a tilt
+  take the floor.
+- **A palette is a character, not a list.** Override what the brief asks for
+  (Moondial: brass clockwork and glass bells) and leave the rest to the
+  defaults. Repeats need a little `vary`, and a spinner or a wall needs `gap`.
+- **Songs** have at least 64 different bars in main, a melody that lands on
+  chord tones on strong beats, and no two held voices a semitone apart
+  (`npm run songcheck <table>` lists every exception).
+- **Nine songs, nine characters.** Each is known within two bars by its groove,
+  lead instrument and harmony. Before writing a hook, compare its scale steps
+  and rhythm with the other eight.
+- **The bass is round and deep, never bright.** Measured alone, no more of it
+  lies above 1.5 kHz than in Moondial's main, in any state.
+- **The tune breathes.** It rests for two beats or more at the end of a
+  phrase while another part answers, and main has at least one stretch of four
+  bars with no tune at all. Sections differ in level (`v`) by 3 LU or more
+  between the quietest and the loudest; drums vary every fourth bar and fill
+  only at the end of a section. Keep the bass off the beats where the kick
+  lands, the first of each bar excepted.
+- **Progress can be heard.** The tracks with a `from` level arrive as the
+  wizard mode comes closer. Make the first of them something a player would
+  notice, such as a second tune or a tom line, and not only more shimmer.
+- **Stingers.** `saved`, `jackpot` and `super` interrupt the music, take its
+  tempo and hand it back, so they set no bpm. `lost`, `bonus` and `start` end
+  it and lead into another state, so they set one. Write music only for
+  states and stingers the table's rules can reach; `songcheck` refuses the rest.
+- **IP.** No melody, riff or sound taken or paraphrased from a game, film or
+  recording, the classic pinball games above all; section 0 of each BRIEF says
+  what its table must not resemble.

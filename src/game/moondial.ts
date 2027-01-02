@@ -1,57 +1,29 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/moondial/rules.json";
 
-/**
- * ALIGN THE SCOPE — the DMD video mode (SIGNAL BOX pattern: pure display,
- * MoondialLogic owns every timer and outcome; the headless sims resolve
- * the mode without this scene ever updating).
- */
-export class AlignScopeScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      offset: number; // reticle offset from the star, dots
-      results: (boolean | null)[];
-      locking: boolean; // inside the judge flash window
-    },
-  ) {}
+/** ALIGN THE SCOPE: seconds between judgements, and how far off still counts. */
+const SCOPE_EVERY_S = 2.4;
+const SCOPE_WINDOW = 2.5;
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("ALIGN THE SCOPE", 0, 3);
-    // the star, fixed at centre; the reticle drifts around it
-    const cx = 64;
-    const cy = 16;
-    dmd.set(cx, cy, 4);
-    dmd.set(cx - 1, cy, 2);
-    dmd.set(cx + 1, cy, 2);
-    dmd.set(cx, cy - 1, 2);
-    dmd.set(cx, cy + 1, 2);
-    const rx = cx + Math.round(s.offset);
-    const lv = s.locking ? 4 : 3;
-    for (let k = -1; k <= 1; k++) {
-      dmd.set(rx - 5, cy + k, lv);
-      dmd.set(rx + 5, cy + k, lv);
-      dmd.set(rx + k, cy - 4, lv);
-      dmd.set(rx + k, cy + 4, lv);
-    }
-    // result stars along the bottom
-    s.results.forEach((r, i) => {
-      const x = 52 + i * 12;
-      const level = r === null ? 1 : r ? 4 : 2;
-      dmd.set(x, 27, level);
-      dmd.set(x - 1, 28, level);
-      dmd.set(x + 1, 28, level);
-      dmd.set(x, 29, level);
-    });
-    return false;
-  }
+/** ALIGN THE SCOPE as the display sees it, asked for every frame. */
+export interface ScopeState {
+  /** Where the tube points: -10 to 10, true at 0. */
+  offset: number;
+  /** Whether there is still a star to judge. */
+  open: boolean;
+  results: readonly (boolean | null)[];
+  /** Seconds into the mode. */
+  t: number;
+  every: number;
+  window: number;
+  /** Points won so far. */
+  points: number;
 }
+
+/** The display scene for each entry of rules.telescope.sightings, in order. */
+const SIGHTING_SCENES = ["comet", "meteors", "nebula", "supernova"];
 
 /** Entry→exit (either direction) within this window counts as an orbit. */
 const ORBIT_PAIR_WINDOW = 3.5;
@@ -97,6 +69,8 @@ export class MoondialLogic implements TableLogic {
   private asOffset = 0;
   private asDrift = 1;
   private asResults: (boolean | null)[] = [];
+  private asPoints = 0;
+  private scope = { offset: 0, results: this.asResults, t: 0, every: SCOPE_EVERY_S, window: SCOPE_WINDOW, open: true, points: 0 };
   private eclipseStartTotal = 0;
 
   constructor(private ctx: TableLogicCtx) {
@@ -107,22 +81,12 @@ export class MoondialLogic implements TableLogic {
     });
     ctx.bus.on("bankComplete", () => {
       this.banks++;
-      this.checkReady();
+      this.pushReady();
     });
     ctx.bus.on("score", ({ label, points }) => {
-      const isOrbit = label.startsWith("ORBIT") || label === "ECLIPSE ORBIT";
-      const orbitFrames = ctx.baked("orbit");
-      const bankFrames = ctx.baked("bank");
-      if (isOrbit && orbitFrames) {
-        ctx.push(
-          new BakedDmdScene(orbitFrames, 11, `${label} ${fmtScore(points)}`),
-          label === "ECLIPSE ORBIT" ? 2 : 1,
-        );
-      } else if (label === "BANK BONUS" && bankFrames) {
-        ctx.push(new BakedDmdScene(bankFrames, 11, `BANK ${fmtScore(points)}`));
-      } else if (isOrbit || label === "BANK BONUS") {
-        ctx.push(new MessageScene([[label, fmtScore(points)]], 1.3));
-      }
+      if (label === "ECLIPSE ORBIT") ctx.push(ctx.scene("eclipse-orbit", { caption: label, value: points }), 2);
+      else if (label.startsWith("ORBIT")) ctx.push(ctx.scene("orbit", { caption: label, value: points }), 1);
+      else if (label === "BANK BONUS") ctx.push(ctx.scene("bank", { caption: "COMET BANK", value: points }));
     });
   }
 
@@ -135,6 +99,22 @@ export class MoondialLogic implements TableLogic {
     return Math.max(0, this.eclipseUntil - this.now);
   }
 
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    return this.eclipseActive ? "wizard" : this.asActive ? "mode" : "main";
+  }
+
+  /** How near the eclipse is. */
+  intensity(): number {
+    const E = rules.eclipse;
+    if (this.eclipseReady) return 1;
+    return (Math.min(1, this.banks / E.banksRequired) + Math.min(1, this.orbits / E.orbitsRequired)) * 0.45;
+  }
+
+  modeRemaining(): number {
+    return this.eclipseRemaining;
+  }
+
   update(dt: number): void {
     this.now += dt;
     if (this.asActive) this.updateAlignScope(dt);
@@ -143,10 +123,11 @@ export class MoondialLogic implements TableLogic {
       this.ctx.scoring.eclipseFactor = 1;
       this.ctx.bus.emit("mode", { kind: "eclipseEnd" });
       this.ctx.push(
-        new MessageScene(
-          [["ECLIPSE OVER"], ["ECLIPSE TOTAL", fmtScore(this.ctx.scoring.total - this.eclipseStartTotal)]],
-          1.3,
-        ),
+        this.ctx.scene("eclipse-over", {
+          caption: "ECLIPSE OVER",
+          sub: "ECLIPSE TOTAL",
+          value: this.ctx.scoring.total - this.eclipseStartTotal,
+        }),
         2,
       );
     }
@@ -156,7 +137,15 @@ export class MoondialLogic implements TableLogic {
   dmdStatus(): string | undefined {
     if (this.eclipseActive) return `ECLIPSE ${Math.ceil(this.eclipseRemaining)}`;
     if (this.eclipseReady) return "SHOOT THE ORBIT";
-    return `MOONS ${this.litMoons.size}/3  X${this.ctx.scoring.multiplier}`;
+    return `MOONS ${this.litMoons.size}/3`; // the display prints the multiplier itself
+  }
+
+  /** The eclipse's countdown, and what an orbit pays until it ends. */
+  dmdMode(): DmdMode | undefined {
+    if (!this.eclipseActive) return undefined;
+    const { durationS, orbitValue } = rules.eclipse;
+    const value = this.ctx.scoring.payout(orbitValue);
+    return { title: "ECLIPSE", left: this.eclipseRemaining, total: durationS, value, label: "ORBIT" };
   }
 
   /** Both-flipper progress readout (DMD pass). */
@@ -209,14 +198,7 @@ export class MoondialLogic implements TableLogic {
       if (this.ctx.scoring.multiplier < 5) {
         this.ctx.scoring.multiplier++;
         this.ctx.sfx("multiplier");
-        const caption = `MULTIPLIER ×${this.ctx.scoring.multiplier}`;
-        const frames = this.ctx.baked("moon");
-        this.ctx.push(
-          frames
-            ? new BakedDmdScene(frames, 9, caption)
-            : new MessageScene([[caption]], 1.4, true),
-          2,
-        );
+        this.ctx.push(this.ctx.scene("moon", { caption: `MULTIPLIER ×${this.ctx.scoring.multiplier}` }), 2);
       }
     }
   }
@@ -253,8 +235,8 @@ export class MoondialLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "FIRST LIGHT");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["FIRST LIGHT", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    this.ctx.push(this.ctx.scene("first-light", { caption: "FIRST LIGHT", value: points }), 2);
     // spot one unlit moon lane (completion logic shared with onRollover)
     const unlit = ["1", "2", "3"].find((m) => !this.litMoons.has(m));
     if (unlit) this.spotMoon(unlit);
@@ -269,26 +251,24 @@ export class MoondialLogic implements TableLogic {
     if (this.scopeLit || this.asActive) return;
     const T = rules.telescope;
     const s = T.sightings[this.sightingIdx];
+    const picture = SIGHTING_SCENES[this.sightingIdx] ?? "award";
     const spotted = T.lastSpotsOrbit && this.sightingIdx === T.sightings.length - 1;
     this.sightingIdx = (this.sightingIdx + 1) % T.sightings.length;
     if (this.sightingIdx === 0) this.scopeLit = true; // the log is full: align
+    this.ctx.sfx(this.scopeLit ? "awardBig" : "award");
     const points = this.ctx.scoring.award(s.points, s.name);
     this.ctx.scoring.bonusUnits += T.bonusUnit;
+    let ready: DmdScene | undefined;
     if (spotted && !this.eclipseReady && !this.eclipseActive) {
       this.orbits++;
-      this.checkReady();
+      ready = this.checkReady();
     }
     this.ctx.bus.emit("telescope", { name: s.name, points, spotted });
     // the ball sits captive in the scoop while this plays — the one moment
     // the player is guaranteed to be watching the DMD
-    const frames = this.ctx.baked("telescope");
-    const reveal = frames
-      ? new BakedDmdScene(frames, 8, `${s.name} ${fmtScore(points)}`)
-      : new MessageScene([[s.name, fmtScore(points)]], 1.6, true);
-    this.ctx.push(
-      spotted ? new SequenceScene([reveal, new MessageScene([["ORBIT SPOTTED"]], 1.0)]) : reveal,
-      2,
-    );
+    const reveal = this.ctx.scene(picture, { caption: s.name, value: points });
+    const then = ready ?? (spotted ? this.ctx.scene("orbit-spotted", { caption: "ORBIT SPOTTED" }) : undefined);
+    this.ctx.push(then ? new SequenceScene([reveal, then]) : reveal, 2);
   }
 
   private orbitEnd(end: "entry" | "exit"): void {
@@ -305,6 +285,7 @@ export class MoondialLogic implements TableLogic {
 
   private onOrbit(): void {
     if (this.eclipseActive) {
+      this.ctx.sfx("jackpot");
       this.ctx.scoring.award(rules.eclipse.orbitValue, "ECLIPSE ORBIT");
       return;
     }
@@ -313,17 +294,25 @@ export class MoondialLogic implements TableLogic {
       this.now - this.lastOrbitAt < combo.windowS ? Math.min(combo.maxStep, this.orbitStep + 1) : 1;
     this.lastOrbitAt = this.now;
     const factor = 2 ** (this.orbitStep - 1);
+    this.ctx.sfx("combo");
     this.ctx.scoring.award(rules.points.orbit * factor, factor > 1 ? `ORBIT ×${factor}` : "ORBIT");
 
     if (this.eclipseReady) {
       this.startEclipse();
     } else {
       this.orbits++;
-      this.checkReady();
+      this.pushReady();
     }
   }
 
-  private checkReady(): void {
+  private pushReady(): void {
+    const ready = this.checkReady();
+    if (ready) this.ctx.push(ready, 2);
+  }
+
+  /** Light the eclipse if all is ready, and return the scene that says so: a
+   * scene pushed beside a more important one would never be seen. */
+  private checkReady(): DmdScene | undefined {
     if (
       !this.eclipseReady &&
       !this.eclipseActive &&
@@ -332,13 +321,14 @@ export class MoondialLogic implements TableLogic {
     ) {
       this.eclipseReady = true;
       this.ctx.bus.emit("mode", { kind: "eclipseReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["ECLIPSE IS LIT", "SHOOT THE ORBIT"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      return this.ctx.scene("eclipse-lit", { caption: "ECLIPSE IS LIT", sub: "SHOOT THE ORBIT" });
     }
+    return undefined;
   }
 
   // ─────────────── ALIGN THE SCOPE (DMD video mode) ───────────────
-  // Timer-driven: star i judges at asStart + 2.4 + i×2.4; the mode ends at
+  // Timer-driven: star i judges at asStart + 2.4×(i + 1); the mode ends at
   // alignScope.durationS regardless of the DMD (the headless sims have no
   // DotMatrix, and an unclosed hold is a stuck ball).
 
@@ -353,25 +343,30 @@ export class MoondialLogic implements TableLogic {
     this.asOffset = Math.random() < 0.5 ? -7 : 7;
     this.asDrift = (Math.random() < 0.5 ? -1 : 1) * (2.4 + Math.random() * 1.4);
     this.asResults = Array.from({ length: rules.alignScope.stars }, () => null);
+    this.asPoints = 0;
     this.ctx.holdScoop?.("telescope", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        (() => {
-          const f = this.ctx.baked("alignscope");
-          return f
-            ? new BakedDmdScene(f, 9, "FLIPPERS NUDGE THE TUBE")
-            : new MessageScene([["ALIGN THE SCOPE", "FLIPPERS NUDGE THE TUBE"]], 1.4, true);
-        })(),
-        new AlignScopeScene(() => ({
-          active: this.asActive,
-          offset: this.asOffset,
-          results: this.asResults,
-          locking: ((this.now - this.asStart - 2.4) % 2.4) > 1.9,
-        })),
-      ]),
+      // pure display: the timers and outcomes are all below
+      this.ctx.scene("align-game", {
+        caption: "ALIGN THE SCOPE",
+        sub: "FLIPPERS NUDGE IT",
+        live: () => (this.asActive ? this.scopeState() : undefined),
+      }),
       3,
     );
+  }
+
+  private scopeState(): ScopeState {
+    const { scope } = this;
+    // once the last star is judged the picture holds where it was
+    const open = this.asResults.includes(null);
+    if (open || scope.open) scope.offset = this.asOffset;
+    scope.open = open;
+    scope.results = this.asResults;
+    scope.t = this.now - this.asStart;
+    scope.points = this.asPoints;
+    return scope;
   }
 
   private updateAlignScope(dt: number): void {
@@ -384,14 +379,14 @@ export class MoondialLogic implements TableLogic {
       this.asDrift = -this.asDrift;
     }
     for (let i = 0; i < this.asResults.length; i++) {
-      if (this.asResults[i] === null && t >= 2.4 + i * 2.4) {
-        const ok = Math.abs(this.asOffset) <= 2.5;
+      if (this.asResults[i] === null && t >= SCOPE_EVERY_S * (i + 1)) {
+        const ok = Math.abs(this.asOffset) <= SCOPE_WINDOW;
         this.asResults[i] = ok;
         if (ok) {
-          this.ctx.scoring.award(rules.alignScope.starValue, "STAR FIXED");
-          this.ctx.sfx("rollover");
+          this.asPoints += this.ctx.scoring.award(rules.alignScope.starValue, "STAR FIXED");
+          this.ctx.sfx("hit");
         } else {
-          this.ctx.sfx("target");
+          this.ctx.sfx("miss");
         }
         this.asDrift = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 1.6);
       }
@@ -404,15 +399,21 @@ export class MoondialLogic implements TableLogic {
     this.ctx.holdScoop?.("telescope", false);
     if (abandoned) return;
     const fixed = this.asResults.filter(Boolean).length;
-    if (fixed === this.asResults.length && rules.alignScope.allSpotsOrbit) {
-      this.ctx.push(new MessageScene([["EVERY STAR FIXED", "ORBIT SPOTTED"]], 1.5, true), 3);
+    const all = fixed === this.asResults.length;
+    const plate = this.ctx.scene("stars", {
+      caption: all ? "EVERY STAR FIXED" : `${fixed || "NO"} STAR${fixed === 1 ? "" : "S"} FIXED`,
+      value: this.asPoints || undefined,
+      marks: this.asResults,
+    });
+    let then: DmdScene | undefined;
+    if (all && rules.alignScope.allSpotsOrbit) {
       if (!this.eclipseReady && !this.eclipseActive) {
         this.orbits++;
-        this.checkReady();
+        then = this.checkReady();
       }
-    } else {
-      this.ctx.push(new MessageScene([[`${fixed} STARS FIXED`]], 1.3), 3);
+      then ??= this.ctx.scene("orbit-spotted", { caption: "ORBIT SPOTTED" });
     }
+    this.ctx.push(then ? new SequenceScene([plate, then]) : plate, 3);
   }
 
   private startEclipse(): void {
@@ -424,14 +425,8 @@ export class MoondialLogic implements TableLogic {
     this.eclipseWasActive = true;
     this.ctx.scoring.eclipseFactor = rules.eclipse.scoreFactor;
     this.ctx.bus.emit("mode", { kind: "eclipseStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("eclipse");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "ALL SCORES ×2", 1.0)
-        : new MessageScene([["LUNAR ECLIPSE", "ALL SCORES ×2"]], 1.5, true),
-      3,
-    );
+    this.ctx.push(this.ctx.scene("eclipse", { caption: "LUNAR ECLIPSE", sub: "ALL SCORES ×2" }), 3);
   }
 }

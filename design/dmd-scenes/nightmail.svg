@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="200" viewBox="0 0 210 200">
+  <title>The Night Mail: display sprites</title>
+  <desc>One unit is one dot. Greys #000 to #fff are levels 0 to 15. See src/render/dmd/sheet.ts for the convention.</desc>
+  <defs>
+    <linearGradient id="boiler" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#888"/><stop offset=".16" stop-color="#ddd"/><stop offset=".34" stop-color="#999"/><stop offset=".66" stop-color="#666"/><stop offset="1" stop-color="#222"/></linearGradient>
+    <linearGradient id="barrel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#999"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#999"/><stop offset="1" stop-color="#444"/></linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ccc"/><stop offset="1" stop-color="#555"/></linearGradient>
+    <linearGradient id="cab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#777"/><stop offset=".38" stop-color="#ddd"/><stop offset=".62" stop-color="#999"/><stop offset="1" stop-color="#444"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#bbb"/><stop offset=".5" stop-color="#777"/><stop offset="1" stop-color="#333"/></linearGradient>
+    <radialGradient id="dome" cx=".3" cy=".22" r=".85"><stop offset="0" stop-color="#eee"/><stop offset=".3" stop-color="#999"/><stop offset=".7" stop-color="#555"/><stop offset="1" stop-color="#222"/></radialGradient>
+    <radialGradient id="sack" cx=".3" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#bbb"/><stop offset=".8" stop-color="#666"/><stop offset="1" stop-color="#333"/></radialGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#222"/><stop offset="1" stop-color="#999"/></linearGradient>
+  </defs>
+
+  <!-- the mail engine from the side, running right: wheels and rods are drawn in code -->
+  <g data-sprite="engine" data-rect="0 0 92 27">
+    <path d="M3 19h70v5H3z" fill="#111"/>
+    <path d="M17 5.500C34 3 50 2.500 62 3.500C74 4.500 81 8 83 12V19H17z" fill="url(#boiler)"/>
+    <path d="M0 8Q0 4 4 4H18V19H0z" fill="url(#boiler)"/><path d="M1 3.500h18v1.500H1z" fill="#eee"/>
+    <path d="M4 7h9v6H4z" fill="#222"/><path d="M5 8h7v4H5z" fill="#fff"/><path d="M16 5h2v14h-2z" fill="#222"/>
+    <path d="M20 8.500C38 6 56 6 66 7.500C72 8.500 75 10 76 12M20 12C40 10 56 10 64 11.500C70 12.500 73 14 74 16" fill="none" stroke="#fff" stroke-width="1"/>
+    <path d="M52 5L58 .5H66L71 6z" fill="#aaa"/><path d="M59 1.500h6.500l2.500 3h-8z" fill="#111"/><path d="M57 .2h9v1h-9z" fill="#fff"/>
+    <ellipse cx="79.500" cy="12" rx="4.600" ry="7.600" fill="#111"/><ellipse cx="80" cy="12" rx="3.800" ry="7" fill="#eee"/><ellipse cx="80.800" cy="12" rx="2.800" ry="5.600" fill="#555"/>
+    <path d="M80 7.500H87V16.500H80z" fill="url(#barrel)"/><ellipse cx="88" cy="12" rx="2.600" ry="5" fill="#fff"/>
+    <path d="M0 18H74V19.500H0z" fill="#eee"/>
+    <path d="M71 18h18v4H71z" fill="#999"/><path d="M71 18h18v1H71z" fill="#fff"/><path d="M89 19h2v2h-2z" fill="#aaa"/><path d="M90.500 17h1.500v6h-1.500z" fill="#fff"/>
+    <path d="M68 22h21l-3 4H72z" fill="#666"/><path d="M72 25.500h14v1H72z" fill="#bbb"/>
+    <path d="M55 20h10v5H55z" fill="url(#barrel)"/>
+  </g>
+
+  <!-- the same engine head on: made to be scaled up at the viewer -->
+  <g data-sprite="nose" data-rect="94 0 42 34">
+    <path d="M99 30C95 18 102 3 115 2C128 3 135 18 131 30z" fill="url(#dome)"/>
+    <path d="M113 5C107 7 103 12 101.500 18M112 9C108 11 105.500 14 104.500 18M117 5C123 7 127 12 128.500 18M118 9C122 11 124.500 14 125.500 18" fill="none" stroke="#fff" stroke-width=".9"/>
+    <path d="M113.500 7.500C109 9 106.500 11 103 18M116.500 7.500C121 9 123.500 11 127 18" fill="none" stroke="#111" stroke-width=".7"/>
+    <path d="M113 2h4l1 9h-6z" fill="#ddd"/><path d="M108 0h14l1 3h-16z" fill="#999"/><path d="M109 0h12v1h-12z" fill="#fff"/><path d="M110 1.200h10v1h-10z" fill="#111"/>
+    <circle cx="115" cy="18" r="10" fill="#111"/><circle cx="115" cy="18" r="9" fill="#ccc"/><circle cx="115" cy="18" r="7.600" fill="#555"/><circle cx="115" cy="18" r="6.600" fill="#fff"/>
+    <path d="M95 25.500h40v5H95z" fill="#999"/><path d="M95 25.500h40v1H95z" fill="#fff"/><path d="M95 30h40v1H95z" fill="#333"/>
+    <circle cx="101.500" cy="28" r="3.800" fill="#111"/><circle cx="128.500" cy="28" r="3.800" fill="#111"/>
+    <circle cx="101.500" cy="28" r="3" fill="#fff"/><circle cx="128.500" cy="28" r="3" fill="#ddd"/><circle cx="102" cy="28.500" r="1.300" fill="#777"/><circle cx="129" cy="28.500" r="1.300" fill="#777"/>
+    <circle cx="104" cy="22.500" r="1.700" fill="#fff"/><circle cx="126" cy="22.500" r="1.700" fill="#fff"/>
+    <path d="M99 31h32l-4 3h-24z" fill="#555"/>
+  </g>
+
+  <!-- the banking engine: small, square and strong, running right -->
+  <g data-sprite="tank" data-rect="138 0 36 25">
+    <path d="M140 19h31v3h-31z" fill="#111"/>
+    <path d="M150 8H168Q171 8 171 11V18H150z" fill="url(#boiler)"/><path d="M168 8.500h2v9h-2z" fill="#ccc"/>
+    <path d="M164 1h5v7h-5z" fill="url(#side)"/><path d="M163 0h7v2h-7z" fill="#fff"/>
+    <path d="M156 8Q156 4 158.500 4T161 8z" fill="#ddd"/>
+    <path d="M149 10h14v9h-14z" fill="#777"/><path d="M149 10h14v1h-14z" fill="#eee"/><path d="M151 13h10v3h-10z" fill="#bbb"/>
+    <path d="M140 4h11v15h-11z" fill="#666"/><path d="M138 3h14v2h-14z" fill="#eee"/><path d="M142 7h7v5h-7z" fill="#fff"/><path d="M145 7h1v5h-1z" fill="#333"/>
+    <path d="M138 18h34v2h-34z" fill="#ddd"/><path d="M171 16h1.500v6H171z" fill="#aaa"/><path d="M172.500 16h1.500v5h-1.500z" fill="#fff"/>
+  </g>
+
+  <!-- a lit mail carriage: butts up to the next one -->
+  <g data-sprite="coach" data-rect="0 36 64 21">
+    <path d="M1 40Q1 36 5 36H59Q63 36 63 40V41H1z" fill="url(#roof)"/>
+    <path d="M1 41h62v10H1z" fill="#555"/><path d="M1 41h62v1H1z" fill="#111"/>
+    <path d="M4 43h5v6H4zM12 43h5v6h-5zM20 43h5v6h-5zM28 43h8v6h-8zM39 43h5v6h-5zM47 43h5v6h-5zM55 43h5v6h-5z" fill="#fff"/>
+    <path d="M13.500 45h2v4h-2zM49 44.500h2.500V49H49z" fill="#666"/><path d="M31.500 43h1v6h-1z" fill="#333"/>
+    <path d="M1 50h62v1H1z" fill="#ccc"/><path d="M0 51h64v2H0z" fill="#333"/>
+    <circle cx="9" cy="54" r="3" fill="#999"/><circle cx="17" cy="54" r="3" fill="#999"/><circle cx="47" cy="54" r="3" fill="#999"/><circle cx="55" cy="54" r="3" fill="#999"/>
+    <circle cx="9" cy="54" r="1.200" fill="#222"/><circle cx="17" cy="54" r="1.200" fill="#222"/><circle cx="47" cy="54" r="1.200" fill="#222"/><circle cx="55" cy="54" r="1.200" fill="#222"/>
+  </g>
+
+  <!-- the end of a mail van, close up, with its buffer: the left hand one of a pair -->
+  <g data-sprite="van" data-rect="66 36 46 32">
+    <path d="M66 36H94Q99 36 99 40V41H66z" fill="url(#roof)"/>
+    <path d="M66 41H98V60H66z" fill="url(#side)"/>
+    <path d="M66 45h27v1H66zM66 50h27v1H66zM66 55h27v1H66z" fill="#333"/>
+    <path d="M93 41h5v19h-5z" fill="#999"/><path d="M93 41h1.500v19H93z" fill="#eee"/><path d="M78 41h2v19h-2z" fill="#ddd"/>
+    <path d="M66 60h35v4H66z" fill="#666"/><path d="M66 60h35v1H66z" fill="#fff"/>
+    <path d="M70 68a8 7 0 0 1 16 0z" fill="#aaa"/><path d="M73 68a5 4.500 0 0 1 10 0z" fill="#333"/>
+    <path d="M98 51h3v8h-3z" fill="#777"/><path d="M101 53h7v4h-7z" fill="url(#barrel)"/>
+    <path d="M108 48.500Q112 49 112 55T108 61.500z" fill="#eee"/><path d="M108 48.500h1v13h-1z" fill="#888"/>
+    <path d="M101 63.500h5q2.500 0 2.500-2.500" fill="none" stroke="#ddd" stroke-width="1.600"/>
+  </g>
+
+  <!-- the mailbag -->
+  <g data-sprite="bag" data-rect="114 36 23 28">
+    <path d="M122 44C117 47 114 54 115 59Q116 64 125.500 64Q135 64 136 59C137 54 134 47 129 44z" fill="url(#sack)"/>
+    <path d="M119.500 37Q125.500 41 131.500 37L129 43.500H122z" fill="#ddd"/><path d="M121.500 42.500h8v2h-8z" fill="#222"/>
+    <path d="M118 48q2-2 4-3M130 46q2 2 2.500 5" fill="none" stroke="#333" stroke-width=".8"/>
+    <path d="M114.800 52.500H136.200V59.500H114.800z" fill="#444"/>
+    <path d="M119 51.500h13v9h-13z" fill="#fff"/><path d="M119 51.500l6.500 5l6.500-5" fill="none" stroke="#333" stroke-width="1.100"/><path d="M119 60.500l4.500-4.500M132 60.500l-4.500-4.500" stroke="#999" stroke-width=".8"/>
+  </g>
+
+  <!-- the lineside post that holds the bag out to the train, a lamp on top -->
+  <g data-sprite="post" data-rect="138 36 24 32">
+    <path d="M153 43h5v24h-5z" fill="url(#side)"/><path d="M153 46h5v4h-5zM153 56h5v4h-5z" fill="#333"/>
+    <path d="M153 49H145Q140.500 49 140.500 53" fill="none" stroke="#111" stroke-width="4"/><path d="M153 49H145Q140.500 49 140.500 53" fill="none" stroke="#eee" stroke-width="2"/>
+    <path d="M150 37h11v7h-11z" fill="#777"/><path d="M152 38.500h7v4.500h-7z" fill="#fff"/><path d="M151 36h9v1.500h-9z" fill="#ccc"/>
+    <path d="M149 66h13v2h-13z" fill="#aaa"/>
+  </g>
+
+  <!-- the guard, turned to watch his train go: lamp low, lamp out, lamp high -->
+  <g data-sprite="guard" data-rect="0 70 22 30" data-frames="3">
+    <g id="coat">
+      <path d="M6 82h10l2.500 13h-15z" fill="url(#side)"/><path d="M12 83v12" stroke="#222" stroke-width="1"/><path d="M10 85h1v1h-1zM10 88h1v1h-1zM10 91h1v1h-1z" fill="#fff"/>
+      <path d="M6 95h4v3H6zM12 95h4v3h-4z" fill="#555"/><path d="M5 98h6v2H5zM12 98h6v2h-6z" fill="#bbb"/>
+      <path d="M6.500 83.500L3.500 88L6.500 91" fill="none" stroke="#999" stroke-width="2.400"/>
+      <path d="M12 76h1v1h-1z" fill="#111"/><path d="M11 79h6v1h-6zM10 80h2v1h-2zM15 80h2v1h-2z" fill="#222"/><path d="M6 74h2v1h-2zM6 75h1v2h-1z" fill="#333"/><path d="M6 78h2v2h-2zM7 80h1v1h-1z" fill="#555"/><path d="M6 71h9v1h-9zM6 72h4v1h-4zM12 72h3v1h-3z" fill="#888"/><path d="M6 70h9v1h-9zM10 75h6v1h-6z" fill="#bbb"/><path d="M6 77h3v1h-3zM8 78h1v1h-1z" fill="#ccc"/><path d="M8 74h10v1h-10zM8 75h2v1h-2zM15 78h1v1h-1z" fill="#ddd"/><path d="M5 73h11v1h-11zM7 75h1v2h-1zM8 76h4v1h-4zM13 76h2v3h-2zM9 77h4v2h-4zM8 79h3v1h-3zM8 80h2v2h-2zM12 80h3v2h-3zM10 81h2v1h-2z" fill="#eee"/><path d="M10 72h2v1h-2zM15 77h1v1h-1z" fill="#fff"/>
+      <path d="M8 82h7v1H8z" fill="#fff"/>
+    </g>
+    <path d="M15 84L18.500 90" stroke="#ccc" stroke-width="2.600"/><path d="M17 91h4v5h-4z" fill="#fff"/><path d="M17.500 90h3v1h-3z" fill="#888"/>
+    <use href="#coat" x="22"/><path d="M37 84.500L42 82.500" stroke="#ccc" stroke-width="2.600"/><path d="M40 83h4v5h-4z" fill="#fff"/><path d="M40.500 82h3v1h-3z" fill="#888"/>
+    <use href="#coat" x="44"/><path d="M59 84.500L63.800 77" stroke="#ccc" stroke-width="2.600"/><path d="M62 70.500h4v5h-4z" fill="#fff"/><path d="M62.500 75h3v1h-3z" fill="#888"/>
+  </g>
+
+  <!-- the signal cabin, dark: code lights the lamps in its six windows -->
+  <g data-sprite="cabin" data-rect="68 70 46 31">
+    <path d="M100 70h4v7h-4z" fill="#888"/><path d="M99 70h6v1.500h-6z" fill="#ddd"/>
+    <path d="M68 81L75 73H107L114 81z" fill="url(#roof)"/><path d="M70 79.500h42M72 77h38" stroke="#444" stroke-width=".6"/><path d="M68 80.500h46v1.500H68z" fill="#eee"/>
+    <path d="M71 82h40v10H71z" fill="#777"/><path d="M73 83h5v7h-5zM79 83h5v7h-5zM85 83h5v7h-5zM92 83h5v7h-5zM98 83h5v7h-5zM104 83h5v7h-5z" fill="#111"/>
+    <path d="M70 91h42v1.500H70z" fill="#ddd"/>
+    <path d="M73 92.500h36v8.500H73z" fill="url(#side)"/><path d="M73 95h36M73 98h36" stroke="#333" stroke-width=".7"/>
+    <path d="M80 93h22v3.500H80z" fill="#eee"/><path d="M82 94.500h18v.8H82z" fill="#333"/>
+  </g>
+
+  <!-- a picture postcard: the line by moonlight -->
+  <g data-sprite="card" data-rect="116 70 36 25">
+    <path d="M116 70h36v25h-36z" fill="#fff"/><path d="M118 72h32v21h-32z" fill="url(#dusk)"/>
+    <circle cx="142" cy="78" r="4" fill="#fff"/><path d="M118 82q8-6 15-2t17-3v9H118z" fill="#333"/>
+    <path d="M118 84h32v2h-32z" fill="#ddd"/><path d="M118 86h3v7h-3zM127 86h3v7h-3zM136 86h3v7h-3zM145 86h3v7h-3z" fill="#bbb"/><path d="M121 86h6q0 2-3 2t-3-2M130 86h6q0 2-3 2t-3-2M139 86h6q0 2-3 2t-3-2" fill="#888"/>
+    <path d="M121 81h16q3 0 3 3h-19z" fill="#111"/><path d="M123 82h2v1h-2zM127 82h2v1h-2zM131 82h2v1h-2zM139 82h2v1h-2z" fill="#fff"/>
+  </g>
+
+  <!-- a letter tumbling: face, tilted, edge on, its back -->
+  <g data-sprite="letter" data-rect="0 104 15 11" data-frames="4">
+    <path d="M1 105h13v9H1z" fill="#eee"/><path d="M1 105l6.500 5l6.500-5" fill="none" stroke="#555" stroke-width="1"/><circle cx="7.500" cy="110" r="1.500" fill="#777"/>
+    <path d="M16 108l11-4l3 6l-11 5z" fill="#ccc"/><path d="M16 108l7.500 1.500L27 104" fill="none" stroke="#444" stroke-width="1"/>
+    <path d="M31 109.500l13-2v2l-13 2.500z" fill="#fff"/>
+    <path d="M47 104l11 4l-2 7l-11-5z" fill="#999"/><path d="M49 107.500l6 2.200M48.500 109.500l4 1.500" stroke="#333" stroke-width=".8"/>
+  </g>
+
+  <!-- the moor: a rim of moonlight along the top, pines in front -->
+  <g data-sprite="moor" data-rect="0 152 128 11">
+    <g transform="translate(0 32)">
+    <path d="M-2 133V126.500Q10 122 24 124.500T46 125.500Q60 121 74 122.500T98 126Q112 122.500 130 125V133z" fill="#222" stroke="#777" stroke-width="1"/>
+    <path d="M8 121l2.500 7h-5zM14 123l2 6h-4zM36 121.500l2.500 7h-5zM41 123l2 6h-4zM86 121l2.500 8h-5zM91 123l2.200 6h-4.400zM118 120.500l2.500 7.500h-5zM123 122.500l2 6h-4z" fill="#111"/>
+    </g>
+  </g>
+
+  <!-- one arch of the viaduct: repeats -->
+  <g data-sprite="arch" data-rect="130 104 30 18">
+    <path fill-rule="evenodd" d="M130 107H160V122H157V116C157 109.500 133 109.500 133 116V122H130z" fill="#666"/>
+    <path d="M133 122V116C133 109.500 157 109.500 157 116V122" fill="none" stroke="#bbb" stroke-width="1.400"/>
+    <path d="M130 104h30v1h-30z" fill="#fff"/><path d="M130 105h30v2.500h-30z" fill="#999"/><path d="M130 107.500h30v1h-30z" fill="#333"/>
+    <path d="M130 112h2v10h-2z" fill="#999"/>
+  </g>
+
+  <!-- a parcel in brown paper and string -->
+  <g data-sprite="parcel" data-rect="162 98 36 22">
+    <path d="M162 106l6-5h30l-5 5z" fill="#eee"/><path d="M193 106l5-5v14l-5 5z" fill="#444"/>
+    <path d="M162 106h31v14h-31z" fill="#999"/><path d="M162 106h31v1h-31z" fill="#ccc"/>
+    <path d="M176 106h2v14h-2zM162 112h31v2h-31zM178 106l5-5h2l-5 5z" fill="#fff"/><path d="M193 112l5-5v2l-5 5z" fill="#aaa"/>
+    <path d="M165 108h8v3h-8z" fill="#fff"/><path d="M166 109h6v.8h-6z" fill="#444"/>
+    <path d="M179 103.500Q172 97 172.500 101.500T179 103.500Q186 97 187 101T179 103.500" fill="none" stroke="#fff" stroke-width="1.300"/>
+  </g>
+
+  <!-- the strongbox: shut, then flung open -->
+  <g data-sprite="safe" data-rect="116 122 40 28" data-frames="2">
+    <path d="M118 122h32v26h-32z" fill="url(#side)"/><path d="M118 122h32v1.500h-32z" fill="#fff"/><path d="M118 122h1.500v26H118z" fill="#ddd"/>
+    <path d="M122 126h24v18h-24z" fill="#888"/><path d="M122 126h24v1h-24zM122 126h1v18h-1z" fill="#111"/><path d="M123 143h23v1h-23z" fill="#ccc"/>
+    <circle cx="134" cy="135" r="6" fill="#222"/><circle cx="134" cy="135" r="5" fill="#eee"/><circle cx="134" cy="135" r="2.500" fill="#555"/><path d="M134 130v10M129 135h10" stroke="#333" stroke-width="1"/>
+    <path d="M119 128h3v4h-3zM119 138h3v4h-3z" fill="#eee"/><path d="M120 148h5v2h-5zM143 148h5v2h-5z" fill="#777"/>
+    <path d="M158 122h32v26h-32z" fill="url(#side)"/><path d="M158 122h32v1.500h-32z" fill="#fff"/>
+    <path d="M162 126h24v18h-24z" fill="#fff"/><path d="M164 138h20v6h-20z" fill="#bbb"/><path d="M165 136h6v3h-6zM173 135h9v4h-9z" fill="#eee"/><path d="M164 138h20v.8h-20zM172.500 135h.8v9h-.8z" fill="#555"/>
+    <path d="M186 125l9-3v28l-9-5z" fill="#999"/><path d="M186 125l9-3v1.500l-9 3z" fill="#fff"/><path d="M194 122h1.500v28H194z" fill="#ddd"/><path d="M160 148h5v2h-5zM183 148h5v2h-5z" fill="#777"/>
+  </g>
+
+  <!-- a platform lamp -->
+  <g data-sprite="lamp" data-rect="200 104 9 32">
+    <path d="M204.500 104L209 107.500h-9z" fill="#ccc"/><path d="M201 108h7l-1 6h-5z" fill="#fff"/><path d="M204 108h1v6h-1z" fill="#999"/><path d="M202 114h5v1h-5z" fill="#777"/>
+    <path d="M204 115h1.500v19H204z" fill="#bbb"/><path d="M202 117h5v1h-5z" fill="#888"/><path d="M202 134h6v2h-6z" fill="#999"/>
+  </g>
+
+  <!-- the engine from above, running right: tender, cab roof, boiler, chimney -->
+  <g data-sprite="top" data-rect="0 166 42 15">
+    <path d="M0 168h10v11H0z" fill="#777"/><path d="M0 168h10v1H0z" fill="#eee"/><path d="M0 178h10v1H0z" fill="#333"/><path d="M2 170h7v7H2z" fill="#111"/>
+    <path d="M3 171h2v1H3zM6 170h2v1H6zM5 173h2v2H5zM3 175h1v1H3zM8 172h1v1H8zM7 176h1v1H7z" fill="#999"/><path d="M4 172h1v1H4zM6 175h1v1H6zM8 174h1v1H8z" fill="#555"/>
+    <path d="M10 172h1v3h-1z" fill="#555"/>
+    <path d="M21 167h18v2H21z" fill="#777"/><path d="M21 167h18v1H21z" fill="#bbb"/><path d="M21 178h18v2H21z" fill="#444"/>
+    <path d="M21 169h16q3 0 3 4.500t-3 4.500H21z" fill="url(#barrel)"/><path d="M21 177h17v1H21z" fill="#111"/>
+    <path d="M27 169h1v9h-1z" fill="#222"/>
+    <circle cx="24" cy="173.500" r="2.500" fill="#222"/><circle cx="24" cy="173.500" r="1.600" fill="#fff"/>
+    <circle cx="32" cy="173.500" r="3.800" fill="#111"/><circle cx="32" cy="173.500" r="3.100" fill="#fff"/><circle cx="32" cy="173.500" r="1.700" fill="#000"/>
+    <path d="M11 166h10v15H11z" fill="url(#cab)"/><path d="M11 166h10v1H11z" fill="#fff"/><path d="M20 166h1v15h-1z" fill="#fff"/><path d="M11 167h1v14h-1z" fill="#444"/>
+    <path d="M14 172h4v3h-4z" fill="#fff"/><path d="M14 175h4v1h-4z" fill="#222"/>
+    <path d="M39 167h2v13h-2z" fill="#eee"/><path d="M41 168h1v3h-1zM41 176h1v3h-1z" fill="#fff"/>
+  </g>
+
+  <!-- a carriage roof from above, its windows lighting the ballast either side,
+       and the gangway to the next one -->
+  <g data-sprite="roof" data-rect="44 166 37 13">
+    <path d="M44 167h34v11H44z" fill="url(#cab)"/><path d="M44 167h34v1H44z" fill="#999"/><path d="M44 167h1v11h-1zM77 167h1v11h-1z" fill="#333"/>
+    <path d="M46 174h30v1H46z" fill="#333"/><path d="M46 170h30v1H46z" fill="#eee"/>
+    <path d="M49 172h3v2h-3zM56 172h3v2h-3zM63 172h3v2h-3zM70 172h3v2h-3z" fill="#fff"/><path d="M49 174h3v1h-3zM56 174h3v1h-3zM63 174h3v1h-3zM70 174h3v1h-3z" fill="#111"/>
+    <path d="M47 166h4v1h-4zM53 166h4v1h-4zM59 166h4v1h-4zM65 166h4v1h-4zM71 166h4v1h-4zM47 178h4v1h-4zM53 178h4v1h-4zM59 178h4v1h-4zM65 178h4v1h-4zM71 178h4v1h-4z" fill="#ddd"/>
+    <path d="M78 170h3v5h-3z" fill="#555"/><path d="M79 170h1v5h-1z" fill="#111"/>
+  </g>
+
+  <!-- the back of the last carriage: the corridor door, and a lamp low on each
+       side of it -->
+  <g data-sprite="tail" data-rect="83 166 32 31">
+    <path d="M85 191V173Q86 168 99 167Q112 168 113 173V191z" fill="url(#side)"/>
+    <path d="M85 174V173Q86 168 99 167Q112 168 113 173V174Q111 170 99 169.500Q87 170 85 174z" fill="#fff"/>
+    <path d="M89 176h1v8h-1zM108 176h1v8h-1z" fill="#eee"/>
+    <path d="M92 169h14v22H92z" fill="#222"/><path d="M93 170h12v21H93z" fill="#aaa"/><path d="M95 172h8v19h-8z" fill="#444"/>
+    <path d="M96 173h6v9h-6z" fill="#fff"/><path d="M96 184h6v6h-6z" fill="#777"/><path d="M101 183h1v2h-1z" fill="#fff"/>
+    <path d="M83 190h32v3H83z" fill="#999"/><path d="M83 190h32v1H83z" fill="#eee"/>
+    <circle cx="87.500" cy="186.500" r="3" fill="#111"/><circle cx="87.500" cy="186.500" r="2.200" fill="#fff"/><circle cx="110.500" cy="186.500" r="3" fill="#111"/><circle cx="110.500" cy="186.500" r="2.200" fill="#fff"/>
+    <circle cx="88" cy="193" r="2.200" fill="#ccc"/><circle cx="110" cy="193" r="2.200" fill="#aaa"/><path d="M93 193h12v1H93z" fill="#444"/><path d="M86 195h3v2h-3zM109 195h3v2h-3z" fill="#555"/>
+  </g>
+
+  <!-- the sorter's hand and a bundle of letters: thumb back, then pushing the
+       top one off -->
+  <g data-sprite="hand" data-rect="117 166 42 32" data-frames="2">
+    <g id="grip">
+      <path d="M117 186L126 180L134 192L128 198H117z" fill="#555"/><path d="M117 186L124 181.500L125 183L117 188.500z" fill="#999"/>
+      <path d="M125 179.500l4-3L140 190.500l-5 4z" fill="#fff"/><path d="M134 190l3 4" stroke="#888" stroke-width="1"/>
+      <path d="M128 178Q131 173 137 174L152 183Q155 190 148 193.500Q139 196 133 189z" fill="#aaa"/>
+      <path d="M131 172h26v14h-26z" fill="#111"/>
+      <path d="M133 173h24v12h-24z" fill="#555"/><path d="M132 171.500h24v11.500h-24z" fill="#ccc"/><path d="M132 182h24v1h-24z" fill="#444"/>
+      <path d="M131 168.500h24v12h-24z" fill="#111"/><path d="M132 169h23v11h-23z" fill="#fff"/><path d="M149 170.500h4v4h-4z" fill="#777"/><path d="M139 174h8v1h-8zM139 176h11v1h-11z" fill="#999"/>
+      <path d="M133.500 185.500q0-7 2.700-7t2.700 7v4h-5.400zM139.200 186.500q0-7 2.700-7t2.700 7v4h-5.400zM144.900 186.500q0-7 2.700-7t2.700 7v3.500h-5.400zM150.400 185.500q0-6 2.300-6t2.300 6v2h-4.600z" fill="#111"/>
+      <path d="M134.300 186q0-6.500 1.900-6.500t1.900 6.500v4h-3.800zM140 187q0-6.500 1.900-6.500t1.900 6.500v4h-3.800zM145.700 187q0-6.500 1.900-6.500t1.900 6.500v3h-3.800zM151 186q0-5.500 1.700-5.500t1.700 5.500l-1.400 2h-2z" fill="#ddd"/>
+      <path d="M135 180h1.500v2H135zM141 181h1.500v2H141zM146.500 181h1.500v2h-1.500zM151.500 181h1.500v1.500h-1.500z" fill="#fff"/>
+    </g>
+    <path d="M129 181L137 174.500" stroke="#111" stroke-width="7" stroke-linecap="round"/><path d="M129 181L137 174.500" stroke="#ccc" stroke-width="5" stroke-linecap="round"/><path d="M130 178.500L136.500 173.500" stroke="#fff" stroke-width="1.500" stroke-linecap="round"/>
+    <use href="#grip" x="42"/>
+    <path d="M171 181L185 174" stroke="#111" stroke-width="7" stroke-linecap="round"/><path d="M171 181L185 174" stroke="#ccc" stroke-width="5" stroke-linecap="round"/><path d="M172 178.500L184.500 172.500" stroke="#fff" stroke-width="1.500" stroke-linecap="round"/>
+  </g>
+</svg>

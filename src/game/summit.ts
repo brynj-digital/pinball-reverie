@@ -1,54 +1,31 @@
-import type { TableLogic, TableLogicCtx } from "./TableLogic";
-import type { DmdScene } from "../render/dmd/DmdScene";
-import type { DotMatrix } from "../render/dmd/DotMatrix";
-import { BakedDmdScene, MessageScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import type { MusicState, TableLogic, TableLogicCtx } from "./TableLogic";
+import type { DmdMode } from "../render/dmd/book";
+import { SequenceScene, type DmdScene } from "../render/dmd/DmdScene";
 import rules from "../../design/tables/summit/rules.json";
 
-/**
- * HOLD THE CABLE — the DMD video mode (SIGNAL BOX pattern: pure display;
- * the logic owns every timer and outcome, sim-safe).
- */
-export class CableScene implements DmdScene {
-  constructor(
-    private read: () => {
-      active: boolean;
-      gust: "left" | "right" | null;
-      results: (boolean | null)[];
-    },
-  ) {}
+/** HOLD THE CABLE: when the first gust hits, and how far apart they come. */
+const GUST_FIRST_S = 1.6;
+const GUST_EVERY_S = 2.6;
 
-  update(_dt: number, dmd: DotMatrix): boolean {
-    const s = this.read();
-    if (!s.active) return true;
-    dmd.clear();
-    dmd.centerText("HOLD THE CABLE", 0, 3);
-    // the cable and the car
-    for (let x = 4; x <= 124; x += 2) dmd.set(x, 10, 1);
-    for (let yy = 11; yy <= 17; yy++)
-      for (let xx = 60; xx <= 68; xx++) dmd.set(xx, yy, yy === 11 || s.gust === null ? 3 : 2);
-    if (s.gust) {
-      // gust chevrons blowing in from the gust side + the counter-press cue
-      const fromLeft = s.gust === "left";
-      for (let k = 0; k < 3; k++) {
-        const cx = fromLeft ? 14 + k * 12 : 114 - k * 12;
-        const dir = fromLeft ? 1 : -1;
-        for (let a = 0; a < 4; a++) {
-          dmd.set(cx - dir * a, 14 - a, 4);
-          dmd.set(cx - dir * a, 14 + a, 4);
-        }
-      }
-      dmd.centerText(fromLeft ? "FLIP RIGHT" : "FLIP LEFT", 25, 3);
-    }
-    s.results.forEach((r, i) => {
-      const bx = 4 + i * 6;
-      const lv = r === null ? 1 : r ? 4 : 2;
-      dmd.set(bx, 28, lv);
-      dmd.set(bx + 1, 28, lv);
-      dmd.set(bx, 29, lv);
-      dmd.set(bx + 1, 29, lv);
-    });
-    return false;
-  }
+/** HOLD THE CABLE as the display sees it, asked for every frame. */
+export interface CableState {
+  /** Seconds into the mode. */
+  t: number;
+  first: number;
+  every: number;
+  /** Seconds each gust can be answered for. */
+  window: number;
+  /** Where each gust blows from, in order, and what came of it. */
+  dirs: readonly ("left" | "right")[];
+  results: readonly (boolean | null)[];
+  /** The next gust to be judged. */
+  next: number;
+  /** Where the gust that can be answered now blows from, if there is one. */
+  gust: "left" | "right" | null;
+  /** When the last one was judged, in seconds into the mode. */
+  judgedAt: number;
+  /** Points won so far. */
+  points: number;
 }
 
 /** Entry→exit (either direction) within this window counts as a Ridge Run. */
@@ -56,6 +33,16 @@ const RIDGE_PAIR_WINDOW = 3.5;
 
 const LANE_IDS = ["1", "2", "3", "4"] as const;
 const INSTRUMENTS = ["baro", "thermo", "anemo"] as const;
+/** The display scene and the full name of each instrument, in that order. */
+const READ_SCENES = ["baro", "thermo", "anemo"];
+const READ_NAMES = ["BAROMETER", "THERMOMETER", "ANEMOMETER"];
+/** The display scene for each rung of the bothy ladder, in order. */
+const BOTHY_SCENES = ["shelter", "brew", "resupply", "log"];
+/** What the display says of any doubled mode: `update` has one factor for all. */
+const ALL_SCORES = `ALL SCORES ×${rules.lastCar.scoreFactor}`;
+/** Seconds for an instrument's scene when it follows another award: shorter
+ * than on its own, with half a second still to read its points. */
+const READ_AFTER_S = 1.15;
 
 /**
  * The Summit ruleset (M15; design truth in the table's BRIEF.md):
@@ -111,6 +98,12 @@ export class SummitLogic implements TableLogic {
   private ctGust = 0;
   private ctDirs: ("left" | "right")[] = [];
   private ctResults: (boolean | null)[] = [];
+  private ctJudgedAt = 0;
+  private ctPoints = 0;
+  private cable: CableState = {
+    t: 0, first: GUST_FIRST_S, every: GUST_EVERY_S, window: rules.cable.windowS,
+    dirs: this.ctDirs, results: this.ctResults, next: 0, gust: null, judgedAt: 0, points: 0,
+  };
   private lastCarStartTotal = 0;
   private auroraStartTotal = 0;
 
@@ -119,7 +112,7 @@ export class SummitLogic implements TableLogic {
       if (kind === "ramp-entry") this.ridgeEnd("entry");
       else if (kind === "ramp-exit") this.ridgeEnd("exit");
       else if (kind === "lane" && id && (INSTRUMENTS as readonly string[]).includes(id))
-        this.onInstrument(id);
+        this.onPad(id);
     });
     ctx.bus.on("spinnerTick", () => this.onSpin());
     ctx.bus.on("surface", ({ from, x, y }) => {
@@ -141,6 +134,25 @@ export class SummitLogic implements TableLogic {
     return this.now < this.auroraUntil;
   }
 
+  /** What the music should be doing (polled by Game). */
+  musicState(): MusicState {
+    if (this.auroraActive) return "wizard";
+    if (this.lastCarActive) return "multiball";
+    return this.avalancheActive || this.ctActive ? "mode" : "main";
+  }
+
+  /** How much of the night's work is done. */
+  intensity(): number {
+    if (this.auroraReady) return 1;
+    const done = Math.min(1, this.forecasts / rules.aurora.forecastsRequired);
+    return (done + (this.multiballed ? 1 : 0) + (this.snowJackpoted ? 1 : 0)) * 0.3;
+  }
+
+  modeRemaining(): number {
+    const until = Math.max(this.auroraUntil, this.lastCarUntil, this.avalancheUntil);
+    return Math.max(0, until - this.now);
+  }
+
   update(dt: number): void {
     this.now += dt;
     if (this.ctActive) this.updateCable();
@@ -153,13 +165,11 @@ export class SummitLogic implements TableLogic {
       this.lastCarWasActive = false;
       this.ctx.bus.emit("mode", { kind: "lastCarEnd" });
       this.ctx.push(
-        new MessageScene(
-          [
-            ["THE CAR REACHES THE DOCK"],
-            ["LAST CAR TOTAL", fmtScore(this.ctx.scoring.total - this.lastCarStartTotal)],
-          ],
-          1.3,
-        ),
+        this.ctx.scene("last-car-over", {
+          caption: "THE CAR IS DOCKED",
+          sub: "LAST CAR TOTAL",
+          value: this.ctx.scoring.total - this.lastCarStartTotal,
+        }),
         2,
       );
     }
@@ -167,13 +177,11 @@ export class SummitLogic implements TableLogic {
       this.auroraWasActive = false;
       this.ctx.bus.emit("mode", { kind: "auroraEnd" });
       this.ctx.push(
-        new MessageScene(
-          [
-            ["THE LOG CLOSES", "DAWN ON THE RIDGE"],
-            ["AURORA TOTAL", fmtScore(this.ctx.scoring.total - this.auroraStartTotal)],
-          ],
-          1.5,
-        ),
+        this.ctx.scene("aurora-over", {
+          caption: "DAWN ON THE RIDGE",
+          sub: "AURORA TOTAL",
+          value: this.ctx.scoring.total - this.auroraStartTotal,
+        }),
         2,
       );
     }
@@ -225,14 +233,8 @@ export class SummitLogic implements TableLogic {
       this.carLit = true;
       this.windbreakLit = true;
       const points = this.ctx.scoring.award(rules.peakLanes.points, "P-E-A-K");
-      this.ctx.sfx("multiplier");
-      const frames = this.ctx.baked("car");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, `RIDE FREE ${fmtScore(points)}`)
-          : new MessageScene([["P-E-A-K", "THE CAR RIDES FREE"]], 1.3, true),
-        2,
-      );
+      this.ctx.sfx("awardBig");
+      this.ctx.push(this.ctx.scene("peak", { caption: "THE CAR RIDES FREE", value: points }), 2);
     }
   }
 
@@ -280,10 +282,10 @@ export class SummitLogic implements TableLogic {
     this.skillUsed = true;
     const points = this.ctx.scoring.award(rules.skill.points, "LAST CAR");
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
-    this.ctx.sfx("rollover");
-    this.ctx.push(new MessageScene([["LAST CAR", fmtScore(points)]], 1.4, true), 2);
+    this.ctx.sfx("skillShot");
+    const caught = this.ctx.scene("last-car", { caption: "LAST CAR", value: points });
     const unread = INSTRUMENTS.find((i) => !this.reads.has(i));
-    if (unread) this.onInstrument(unread);
+    this.ctx.push(inTurn(caught, unread && this.onInstrument(unread, READ_AFTER_S)), 2);
   }
 
   onCapture(id: string): void {
@@ -294,82 +296,93 @@ export class SummitLogic implements TableLogic {
       else this.onBothy();
     } else if (id === "windbreak") {
       this.windbreakLit = false;
-      this.ctx.push(new MessageScene([["WINDBREAK", "BALL SAVED"]], 1.1), 2);
+      this.ctx.push(this.ctx.scene("windbreak", { caption: "WINDBREAK", sub: "BALL SAVED" }), 2);
     } else if (id === "gallery") {
       this.galleryLit = false;
-      this.ctx.push(new MessageScene([["THE GALLERY", "THROUGH THE ROCK"]], 1.1), 2);
+      this.ctx.push(this.ctx.scene("gallery", { caption: "THE GALLERY", sub: "THROUGH THE ROCK" }), 2);
     } else if (id === "car") this.onRide();
   }
 
   private onRide(): void {
     if (this.lastCarActive) {
-      this.ctx.scoring.award(rules.lastCar.jackpot, "RIDE JACKPOT");
-      this.ctx.sfx("bank");
+      const points = this.ctx.scoring.award(rules.lastCar.jackpot, "RIDE JACKPOT");
+      this.ctx.sfx("jackpot");
+      this.ctx.push(this.ctx.scene("ride-jackpot", { caption: "RIDE JACKPOT", value: points }), 2);
       return;
     }
     if (this.carLit) {
       this.carLit = false;
       this.litRides++;
       if (this.litRides >= rules.lastCar.ridesRequired) this.startLastCar();
-      else
+      else {
+        const { ridesRequired } = rules.lastCar;
         this.ctx.push(
-          new MessageScene(
-            [[`CAR ${this.litRides} OF ${rules.lastCar.ridesRequired}`, "BANKED"]],
-            1.1,
-          ),
+          this.ctx.scene("car-banked", {
+            caption: `CAR ${this.litRides} OF ${ridesRequired}`,
+            marks: Array.from({ length: ridesRequired }, (_, i) => i < this.litRides),
+          }),
           1,
         );
+      }
+      return;
     }
-    const frames = this.ctx.baked("car");
-    if (frames) this.ctx.push(new BakedDmdScene(frames, 10, "GOING UP"), 1);
+    this.ctx.push(this.ctx.scene("car", { caption: "GOING UP" }), 1);
   }
 
-  /** A terrace instrument pad read. */
-  private onInstrument(id: string): void {
-    if (this.ctx.scoring.muted) return;
-    if (this.reads.has(id)) return;
+  /** The ball rolled over an instrument pad. */
+  private onPad(id: string): void {
+    const before = this.forecasts;
+    const scene = this.onInstrument(id);
+    if (scene) this.ctx.push(scene, this.forecasts > before ? 2 : 1);
+  }
+
+  /** Read an instrument, and return the scene that says so: whoever asked may
+   * have a scene of their own to show first, and then wants this one brief. */
+  private onInstrument(id: string, loopS?: number): DmdScene | undefined {
+    if (this.ctx.scoring.muted) return undefined;
+    if (this.reads.has(id)) return undefined;
     this.reads.add(id);
     const points = this.ctx.scoring.award(rules.instruments.readPoints, `${id.toUpperCase()} READ`);
-    this.ctx.sfx("rollover");
+    this.ctx.sfx("special", { id });
     if (this.reads.size === INSTRUMENTS.length) {
       this.reads.clear();
       this.forecasts++;
       if (this.ctx.scoring.multiplier < rules.instruments.maxMultiplier)
         this.ctx.scoring.multiplier++;
-      const frames = this.ctx.baked("read");
-      const caption = `FORECAST  X${this.ctx.scoring.multiplier}`;
-      this.ctx.push(
-        frames ? new BakedDmdScene(frames, 8, caption) : new MessageScene([[caption]], 1.4, true),
-        2,
-      );
-      this.checkReady();
-    } else {
-      this.ctx.push(new MessageScene([[`${id.toUpperCase()} READ`, fmtScore(points)]], 1.0), 1);
+      this.ctx.sfx("multiplier");
+      const forecast = this.ctx.scene("forecast", { caption: `FORECAST ×${this.ctx.scoring.multiplier}`, value: points });
+      return inTurn(forecast, this.checkReady());
     }
+    const i = (INSTRUMENTS as readonly string[]).indexOf(id);
+    return this.ctx.scene(READ_SCENES[i], { caption: READ_NAMES[i], value: points, loopS });
   }
 
   /** Leaving the terrace: the launch, the dribble, or the snow jackpot. */
   private onTerraceLeave(x: number, y: number): void {
     if (this.ctx.scoring.muted) return;
+    const launched = x >= rules.launch.eastX && y < rules.launch.gutterY;
+    let snow: DmdScene | undefined;
+    let ready: DmdScene | undefined;
     if (this.avalancheActive && !this.snowJackpoted) {
       this.snowJackpoted = true;
-      this.ctx.scoring.award(rules.cornice.snowJackpot, "SNOW JACKPOT");
-      this.ctx.sfx("bank");
-      this.checkReady();
+      const points = this.ctx.scoring.award(rules.cornice.snowJackpot, "SNOW JACKPOT");
+      this.ctx.sfx("jackpot");
+      snow = this.ctx.scene("snow-jackpot", { caption: "SNOW JACKPOT", value: points, loopS: launched ? 1.6 : undefined });
+      ready = this.checkReady();
     }
-    if (x >= rules.launch.eastX && y < rules.launch.gutterY) {
+    let launch: DmdScene | undefined;
+    if (launched) {
       const label = this.lastCarActive ? "SUMMIT JACKPOT" : "THE LAUNCH";
       const pts = this.lastCarActive ? rules.lastCar.summitJackpot : rules.launch.points;
+      this.ctx.sfx(this.lastCarActive ? "jackpot" : "rampComplete");
       const points = this.ctx.scoring.award(pts, label);
       this.ctx.shake(0.003);
-      const frames = this.ctx.baked("launchscene");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, `${label} ${fmtScore(points)}`)
-          : new MessageScene([[label, fmtScore(points)]], 1.4, true),
-        2,
-      );
+      launch = this.lastCarActive
+        ? this.ctx.scene("summit-jackpot", { caption: label, value: points })
+        : this.ctx.scene("launch", { caption: label, value: points, loopS: snow && 1.5 });
     }
+    const scene = inTurn(snow, launch, ready);
+    if (scene) this.ctx.push(scene, 2);
   }
 
   private onSpin(): void {
@@ -379,27 +392,15 @@ export class SummitLogic implements TableLogic {
       this.wind = 0;
       this.galeUntil = this.now + rules.wind.galeS;
       this.ctx.sfx("warning");
-      const frames = this.ctx.baked("wind");
-      this.ctx.push(
-        frames
-          ? new BakedDmdScene(frames, 9, "GALE  CAR CLOSED")
-          : new MessageScene([["GALE ON THE RIDGE", "THE CAR IS CLOSED"]], 1.4, true),
-        2,
-      );
+      this.ctx.push(this.ctx.scene("gale", { caption: "GALE", sub: "CAR CLOSED" }), 2);
     }
   }
 
   private onCornice(): void {
     this.avalancheUntil = this.now + rules.cornice.avalancheS;
-    this.ctx.sfx("bank");
+    this.ctx.sfx("awardBig");
     this.ctx.shake(0.005);
-    const frames = this.ctx.baked("avalanche");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "AVALANCHE  X2", 1.0)
-        : new MessageScene([["THE CORNICE GOES", "ALL SCORES X2"]], 1.5, true),
-      2,
-    );
+    this.ctx.push(this.ctx.scene("avalanche", { caption: "AVALANCHE", sub: ALL_SCORES }), 2);
   }
 
   private onBothy(): void {
@@ -408,18 +409,21 @@ export class SummitLogic implements TableLogic {
       return;
     }
     const R = rules.bothy.rungs[this.rungIdx];
+    const picture = BOTHY_SCENES[this.rungIdx];
     const topped = this.rungIdx === rules.bothy.rungs.length - 1;
     this.rungIdx = (this.rungIdx + 1) % rules.bothy.rungs.length;
+    this.ctx.sfx("award");
     const points = this.ctx.scoring.award(R.points, R.name);
     this.ctx.scoring.bonusUnits += rules.bothy.bonusUnit;
+    let read: DmdScene | undefined;
     if (topped) {
       this.galleryLit = true;
       this.cableLit = true; // THE LOG is full: the wind test is on
 
       const unread = INSTRUMENTS.find((i) => !this.reads.has(i));
-      if (unread) this.onInstrument(unread);
+      if (unread) read = this.onInstrument(unread, READ_AFTER_S);
     }
-    this.ctx.push(new MessageScene([[R.name, fmtScore(points)]], 1.4, true), 2);
+    this.ctx.push(inTurn(this.ctx.scene(picture, { caption: R.name, value: points }), read), 2);
   }
 
   private startLastCar(): void {
@@ -430,19 +434,14 @@ export class SummitLogic implements TableLogic {
     this.lastCarWasActive = true;
     this.ctx.addBalls?.(rules.lastCar.balls);
     this.ctx.bus.emit("mode", { kind: "lastCarStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("multiballStart");
     this.ctx.shake(0.005);
-    const frames = this.ctx.baked("car");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "LAST CAR UP  X2", 1.0)
-        : new MessageScene([["LAST CAR UP", "EVERY CAR RUNNING  X2"]], 1.6, true),
-      3,
-    );
-    this.checkReady();
+    const start = this.ctx.scene("last-car-up", { caption: "LAST CAR UP", sub: ALL_SCORES });
+    this.ctx.push(inTurn(start, this.checkReady()), 3);
   }
 
-  private checkReady(): void {
+  /** Light the aurora if all is ready, and return the scene that says so. */
+  private checkReady(): DmdScene | undefined {
     if (
       !this.auroraReady &&
       !this.auroraActive &&
@@ -452,9 +451,10 @@ export class SummitLogic implements TableLogic {
     ) {
       this.auroraReady = true;
       this.ctx.bus.emit("mode", { kind: "auroraReady" });
-      this.ctx.sfx("multiplier");
-      this.ctx.push(new MessageScene([["THE SKY IS MOVING", "SHOOT THE BOTHY"]], 1.6, true), 2);
+      this.ctx.sfx("lit");
+      return this.ctx.scene("aurora-ready", { caption: "THE SKY IS MOVING", sub: "SHOOT THE BOTHY" });
     }
+    return undefined;
   }
 
   private startAurora(): void {
@@ -466,15 +466,9 @@ export class SummitLogic implements TableLogic {
     this.auroraUntil = this.now + rules.aurora.durationS;
     this.auroraWasActive = true;
     this.ctx.bus.emit("mode", { kind: "auroraStart" });
-    this.ctx.sfx("bank");
+    this.ctx.sfx("wizardStart");
     this.ctx.shake(0.006);
-    const frames = this.ctx.baked("aurora");
-    this.ctx.push(
-      frames
-        ? new BakedDmdScene(frames, 8, "ALL SCORES X2", 1.0)
-        : new MessageScene([["THE AURORA", "THE WHOLE SKY  X2"]], 1.6, true),
-      3,
-    );
+    this.ctx.push(this.ctx.scene("aurora", { caption: "THE AURORA", sub: ALL_SCORES }), 3);
   }
 
   private ridgeEnd(end: "entry" | "exit"): void {
@@ -495,10 +489,10 @@ export class SummitLogic implements TableLogic {
       this.now - this.lastRidgeAt < combo.windowS ? Math.min(combo.maxStep, this.ridgeStep + 1) : 1;
     this.lastRidgeAt = this.now;
     const factor = 2 ** (this.ridgeStep - 1);
-    this.ctx.scoring.award(
-      rules.points.orbit * factor,
-      factor > 1 ? `RIDGE RUN ×${factor}` : "RIDGE RUN",
-    );
+    this.ctx.sfx("combo");
+    const label = factor > 1 ? `RIDGE RUN ×${factor}` : "RIDGE RUN";
+    const points = this.ctx.scoring.award(rules.points.orbit * factor, label);
+    if (points) this.ctx.push(this.ctx.scene("ridge", { caption: label, value: points }), 1);
   }
 
   /** Live ticker for the score readout (DMD pass). */
@@ -507,8 +501,29 @@ export class SummitLogic implements TableLogic {
     if (this.auroraReady) return "SHOOT THE BOTHY";
     if (this.lastCarActive) return `LAST CAR ${Math.ceil(this.lastCarUntil - this.now)}`;
     if (this.galeActive) return "GALE  CAR CLOSED";
-    const letters = ["P", "E", "A", "K"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : ".")).join("");
-    return `${letters}  FORECAST ${this.forecasts}`;
+    const letters = ["P", "E", "A", "K"].map((c, i) => (this.litLanes.has(String(i + 1)) ? c : c.toLowerCase())).join("");
+    return `${letters}  FORECAST ${this.reads.size}/${INSTRUMENTS.length}`;
+  }
+
+  /** The running mode's countdown, for the display (same order as dmdStatus),
+   * with the shot that pays most while it lasts. */
+  dmdMode(): DmdMode | undefined {
+    const launch = this.lastCarActive ? rules.lastCar.summitJackpot : rules.launch.points;
+    const label = this.lastCarActive ? "SUMMIT" : "LAUNCH";
+    const value = this.ctx.scoring.payout(launch);
+    if (this.auroraActive)
+      return { title: "THE AURORA", left: this.auroraUntil - this.now, total: rules.aurora.durationS, value, label };
+    if (this.auroraReady) return undefined; // the ticker says where to shoot
+    if (this.lastCarActive)
+      return { title: "LAST CAR UP", left: this.lastCarUntil - this.now, total: rules.lastCar.durationS, value, label };
+    if (this.avalancheActive) {
+      const { avalancheS, snowJackpot } = rules.cornice;
+      const mode = { title: "AVALANCHE", left: this.avalancheUntil - this.now, total: avalancheS };
+      // the snow jackpot pays once; after that the launch is the one to shoot
+      if (this.snowJackpoted) return { ...mode, value, label };
+      return { ...mode, value: this.ctx.scoring.payout(snowJackpot), label: "SNOW" };
+    }
+    return undefined;
   }
 
   /** Both-flipper progress readout (DMD pass). */
@@ -531,7 +546,7 @@ export class SummitLogic implements TableLogic {
   // miss. Ends at cable.durationS (sim-safe).
 
   private ctGustAt(i: number): number {
-    return 1.6 + i * 2.6;
+    return GUST_FIRST_S + i * GUST_EVERY_S;
   }
 
   private ctCurrentGust(): "left" | "right" | null {
@@ -546,11 +561,12 @@ export class SummitLogic implements TableLogic {
     if (gust === null) return;
     const ok = side !== gust;
     this.ctResults[this.ctGust] = ok;
+    this.ctJudgedAt = this.now - this.ctStart;
     if (ok) {
-      this.ctx.scoring.award(rules.cable.gustValue, "HELD ON");
-      this.ctx.sfx("rollover");
+      this.ctPoints += this.ctx.scoring.award(rules.cable.gustValue, "HELD ON");
+      this.ctx.sfx("hit");
     } else {
-      this.ctx.sfx("target");
+      this.ctx.sfx("miss");
     }
     this.ctGust++;
   }
@@ -564,24 +580,31 @@ export class SummitLogic implements TableLogic {
       i % 2 === 0 ? "left" : "right",
     );
     this.ctResults = Array.from({ length: rules.cable.gusts }, () => null);
+    this.ctJudgedAt = 0;
+    this.ctPoints = 0;
     this.ctx.holdScoop?.("bothy", true);
-    this.ctx.sfx("multiplier");
+    this.ctx.sfx("modeStart");
     this.ctx.push(
-      new SequenceScene([
-        (() => {
-          const f = this.ctx.baked("cablescene");
-          return f
-            ? new BakedDmdScene(f, 9, "FLIP AGAINST THE GUST")
-            : new MessageScene([["HOLD THE CABLE", "FLIP AGAINST THE GUST"]], 1.4, true);
-        })(),
-        new CableScene(() => ({
-          active: this.ctActive,
-          gust: this.ctCurrentGust(),
-          results: this.ctResults,
-        })),
-      ]),
+      // pure display: the timers and outcomes are all here
+      this.ctx.scene("cable-game", {
+        caption: "HOLD THE CABLE",
+        sub: "PUSH THE CAR BACK",
+        live: () => (this.ctActive ? this.cableState() : undefined),
+      }),
       3,
     );
+  }
+
+  private cableState(): CableState {
+    const { cable } = this;
+    cable.t = this.now - this.ctStart;
+    cable.dirs = this.ctDirs;
+    cable.results = this.ctResults;
+    cable.next = this.ctGust;
+    cable.gust = this.ctCurrentGust();
+    cable.judgedAt = this.ctJudgedAt;
+    cable.points = this.ctPoints;
+    return cable;
   }
 
   private updateCable(): void {
@@ -591,7 +614,8 @@ export class SummitLogic implements TableLogic {
       t > this.ctGustAt(this.ctGust) + rules.cable.windowS
     ) {
       this.ctResults[this.ctGust] = false;
-      this.ctx.sfx("target");
+      this.ctJudgedAt = t;
+      this.ctx.sfx("miss");
       this.ctGust++;
     }
     if (t >= rules.cable.durationS) this.endCable(false);
@@ -602,12 +626,23 @@ export class SummitLogic implements TableLogic {
     this.ctx.holdScoop?.("bothy", false);
     if (abandoned) return;
     const held = this.ctResults.filter(Boolean).length;
-    if (held === this.ctResults.length) {
-      this.ctx.push(new MessageScene([["NEVER LET GO", "AN INSTRUMENT IS READ"]], 1.5, true), 3);
-      const unread = INSTRUMENTS.find((i) => !this.reads.has(i));
-      if (unread) this.onInstrument(unread);
-    } else {
-      this.ctx.push(new MessageScene([[`HELD ${held} OF ${this.ctResults.length}`]], 1.3), 3);
-    }
+    const all = held === this.ctResults.length;
+    const result = this.ctx.scene("cable-held", {
+      caption: all ? "NEVER LET GO" : `HELD ${held} OF ${this.ctResults.length}`,
+      value: this.ctPoints || undefined,
+      marks: this.ctResults,
+      loopS: all ? 1.6 : undefined,
+    });
+    const unread = all ? INSTRUMENTS.find((i) => !this.reads.has(i)) : undefined;
+    this.ctx.push(inTurn(result, unread && this.onInstrument(unread, READ_AFTER_S)), 3);
   }
+}
+
+/** Scenes due at the same moment, played one after the other: of two that are
+ * pushed together only one is ever seen. */
+function inTurn(first: DmdScene, ...rest: (DmdScene | undefined)[]): DmdScene;
+function inTurn(...scenes: (DmdScene | undefined)[]): DmdScene | undefined;
+function inTurn(...scenes: (DmdScene | undefined)[]): DmdScene | undefined {
+  const due = scenes.filter((scene) => scene !== undefined);
+  return due.length > 1 ? new SequenceScene(due) : due[0];
 }

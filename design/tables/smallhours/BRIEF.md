@@ -262,23 +262,28 @@ aerials and chimney stacks of the neighbouring roofs → the FM band and
 the switchboard mid-field → the studio at the slings: desk, faders, VU
 meters, the deck, one warm lit window. Same moon as the whole lineup.
 
-## 5. DMD scenes (masters in `design/dmd-scenes/`, baked as always)
+## 5. The display
 
-1. **dial** — the needle sweeps the frequency band, static ticks, locks on
-   and blooms. TUNED IN; the idle personality of the table.
-2. **mast** — rings radiating from the mast tip over the skyline,
-   strengthening. SIGNAL BOOST and Aerial jackpots.
-3. **caller** — a patch cord swings in and seats in the switchboard jack;
-   the line lamp lights. Callers on hold / locks.
-4. **onair** — the ON AIR sign flickers twice and blazes. Multiball start
-   (looped for the duration).
-5. **static** — the picture dissolving into white noise, three stabs.
-   DEAD AIR warnings.
-6. **dawn** — the sun cracks over the skyline, waves radiate out across
-   the rooftops. THE DAWN CHORUS; also the attract-loop closer.
+The station's own apparatus, never a performer, in the painted table's
+world: a ribbed microphone, the mast throwing rings over the roofs, a dial
+hunting through static, the switchboard cord going home, records, a tannoy,
+the ON AIR sign, and the cat. Every event the rules announce has its own
+scene in `src/render/dmd/scenes/smallhours.ts`, with sprites in
+`design/dmd-scenes/smallhours.svg`; the microphone, mast, records and city
+lights are drawn in code so that they can turn, zoom and catch the light.
+Behind the score the mast calls over the roofs; ON AIR puts a record and a
+live trace there, THE DAWN CHORUS a rising sun. During both modes the corner
+shows the jackpot, and for `segueS` after one it names the other shot and
+what the two awards together will pay. In REQUEST SHOW the bubble says which
+side to play, the record's label is the side that is cued, and the needle
+touches the record at the moment the rules look.
 
-(The REQUEST SHOW scene set is code-drawn like SIGNAL BOX — interactive
-frames, not a strip.)
+Awards come in bursts here: one launch can tune the dial and finish the
+sweep, and a ride falls through the lanes. Scenes therefore wait their turn
+instead of cutting each other short (`Reel` in `src/game/smallhours.ts`, at
+most two waiting), and only the start of a mode goes straight on. Whatever
+fills the last line plays first and ON AIR follows it. PERFECT SEGUE shows
+the jackpot and its bonus as one figure, the sum that was paid.
 
 ## 6. Audio direction
 
@@ -296,10 +301,29 @@ low platter rumble while spinning, kickback = generator whump, dead air
 = a static wash (the `warning` voice), tilt = needle scratch + the
 carrier dropping out.
 
-**Cut line (noted, not built):** true wow/flutter — the deck bending the
-music's pitch while it spins — needs a playback-rate seam ChipMusic
-doesn't have. If it ever lands, it's a small `ChipMusic` addition, not a
-table change; v1 ships with the deck rumble sfx only.
+**Built (2027-01-02):** "Stay Tuned", G dorian, 100 BPM, swung
+(`src/audio/music/smallhours.ts`), for the sampled engine. The old verse,
+chorus, caller and transmitter tunes are kept, a tone lower, and sung
+behind the beat by a tenor saxophone over a round double bass, electric
+piano, vibes and brushes. The verse's opening figure (D, F, G, sinking to
+E) is the station's call sign: the ready loop breaks it off, ON AIR shouts
+it in brass, and the dawn brings it home in G major with birds on a flute.
+The bass walks in quarters in the verses and twice as fast in the
+choruses. One more layer joins for every hour on the clock. REQUEST SHOW
+trades side A and side B between the left and right speakers over a floor
+that rises a semitone a bar. Saxophone, double bass and brushes were added
+to the instrument bank for this table.
+
+**The deck bends the music (built):** the old cut line, music whose pitch
+follows the record deck, arrived with the sampled engine. When DEAD AIR
+warns, the whole band runs down by 90 cents like a platter losing speed, and
+the first points bring it back (`musicBend` in `src/game/smallhours.ts`).
+
+**Ranking of the effects:** what happens all the time sits lowest (a launch
+through the dial, thirty spinner clicks, measures -25 LUFS), then small
+awards near -19 (the phone, a cued request), SIGNAL BOOST, the clock and NIGHT
+OWLS between -16 and -14, and the jackpots on top at -12. The title tune opens
+quietly and grows from bar to bar until the tenor comes in.
 
 ## 7. Engine requirements & cut line
 

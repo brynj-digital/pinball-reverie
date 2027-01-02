@@ -1,119 +1,226 @@
-import { DotMatrix } from "./DotMatrix";
+import { Pace, fmtScore, type DmdMode } from "./book";
+import type { Cut } from "./cuts";
+import type { DotMatrix } from "./DotMatrix";
+import { DMD_COLS, DMD_ROWS, SLAM_S, STYLE, clamp01, fit, lineFor, ramp, titleFor, widthOf, type Dots, type TextStyle } from "./Dots";
+import { prize } from "./shared";
+
+export { fmtScore } from "./book";
 
 /**
  * A playable DMD sequence (plan §5b). update() draws into the DotMatrix and
- * returns true when finished; idle scenes never finish. Baked Claude Design
- * sprite scenes join in Milestone 5 behind this same interface.
+ * returns true when finished; idle scenes never finish. A table's own scenes
+ * come from its book (book.ts); this file has the readout and the plain words.
  */
 export interface DmdScene {
+  /** How the scene takes the panel, and how it gives it back. */
+  readonly enter?: Cut;
+  readonly exit?: Cut;
   update(dt: number, dmd: DotMatrix): boolean;
   /** Force a full redraw (called when an interrupting scene ends). */
   invalidate?(): void;
 }
 
-export function fmtScore(n: number): string {
-  return n.toLocaleString("en-US"); // thousands commas; the 5×7 font has a ',' glyph
-}
+// ─────────────── the score ───────────────
 
-/** Idle scene during play: tall-digit score, ball line, and the table's
- * live status ticker (DMD pass — TableLogic.dmdStatus). */
+const SCORE_SIZES = [STYLE.score, STYLE.points, STYLE.small, STYLE.tiny];
+const MODE_SCORE_SIZES = [STYLE.points, STYLE.bold, STYLE.small, STYLE.tiny];
+/** Points landing: one sweep of light, and no second one until it is over. */
+const SWEEP_S = 0.4;
+/** Pictures a second while nothing but the backdrop moves. */
+const QUIET_FPS = 12;
+/** In a mode's last seconds the countdown pounds. */
+const URGENT_S = 5;
+
+/**
+ * Idle scene during play: the score as big as it fits, the ball, the bonus
+ * multiplier and the table's status line; while a timed mode runs, the mode's
+ * name, its countdown and a draining bar, with the score still there.
+ */
 export class ScoreScene implements DmdScene {
-  private lastKey = "";
+  private t = 0;
+  private sweepAt = -1;
+  private pace = new Pace();
+  private lastScore = -1;
+  private lastBall = -1;
+  private lastMult = -1;
+  private lastFactor = -1;
+  private lastStatus = "";
+  private lastTitle = "";
+  private lastLeft = -1;
+  private digits = "0";
+  /** The ambient picture, kept while only the light on the digits moves. */
+  private backdrop = new Uint8Array(DMD_COLS * DMD_ROWS);
+  private backdropAt = -1;
 
   constructor(
-    private read: () => { score: number; ball: number; mult: number },
-    private status?: () => string | undefined,
+    /** `mult` is the bonus multiplier; `factor` multiplies every score now. */
+    private read: () => { score: number; ball: number; mult: number; factor: number },
+    private status: () => string | undefined = () => undefined,
+    private mode: () => DmdMode | undefined = () => undefined,
+    private ambient: (d: Dots, t: number, mode: string | undefined) => void = () => {},
   ) {}
 
   invalidate(): void {
-    this.lastKey = "";
+    this.pace.hurry();
   }
 
-  update(_dt: number, dmd: DotMatrix): boolean {
+  update(dt: number, dmd: DotMatrix): boolean {
+    this.t += dt;
     const s = this.read();
-    const st = this.status?.() ?? "";
-    const key = `${s.score}|${s.ball}|${s.mult}|${st}`;
-    if (key === this.lastKey) return false;
-    this.lastKey = key;
+    const status = this.status() ?? "";
+    const mode = this.mode();
+    const title = mode?.title ?? "";
+    const left = mode ? Math.ceil(mode.left) : -1;
+    if (s.score !== this.lastScore) {
+      if (s.score > this.lastScore && this.lastScore >= 0 && this.t - this.sweepAt > SWEEP_S) this.sweepAt = this.t;
+      this.digits = fmtScore(s.score);
+    }
+    if (
+      s.score !== this.lastScore || s.ball !== this.lastBall || s.mult !== this.lastMult ||
+      s.factor !== this.lastFactor || status !== this.lastStatus || title !== this.lastTitle || left !== this.lastLeft
+    ) this.pace.hurry();
+    this.lastScore = s.score;
+    this.lastBall = s.ball;
+    this.lastMult = s.mult;
+    this.lastFactor = s.factor;
+    this.lastStatus = status;
+    this.lastTitle = title;
+    this.lastLeft = left;
+
+    const sweeping = this.sweepAt >= 0 && this.t - this.sweepAt < SWEEP_S;
+    const urgent = !!mode && mode.left <= URGENT_S;
+    if (!this.pace.due(dt, dmd, sweeping || urgent ? 30 : QUIET_FPS)) return false;
     dmd.clear();
-    dmd.centerBigText(fmtScore(s.score), 1, 3);
-    dmd.centerText(`BALL ${s.ball}${s.mult > 1 ? `  ×${s.mult}` : ""}`, 16, 2);
-    if (st) dmd.centerText(st, 25, 2);
+    if (this.backdropAt < 0 || this.t - this.backdropAt > 1 / QUIET_FPS - 0.004) {
+      this.ambient(dmd, this.t, mode?.title);
+      this.backdrop.set(dmd.grid);
+      this.backdropAt = this.t;
+    } else dmd.grid.set(this.backdrop);
+    if (mode) this.drawMode(dmd, mode, left, s.ball, s.factor);
+    else {
+      const size = fit(this.digits, 126, SCORE_SIZES);
+      const y = 1 + Math.floor((16 - size.font.h) / 2);
+      dmd.printC(this.digits, 64, y, size);
+      this.shine(dmd, 64, y, size);
+      drawBalls(dmd, 1, 19, s.ball);
+      dmd.print(BALLS[Math.min(s.ball, BALLS.length - 1)], 15, 19, STYLE.tiny);
+      if (s.factor > 1) dmd.printC(`SCORES ×${s.factor}`, 67, 19, STYLE.tiny);
+      if (s.mult > 1) dmd.printR(`BONUS ×${s.mult}`, 127, 19, STYLE.tiny);
+      if (status) dmd.printC(status, 64, 25, fit(status, 128, STATUS_SIZES));
+    }
     return false;
+  }
+
+  private shine(d: Dots, cx: number, y: number, size: TextStyle): void {
+    if (this.sweepAt >= 0) d.shine(this.digits, cx, y, size, (this.t - this.sweepAt) / SWEEP_S);
+  }
+
+  /** Name and score on the left, seconds on the right, the bar under both, and
+   * along the foot the balls and what the big shot pays. */
+  private drawMode(d: Dots, mode: DmdMode, left: number, ball: number, times: number): void {
+    const urgent = mode.left <= URGENT_S;
+    const beat = mode.left - Math.floor(mode.left); // 1 at each new second, falling
+    const factor = times > 1 ? `×${times}` : "";
+    const name = fit(mode.title, factor ? 94 - widthOf(factor, STYLE.bold) : 98, TITLE_SIZES);
+    const next = d.print(mode.title, 1, Math.floor((9 - name.font.h) / 2), name);
+    if (factor) d.print(factor, next + 3, 0, this.t % 1 < 0.5 ? FACTOR_HOT : STYLE.boldDim);
+    const size = fit(this.digits, 98, MODE_SCORE_SIZES);
+    const y = 10 + Math.floor((12 - size.font.h) / 2);
+    d.print(this.digits, 1, y, size);
+    this.shine(d, 1 + widthOf(this.digits, size) / 2, y, size);
+    const secs = SECONDS[Math.min(99, Math.max(0, left))];
+    if (urgent && beat > 0.6) d.printZoom(secs, 114, 10, STYLE.score, 1 + (beat - 0.6) * 0.9, 15);
+    else d.printC(secs, 114, 2, STYLE.score);
+    // the bar: a lit tube that drains to the left, its end glowing (a comma of
+    // the score may hang to row 22, and the line below keeps row 26 clear)
+    const len = 128 * clamp01(mode.left / (mode.total || 1));
+    const hot = urgent && beat > 0.5 ? 4 : 0;
+    d.rect(0, 23, 128, 3, 2 + hot);
+    d.rect(0, 23, len, 3, 9 + hot);
+    d.rect(0, 23, len, 1, 12 + hot);
+    d.rect(len - 1, 23, 1, 3, 15);
+    d.rect(0, 26, 128, 6, 0);
+    drawBalls(d, 1, 28, ball);
+    if (mode.value) {
+      const worth = mode.label ? `${mode.label} ${fmtScore(mode.value)}` : fmtScore(mode.value);
+      d.printR(worth, 127, 27, STYLE.tiny);
+    }
   }
 }
 
-/** One or more pages of centered text, optionally blinking; finite. */
+/** Three lamps, one a ball: spent, in play, to come. */
+function drawBalls(d: Dots, x: number, y: number, ball: number): void {
+  d.rect(x - 1, y - 1, 13, 5, 0);
+  for (let i = 1; i <= 3; i++) d.disc(x + i * 4 - 2.5, y + 1.5, 1, i === ball ? 15 : i < ball ? 3 : 7);
+}
+
+const BALLS = ["BALL", "BALL 1", "BALL 2", "BALL 3"];
+const STATUS_SIZES = [STYLE.small, STYLE.tiny];
+const TITLE_SIZES = [STYLE.bold, STYLE.small, STYLE.tiny];
+const FACTOR_HOT = { ...STYLE.bold, shade: 15 };
+const SECONDS = Array.from({ length: 100 }, (_, i) => String(i));
+
+// ─────────────── words ───────────────
+
+const isNumber = (s: string): boolean => /^[\d,]+$/.test(s);
+
+/**
+ * A card of one or two lines, each as big as it fits, `t` seconds after it
+ * went up. `loud` adds turning rays and a ring of bulbs.
+ */
+export function drawCard(d: Dots, first: string, second: string, t: number, loud: boolean): void {
+  if (loud) {
+    d.rays(64, 16, 12, t * 0.7, 4 * ramp(t, 0.1, 0.4), 6);
+    d.marquee(t, 11);
+  } else d.glow(64, 16, 74, 3 * ramp(t, 0, 0.3));
+  const room = loud ? 122 : 126;
+  if (!second || isNumber(second)) {
+    prize(d, first, second, t, 64, room);
+    return;
+  }
+  const title = titleFor(first, room);
+  const under = lineFor(second, room);
+  const gap = Math.floor((32 - title.font.h - under.font.h) / 3);
+  const y = gap * 2 + title.font.h;
+  d.slam(first, 64, gap, title, t);
+  d.enter(second, 64, y, under, t - 0.18, "rise", 0.012);
+  d.shine(second, 64, y, under, ramp(t, 0.6, 1.1));
+  d.shake(t - SLAM_S);
+}
+
+/** One or more pages of centred text; finite. */
 export class MessageScene implements DmdScene {
   private t = 0;
-  private drawnKey = "";
+  private page = 0;
+  private pace = new Pace();
 
   constructor(
     private pages: string[][],
     private perPage = 1.4,
-    private blink = false,
+    /** The moments that matter: rays, bulbs, a flash on the way in. */
+    private loud = false,
   ) {}
 
+  get enter(): Cut {
+    return this.loud ? "flash" : "wipe";
+  }
+
   invalidate(): void {
-    this.drawnKey = "";
+    this.pace.hurry();
   }
 
   update(dt: number, dmd: DotMatrix): boolean {
     this.t += dt;
     const page = Math.floor(this.t / this.perPage);
     if (page >= this.pages.length) return true;
-    const on = !this.blink || Math.floor(this.t / 0.22) % 2 === 0;
-    const key = `${page}|${on}`;
-    if (key !== this.drawnKey) {
-      this.drawnKey = key;
-      dmd.clear();
-      if (on) {
-        const lines = this.pages[page];
-        if (lines.length === 1) dmd.centerText(lines[0], 12, 3);
-        else {
-          dmd.centerText(lines[0], 4, 3);
-          dmd.centerText(lines[1], 19, 2);
-        }
-      }
+    if (page !== this.page) {
+      this.page = page;
+      dmd.cut("push-left");
+      this.pace.hurry();
     }
-    return false;
-  }
-}
-
-/**
- * A baked animation (frames from bake.ts) with an optional caption row —
- * the runtime form of Claude Design-authored event scenes (plan §5c).
- */
-export class BakedDmdScene implements DmdScene {
-  private t = 0;
-  private lastFrame = -1;
-
-  constructor(
-    private frames: Uint8Array[],
-    private fps: number,
-    private caption?: string,
-    private holdS = 0.7,
-    /** If set, frames cycle for this many seconds instead of playing once. */
-    private loopForS?: number,
-    private captionY = 24,
-  ) {}
-
-  invalidate(): void {
-    this.lastFrame = -1;
-  }
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    const total = this.loopForS ?? this.frames.length / this.fps + this.holdS;
-    if (this.t >= total) return true;
-    const raw = Math.floor(this.t * this.fps);
-    const idx = this.loopForS
-      ? raw % this.frames.length
-      : Math.min(this.frames.length - 1, raw);
-    if (idx !== this.lastFrame) {
-      this.lastFrame = idx;
-      dmd.blit(this.frames[idx]);
-      if (this.caption) dmd.centerText(this.caption, this.captionY, 2);
+    if (this.pace.due(dt, dmd)) {
+      dmd.clear();
+      drawCard(dmd, this.pages[page][0] ?? "", this.pages[page][1] ?? "", this.t - page * this.perPage, this.loud);
     }
     return false;
   }
@@ -125,6 +232,14 @@ export class SequenceScene implements DmdScene {
 
   constructor(private scenes: DmdScene[]) {}
 
+  get enter(): Cut | undefined {
+    return this.scenes[0]?.enter;
+  }
+
+  get exit(): Cut | undefined {
+    return this.scenes[this.scenes.length - 1]?.exit;
+  }
+
   invalidate(): void {
     this.scenes[this.i]?.invalidate?.();
   }
@@ -133,309 +248,8 @@ export class SequenceScene implements DmdScene {
     while (this.i < this.scenes.length) {
       if (!this.scenes[this.i].update(dt, dmd)) return false;
       this.i++;
+      if (this.i < this.scenes.length) dmd.cut(this.scenes[this.i].enter ?? "wipe");
     }
     return true;
-  }
-}
-
-/**
- * End-of-game match sequence (M12): the classic free-game lottery. The
- * board flap-cycles two-digit multiples of ten, slowing, then settles on
- * `final`; matching the player's last two score digits wins. Purely
- * ceremonial in a coinless machine — the payoff is the knocker moment
- * (Game plays it via onSettle) and the FREE GAME flash.
- */
-export class MatchScene implements DmdScene {
-  /** Spin phase length (s); total duration = SPIN + hold. */
-  private static readonly SPIN = 2.2;
-
-  static duration(win: boolean): number {
-    return MatchScene.SPIN + (win ? 2.4 : 1.2);
-  }
-
-  private t = 0;
-  private settled = false;
-  private drawnKey = "";
-
-  constructor(
-    private playerDigits: number,
-    private final: number,
-    private win: boolean,
-    private onSettle?: () => void,
-  ) {}
-
-  invalidate(): void {
-    this.drawnKey = "";
-  }
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    if (this.t >= MatchScene.duration(this.win)) return true;
-    const spinning = this.t < MatchScene.SPIN;
-    let shown: number;
-    if (spinning) {
-      // flap cadence eases from fast to slow across the spin
-      const u = this.t / MatchScene.SPIN;
-      const flaps = Math.floor((2 * u - u * u) * 22);
-      shown = ((flaps * 3 + 7) % 10) * 10; // decorative shuffle of the tens
-    } else {
-      shown = this.final;
-      if (!this.settled) {
-        this.settled = true;
-        this.onSettle?.();
-      }
-    }
-    const blinkOn = spinning || !this.win || Math.floor(this.t / 0.25) % 2 === 0;
-    const key = `${shown}|${blinkOn}|${spinning}`;
-    if (key !== this.drawnKey) {
-      this.drawnKey = key;
-      dmd.clear();
-      dmd.centerText("MATCH", 1, 2);
-      if (blinkOn) dmd.centerText(String(shown).padStart(2, "0"), 12, 3);
-      dmd.centerText(
-        !spinning && this.win
-          ? "FREE GAME"
-          : `YOURS ${String(this.playerDigits).padStart(2, "0")}`,
-        24,
-        2, // dot LEVEL, not a size — 1 is near-invisible on the glass
-      );
-    }
-    return false;
-  }
-}
-
-/**
- * End-of-ball bonus count-up (DMD pass): the classic tally — units tick
- * up with sfx pips, the multiplier slams in, then the tall-digit total.
- */
-export class BonusScene implements DmdScene {
-  private t = 0;
-  private lastKey = "";
-  private ticked = -1;
-  private readonly countS: number;
-  private readonly totalS: number;
-
-  constructor(
-    private units: number,
-    private mult: number,
-    private total: number,
-    private onTick?: () => void,
-  ) {
-    this.countS = Math.min(1.5, Math.max(0.5, units * 0.012));
-    this.totalS = 0.4 + this.countS + (mult > 1 ? 0.7 : 0) + 1.3;
-  }
-
-  invalidate(): void {
-    this.lastKey = "";
-  }
-
-  static duration(units: number, mult: number): number {
-    const countS = Math.min(1.5, Math.max(0.5, units * 0.012));
-    return 0.4 + countS + (mult > 1 ? 0.7 : 0) + 1.3;
-  }
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    if (this.t >= this.totalS) return true;
-    const countT = Math.min(1, Math.max(0, (this.t - 0.4) / this.countS));
-    const shown = Math.round(this.units * countT);
-    // pip roughly every counted 6% — audible ticking without sfx spam
-    const tick = Math.floor(countT * 16);
-    if (tick !== this.ticked && countT > 0 && countT < 1) {
-      this.ticked = tick;
-      this.onTick?.();
-    }
-    const multIn = this.mult > 1 && this.t >= 0.4 + this.countS + 0.25;
-    const slam = this.t >= 0.4 + this.countS + (this.mult > 1 ? 0.7 : 0.25);
-    const blinkOn = !slam || Math.floor(this.t / 0.2) % 2 === 0;
-    const key = `${shown}|${multIn}|${slam}|${blinkOn}`;
-    if (key !== this.lastKey) {
-      this.lastKey = key;
-      dmd.clear();
-      dmd.centerText("BONUS", 0, 2);
-      if (!slam) {
-        dmd.centerBigText(fmtScore(shown), 10, 3);
-        if (multIn) dmd.centerText(`× ${this.mult}`, 25, 3);
-      } else if (blinkOn) {
-        dmd.centerBigText(fmtScore(this.total), 10, 3);
-        if (this.mult > 1) dmd.centerText(`${fmtScore(this.units)} × ${this.mult}`, 25, 2);
-      }
-    }
-    return false;
-  }
-}
-
-/** Firework bursts (DMD pass): new high score / replay celebration. */
-export class FireworksScene implements DmdScene {
-  private t = 0;
-  private bursts: { x: number; y: number; born: number; rays: number }[] = [];
-  private nextBurst = 0;
-
-  constructor(
-    private caption: string,
-    private durationS = 2.8,
-  ) {}
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    if (this.t >= this.durationS) return true;
-    if (this.t >= this.nextBurst && this.t < this.durationS - 0.8) {
-      this.nextBurst = this.t + 0.34;
-      this.bursts.push({
-        x: 12 + Math.random() * 104,
-        y: 4 + Math.random() * 14,
-        born: this.t,
-        rays: 7 + Math.floor(Math.random() * 4),
-      });
-    }
-    dmd.clear();
-    for (const b of this.bursts) {
-      const age = this.t - b.born;
-      if (age > 1.0) continue;
-      const r = age * 16;
-      const lv = age < 0.35 ? 3 : age < 0.7 ? 2 : 1;
-      for (let i = 0; i < b.rays; i++) {
-        const a = (i / b.rays) * Math.PI * 2;
-        dmd.set(Math.round(b.x + Math.cos(a) * r), Math.round(b.y + Math.sin(a) * r * 0.6), lv);
-        if (age > 0.3)
-          dmd.set(
-            Math.round(b.x + Math.cos(a) * r * 0.6),
-            Math.round(b.y + Math.sin(a) * r * 0.36),
-            1,
-          );
-      }
-    }
-    const on = Math.floor(this.t / 0.24) % 2 === 0;
-    if (on) dmd.centerText(this.caption, 24, 3);
-    return false;
-  }
-}
-
-/**
- * Attract-mode show reel (DMD pass): title/prompt cards, per-table rules
- * teasers, the baked-scene reel, and a top-scores table. Never finishes.
- */
-export class AttractScene implements DmdScene {
-  private t = 0;
-  private drawnKey = "";
-
-  constructor(
-    private top: () => { initials: string; score: number }[],
-    private title = "PINBALL REVERIE",
-    /** >1 adds the table-select teaser page (flippers browse in attract). */
-    private tableCount = 1,
-    /** Per-table rules-teaser cards (TableSpec.attractTips). */
-    private tips: string[][] = [],
-    /** Baked scene strips to loop between the text cards. */
-    private reel: () => Uint8Array[][] = () => [],
-    /** How to start a game, two lines — polled, since the touch overlay can
-     * be switched on and off from the settings while attract is running. */
-    private startHint: () => [string, string] = () => ["PRESS ENTER", "TO PLAY"],
-  ) {}
-
-  invalidate(): void {
-    this.drawnKey = "";
-  }
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    const strips = this.reel().slice(0, 3);
-    type Page = { dur: number; draw: (tLocal: number) => string };
-    const text = (a: string, b: string): Page => ({
-      dur: 2.4,
-      draw: () => {
-        dmd.clear();
-        dmd.centerText(a, 4, 3);
-        dmd.centerText(b, 19, 2);
-        return `${a}|${b}`;
-      },
-    });
-    const pages: Page[] = [
-      text(this.title, "PINBALL REVERIE"),
-      text(...this.startHint()),
-      ...(this.tableCount > 1 ? [text(`${this.tableCount} TABLES`, "FLIPPERS TO BROWSE")] : []),
-      ...strips.map(
-        (frames): Page => ({
-          dur: 2.8,
-          draw: (tLocal) => {
-            const idx = Math.floor(tLocal * 10) % frames.length;
-            dmd.blit(frames[idx]);
-            return `reel${idx}`;
-          },
-        }),
-      ),
-      ...this.tips.map((tip) => text(tip[0], tip[1] ?? "")),
-      {
-        dur: 3.2,
-        draw: () => {
-          const list = this.top().slice(0, 3);
-          dmd.clear();
-          dmd.centerText("HIGH SCORES", 0, 3);
-          if (list.length === 0) dmd.centerText("BE THE FIRST", 14, 2);
-          list.forEach((e, i) =>
-            dmd.centerText(`${i + 1} ${e.initials} ${fmtScore(e.score)}`, 9 + i * 8, 2),
-          );
-          return `scores${list.map((e) => e.score).join(",")}`;
-        },
-      },
-    ];
-    const total = pages.reduce((a, p) => a + p.dur, 0);
-    let tl = this.t % total;
-    let page = pages[0];
-    let idx = 0;
-    for (const p of pages) {
-      if (tl < p.dur) {
-        page = p;
-        break;
-      }
-      tl -= p.dur;
-      idx++;
-    }
-    // draw() returns a content key; only mark drawn when it changes
-    const probeKey = `${idx}|${Math.floor(tl * 10)}`;
-    if (probeKey !== this.drawnKey) {
-      this.drawnKey = probeKey;
-      page.draw(tl);
-    }
-    return false;
-  }
-}
-
-/**
- * High-score initials entry: flippers cycle the letter, plunger/start
- * confirms it. Game owns the entry state; this renders it. Never finishes —
- * Game leaves the phase when the third letter confirms.
- */
-export class InitialsScene implements DmdScene {
-  private t = 0;
-  private last = "";
-
-  constructor(
-    private read: () => { letters: string[]; slot: number; score: number },
-  ) {}
-
-  invalidate(): void {
-    this.last = "";
-  }
-
-  update(dt: number, dmd: DotMatrix): boolean {
-    this.t += dt;
-    const s = this.read();
-    const blinkOn = Math.floor(this.t / 0.28) % 2 === 0;
-    const shown = s.letters.map((ch, i) => (i === s.slot && !blinkOn ? " " : ch)).join(" ");
-    // footer cycles hints / score — combined they overflow the 21-glyph
-    // display width for any qualifying score and would clip
-    const page = Math.floor(this.t / 1.6) % 3;
-    const footer =
-      page === 0 ? "FLIPPERS·PLUNGER" : page === 1 ? "OR TYPE A-Z" : fmtScore(s.score);
-    const key = `${shown}|${s.slot}|${footer}`;
-    if (key !== this.last) {
-      this.last = key;
-      dmd.clear();
-      dmd.centerText("ENTER INITIALS", 1, 2);
-      dmd.centerText(shown, 12, 3);
-      dmd.centerText(footer, 24, 1);
-    }
-    return false;
   }
 }

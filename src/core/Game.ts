@@ -20,19 +20,9 @@ import type { TableLogic } from "../game/TableLogic";
 import { HighScores } from "../game/HighScores";
 import { DotMatrix } from "../render/dmd/DotMatrix";
 import { DmdQueue } from "../render/dmd/DmdQueue";
-import {
-  AttractScene,
-  type DmdScene,
-  BakedDmdScene,
-  InitialsScene,
-  MatchScene,
-  MessageScene,
-  ScoreScene,
-  SequenceScene,
-  fmtScore,
-  BonusScene,
-  FireworksScene,
-} from "../render/dmd/DmdScene";
+import { type DmdScene, MessageScene, ScoreScene, SequenceScene, fmtScore } from "../render/dmd/DmdScene";
+import { AttractScene, BonusScene, InitialsScene, MatchScene, ReportScene } from "../render/dmd/machine";
+import { SceneLibrary } from "../render/dmd/SceneLibrary";
 import { SettingsPanel } from "../ui/SettingsPanel";
 import { PauseOverlay } from "../ui/PauseOverlay";
 import {
@@ -47,18 +37,13 @@ import { PlungerMeter } from "../ui/PlungerMeter";
 import { MotionNudge, loadMotionPref, saveMotionPref } from "../ui/MotionNudge";
 import { Haptics, saveHapticsPref } from "../ui/Haptics";
 import { TableSelect } from "../ui/TableSelect";
-import { TABLE_ORDER, saveTableId } from "../table/specs";
-import { inShooterLane, onPlayfieldSide } from "../table/geometry";
-import { bakeDmdFrames } from "../render/dmd/bake";
-import { AudioEngine } from "../audio/AudioEngine";
-import { ChipMusic } from "../audio/ChipMusic";
-import savedSceneSvg from "../../design/dmd-scenes/saved.svg?raw";
-import tiltSceneSvg from "../../design/dmd-scenes/tilt.svg?raw";
-import gameoverSceneSvg from "../../design/dmd-scenes/gameover.svg?raw";
+import { CATALOGUE, TABLE_ORDER, saveTableId } from "../table/catalogue";
+import { BALL_RADIUS, FLIPPER, inShooterLane, onPlayfieldSide } from "../table/geometry";
+import { Sound } from "../audio/Sound";
 import { buildTableFromSvg, type DevTable } from "../table/DevTable";
 import ballSvgRaw from "../../design/ball.svg?raw";
 import type { TableSpec } from "../table/specs";
-import { loadBackglass, type TableAssets } from "../table/assets";
+import { loadBackglass, loadDmdBook } from "../table/assets";
 import { contactApplies, sensorApplies } from "../table/Surfaces";
 import type { RenderMode, Renderer, View3D, WorldSnapshot } from "../render/Renderer";
 import { Renderer2D } from "../render/Renderer2D";
@@ -69,7 +54,23 @@ const BALLS_PER_GAME = 3;
 const BALL_SAVER_S = 8;
 const TILT_LIMIT = 3;
 
+// ── what the ball sounds like ──
+/** Kickers that hold the ball no longer than this are kickbacks. */
+const KICKBACK_HOLD_S = 0.3;
+/** Supports that are not a ramp (Surfaces' names for everything else). */
+const NOT_RAMPS = ["field", "air", "subway", "lift"];
+/** Change of speed in one frame (m/s) that counts as hitting something, and
+ * the one that is as loud as it gets. */
+const JOLT_MIN = 0.45;
+const JOLT_HARD = 3.2;
+/** How hard a ball arrives, 0 to 1. */
+const hardness = (b: Ball): number => {
+  const v = b.body.getLinearVelocity();
+  return Math.min(1, 0.25 + Math.hypot(v.x, v.y) / 3);
+};
+
 type Phase = "attract" | "play" | "initials" | "gameOver";
+const PLACES = ["FIRST PLACE", "SECOND PLACE", "THIRD PLACE", "FOURTH PLACE", "FIFTH PLACE"];
 const INITIALS_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ ";
 
 /** Inline gear glyph for the attract-screen options button (Feather
@@ -278,22 +279,23 @@ export class Game {
   private prevBall: { x: number; y: number; angle: number };
   private prevFlipAngles: number[] = [];
   private renderAlpha = 1;
-  /** Baked DMD frames: shared machine scenes + the table's own (assets). */
-  private baked = new Map<string, Uint8Array[]>();
-  private audio = new AudioEngine();
-  private music: ChipMusic;
+  /** DMD scenes by name: the table's own and the shared ones. */
+  private scenes = new SceneLibrary();
+  private audio = new Sound();
+  /** What the ball's sound needs from the last frame (see hearBall). `at` is
+   * when its speed last changed for a reason that is no knock on a wall. */
+  private heard: { ball?: Ball; vx: number; vy: number; at: number } = { vx: 0, vy: 0, at: 0 };
   private prevFlip = { left: false, right: false, upper: false };
 
   constructor(
     private canvas: HTMLCanvasElement,
     private spec: TableSpec,
-    assets: TableAssets,
     playfieldSvg: string,
   ) {
     const g = spec.geometry;
     this.tuning = loadTuning();
     this.highScores = new HighScores(spec.highScoreKey);
-    this.music = new ChipMusic(this.audio, assets.song);
+    this.audio.load(spec.id, g.table.width);
     this.physics = new PhysicsWorld(this.bus, this.tuning);
     this.table = buildTableFromSvg(this.physics.world, this.tuning, playfieldSvg, g);
     this.table.renderData.artSvgText = playfieldSvg;
@@ -346,7 +348,7 @@ export class Game {
       k.onEject = () => {
         this.renderer.spawnEffect("flash", def.hold.x, def.hold.y);
         this.camera.shake(0.0012); // the eject solenoid thumps the cabinet, like the plunger
-        this.audio.sfx("kickout");
+        this.audio.sfx(def.holdS <= KICKBACK_HOLD_S ? "kickback" : "kickout", { id: def.id, x: def.hold.x });
       };
       return k;
     });
@@ -356,7 +358,7 @@ export class Game {
       const exit = path.pts[path.pts.length - 1];
       s.onEject = () => {
         this.renderer.spawnEffect("flash", exit.x, exit.y);
-        this.audio.sfx("kickout");
+        this.audio.sfx("kickout", { id: def.id, x: exit.x });
       };
       return s;
     });
@@ -370,20 +372,20 @@ export class Game {
       const exit = path.pts[path.pts.length - 1];
       l.onEject = () => {
         this.renderer.spawnEffect("flash", exit.x, exit.y);
-        this.audio.sfx("kickout");
+        this.audio.sfx("kickout", { id: def.id, x: exit.x });
       };
       return l;
     });
     this.magnets = (g.magnets ?? []).map((def) => {
       const m = new Magnet(def);
       m.onCapture = () => {
-        this.audio.sfx("scoop");
+        this.audio.sfx("magnet", { id: def.id, x: def.x });
         this.logic.onCapture?.(def.id);
       };
       m.onRelease = () => {
         this.renderer.spawnEffect("flash", def.x, def.y);
         this.camera.shake(0.0012); // the coil dumps the ball, cabinet-felt
-        this.audio.sfx("kickout");
+        this.audio.sfx("magnetFling", { id: def.id, x: def.x });
       };
       return m;
     });
@@ -392,10 +394,11 @@ export class Game {
     this.logic = spec.createLogic({
       bus: this.bus,
       scoring: this.scoring,
-      sfx: (name) => this.audio.sfx(name),
+      // a tilted machine plays dead, whatever the ball still rolls over
+      sfx: (name, o) => void (this.tilted || this.audio.sfx(name, o)),
       shake: (mag) => this.camera.shake(mag),
       push: (scene, prio) => this.dmdQueue.push(scene, prio),
-      baked: (key) => this.baked.get(key),
+      scene: (key, text) => this.scenes.scene(key, text),
       holdScoop: (id, open) => {
         const k = this.kickers.find((k) => k.def.id === id);
         if (open) k?.beginExtendedHold();
@@ -464,7 +467,7 @@ export class Game {
             }
           }
         });
-        this.audio.sfx("bank");
+        this.audio.sfx("lock", { x: berth.x });
         return true;
       },
       releaseLocks: () => {
@@ -667,34 +670,34 @@ export class Game {
         score: this.scoring.total,
         ball: this.ballNum,
         mult: this.scoring.multiplier,
+        factor: this.scoring.eclipseFactor,
       }),
       () => this.logic.dmdStatus?.(),
+      () => this.logic.dmdMode?.(),
+      this.scenes.ambient,
     );
-    this.attractScene = new AttractScene(
-      () => this.highScores.list,
-      spec.name,
-      TABLE_ORDER.length,
-      spec.attractTips ?? [],
-      () => [...this.baked.values()],
+    this.attractScene = new AttractScene({
+      top: () => this.highScores.list,
+      title: spec.name,
+      tables: TABLE_ORDER.map((id) => CATALOGUE[id].name),
+      tips: spec.attractTips ?? [],
       // Enter is a keyboard-only instruction; where the touch layer is live the
       // plunger corner is the start control (and pulls the spring on the way in)
-      () =>
+      startHint: () =>
         resolveTouchEnabled(this.touchPref)
           ? ["HOLD THE PLUNGER", "TO PLAY"]
           : ["PRESS ENTER", "TO PLAY"],
-    );
+      scene: (key, text) => (this.scenes.has(key) ? this.scenes.scene(key, text) : undefined),
+      showOff: () => this.scenes.attract,
+    });
     this.initialsScene = new InitialsScene(() => ({
       letters: this.initialsLetters,
       slot: this.initialsSlot,
       score: this.pendingScore,
     }));
     this.dmdQueue = new DmdQueue(this.attractScene);
-    const bake = (key: string, svg: string, frames: number) =>
-      void bakeDmdFrames(svg, frames).then((f) => this.baked.set(key, f));
-    bake("saved", savedSceneSvg, 7);
-    bake("tilt", tiltSceneSvg, 4);
-    bake("gameover", gameoverSceneSvg, 8);
-    for (const [key, scene] of Object.entries(assets.dmdScenes)) bake(key, scene.svg, scene.frames);
+    // attract opens with the table's title scene: start it again once it is here
+    this.scenes.load(loadDmdBook(spec.id), () => this.attractScene.invalidate());
 
     this.bus.on("sensor", ({ kind, id, zMin, zMax, ballId }) => {
       if (this.isLocked(ballId)) return; // parked wagons trip nothing
@@ -716,19 +719,19 @@ export class Game {
       else if (kind === "kicker" && id) {
         const k = this.kickers.find((k) => k.def.id === id);
         if (k && this.logic.kickerLit(id) && k.capture(sBall)) {
-          this.audio.sfx("scoop");
+          if (k.def.holdS > KICKBACK_HOLD_S) this.audio.sfx("scoop", { id, x: k.def.hold.x });
           this.logic.onCapture?.(id);
         }
       } else if (kind === "subway" && id) {
         const s = this.subways.find((s) => s.def.id === id);
         if (s && this.logic.kickerLit(id) && s.capture(sBall)) {
-          this.audio.sfx("scoop");
+          this.audio.sfx("tunnel", { id, x: sBall.body.getPosition().x });
           this.logic.onCapture?.(id);
         }
       } else if (kind === "lift" && id) {
         const l = this.lifts.find((l) => l.def.id === id);
         if (l && this.logic.kickerLit(id) && l.capture(sBall)) {
-          this.audio.sfx("scoop");
+          this.audio.sfx("lift", { id, x: sBall.body.getPosition().x });
           this.logic.onCapture?.(id);
         }
       } else if (kind === "skill" && id) {
@@ -738,16 +741,25 @@ export class Game {
         }
       } else if (kind === "rollover" && id) {
         this.rolloverLit.set(id, 1);
-        this.audio.sfx("rollover");
+        const had = this.logic.laneLit(id);
         if (this.phase === "play" && !this.tilted) this.logic.onRollover(id);
+        const fresh = this.phase === "play" && this.logic.laneLit(id) > had;
+        this.audio.sfx(fresh ? "letter" : "rollover", { id, x: sBall.body.getPosition().x });
       }
     });
     this.bus.on("spinnerTick", () => this.audio.sfx("spinnerTick"));
-    this.bus.on("bankComplete", () => this.audio.sfx("bank"));
-    this.bus.on("launch", () => {
+    this.bus.on("bankComplete", () => {
+      this.audio.sfx("bank");
+      this.audio.sfx("bankReset");
+    });
+    this.bus.on("surface", ({ to, x }) => {
+      if (this.phase === "play" && !NOT_RAMPS.includes(to)) this.audio.sfx("rampEnter", { id: to, x });
+    });
+    this.bus.on("launch", ({ power }) => {
+      this.heard.at = this.gameTime;
       this.renderer.spawnEffect("launch", g.table.spawn.x, g.table.spawn.y);
       this.camera.shake(0.0012); // the plunger release thumps the cabinet, barely
-      this.audio.sfx("launch");
+      this.audio.sfx("launch", { x: g.table.spawn.x, v: 0.4 + 0.6 * power });
       if (this.phase === "play" && !this.ballStarted) {
         this.ballStarted = true;
         this.saverUntil = this.gameTime + BALL_SAVER_S;
@@ -756,6 +768,8 @@ export class Game {
     this.bus.on("hit", ({ kind, id, ballId }) => {
       if (this.isLocked(ballId)) return; // parked wagons trip nothing
       const hBall = this.ballById(ballId);
+      const at = { id, x: hBall.body.getPosition().x, v: hardness(hBall) };
+      this.heard.at = this.gameTime; // this hit has a sound of its own
       // Element hits get flash + glow + sfx but NO camera shake: shake means
       // "the cabinet moved", which only player nudges and the tilt do — a
       // ball striking a bumper doesn't move a real machine.
@@ -763,7 +777,7 @@ export class Game {
         const b = this.bumpers.find((b) => b.def.id === id);
         b?.kick(hBall, this.physics, this.tuning.bumperKick);
         if (b) this.renderer.spawnEffect("flash", b.def.x, b.def.y);
-        this.audio.sfx("bumper");
+        this.audio.sfx("bumper", at);
       } else if (kind === "sling") {
         const sl = this.slings.find((s) => s.def.id === id);
         const slingBoost = this.logic.slingBoost?.() ?? 1;
@@ -773,11 +787,11 @@ export class Game {
             { x: 0, y: 0 },
           );
           this.renderer.spawnEffect("flash", c.x, c.y);
-          this.audio.sfx("sling");
+          this.audio.sfx("sling", at);
         }
       } else if (kind === "target") {
         this.targetBank.onHit(id);
-        this.audio.sfx("target");
+        this.audio.sfx("dropTarget", at);
       }
     });
   }
@@ -859,6 +873,7 @@ export class Game {
     // options gear lives on the attract/table-select step only; hidden while
     // the settings overlay is up (paused) and everywhere else
     const gearOn = this.phase === "attract" && !this.paused;
+    this.audio.update(this.phase, this.ballStarted, this.tilted, this.paused, this.logic);
     if (gearOn !== this.gearVisible) {
       this.gearVisible = gearOn;
       this.gearBtn.style.display = gearOn ? "" : "none";
@@ -920,9 +935,9 @@ export class Game {
     const flipL = flippersLive && (s.left || tapL);
     const flipR = flippersLive && (s.right || tapR);
     const flipU = flippersLive && (s.upper || tapU);
-    if (flipL && !this.prevFlip.left) this.audio.sfx("flipper");
-    if (flipR && !this.prevFlip.right) this.audio.sfx("flipper");
-    if (this.upperFlipper && flipU && !this.prevFlip.upper) this.audio.sfx("flipper");
+    if (flipL !== this.prevFlip.left) this.flipperSound(flipL, this.flippers[0]);
+    if (flipR !== this.prevFlip.right) this.flipperSound(flipR, this.flippers[1]);
+    if (this.upperFlipper && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
     // lane change (flippersLive already excludes tilt): main flippers only —
     // the upper defaults to sharing the right keys, so it must not re-fire
     if (this.phase === "play") {
@@ -939,7 +954,7 @@ export class Game {
       if (this.statusHeldS >= 1.8 && !this.statusShown) {
         this.statusShown = true;
         const pages = this.logic.statusReport?.();
-        if (pages?.length) this.dmdQueue.push(new MessageScene(pages, 1.8), 1);
+        if (pages?.length) this.dmdQueue.push(new ReportScene(pages, 1.8), 1);
       }
     } else {
       this.statusHeldS = 0;
@@ -991,11 +1006,17 @@ export class Game {
       m.update(dt, live);
     }
     for (const d of this.discs) {
-      d.spin = this.logic.discSpin?.(d.def.id) ?? 0;
+      const spin = this.logic.discSpin?.(d.def.id) ?? 0;
+      if (spin && !d.spin) this.audio.sfx("disc", { id: d.def.id, x: d.def.x });
+      d.spin = spin;
       d.update(dt);
     }
-    for (const dv of this.diverters)
+    for (const dv of this.diverters) {
+      const was = dv.blade;
       dv.setBlade(this.logic.diverterBlade?.(dv.def.id) ?? dv.def.initial, live);
+      if (dv.blade !== was && this.phase === "play")
+        this.audio.sfx("diverter", { id: dv.def.id, x: dv.bladePts(was)[0]?.x });
+    }
     // parked lock balls ease to their berths and stay put (gravity off);
     // live-ball knocks displace them for a beat, then they settle back
     for (const L of this.lockedBerths) {
@@ -1048,6 +1069,8 @@ export class Game {
         }
       },
     );
+
+    this.hearBall(primaryCaptive);
 
     // Out-of-bounds net: no legitimate route leads off the table (the shell
     // is full-height since M11), so a ball outside the envelope is always a
@@ -1104,6 +1127,41 @@ export class Game {
     this.renderer.drawFrame(this.snapshot(), this.camera);
   }
 
+  /** A flipper moving: with the ball on the bat it lands a heavier blow. */
+  private flipperSound(up: boolean, f: Flipper): void {
+    const at = f.body.getPosition();
+    const ball = this.ball.body.getPosition();
+    const loaded = up && Math.hypot(ball.x - at.x, ball.y - at.y) < FLIPPER.length + BALL_RADIUS;
+    this.audio.sfx(loaded ? "flipperHit" : up ? "flipperUp" : "flipperDown", { x: at.x });
+  }
+
+  /**
+   * The ball's own noise: rolling, and the knock when something it ran into
+   * has no sound of its own (walls, rails). Reads the ball, never touches it.
+   */
+  private hearBall(captive: boolean): void {
+    const v = this.ball.body.getLinearVelocity();
+    const h = this.heard;
+    const jolt = Math.hypot(v.x - h.vx, v.y - h.vy);
+    h.vx = v.x;
+    h.vy = v.y;
+    const audible = this.phase === "play" && !captive && this.drainTimer <= 0;
+    // held, or another ball: what it does next is a release, not a knock
+    if (!audible || h.ball !== this.ball) h.at = this.gameTime;
+    h.ball = this.ball;
+    const onMetal = this.ball.height.elevated;
+    this.audio.roll(audible ? Math.hypot(v.x, v.y) : 0, onMetal);
+    if (!audible || jolt < JOLT_MIN || this.gameTime - h.at < 0.06) return;
+    const p = this.ball.body.getPosition();
+    const batting = this.flippers.some((f) => {
+      const at = f.body.getPosition();
+      return Math.hypot(p.x - at.x, p.y - at.y) < FLIPPER.length + 2 * BALL_RADIUS;
+    });
+    if (batting) return;
+    h.at = this.gameTime;
+    this.audio.sfx(onMetal ? "rail" : "wall", { x: p.x, v: Math.min(1, jolt / JOLT_HARD) });
+  }
+
   /** Ball is in the shooter lane, where the plunger can act on it. Gates both
    * plunger charging and the touch plunger zone's pointer capture. */
   private ballInLane(): boolean {
@@ -1116,6 +1174,7 @@ export class Game {
     const inLane = this.ballInLane();
 
     if (held && inLane) {
+      if (!this.charging) this.audio.sfx("plungerPull", { x: this.spec.geometry.table.spawn.x });
       this.charging = true;
       this.plungerCharge = Math.min(1, this.plungerCharge + dt / t.plungerChargeTime);
     } else {
@@ -1206,7 +1265,7 @@ export class Game {
     this.extraBalls.push(b);
     this.prevExtras.push({ x: q.at.x, y: q.at.y, angle: 0 });
     this.renderer.spawnEffect("flash", q.at.x, q.at.y);
-    this.audio.sfx("kickout");
+    this.audio.sfx("kickout", { x: q.at.x });
   }
 
   /** A drained/escaped multiball extra leaves the game (destroy deferred —
@@ -1262,6 +1321,7 @@ export class Game {
     this.drainTimer = 0;
     this.plungerCharge = 0;
     this.charging = false;
+    this.heard.at = this.gameTime;
     this.bus.emit("ballSpawn", {});
   }
 
@@ -1282,7 +1342,7 @@ export class Game {
     if (this.phase !== "play") return;
     this.setPaused(false);
     this.clearLocks();
-    this.music.stop();
+    this.logic.endBall(); // or its modes and hazards run on over the attract show
     this.tilted = false;
     this.tiltBob = 0;
     this.scoring.muted = false;
@@ -1298,7 +1358,7 @@ export class Game {
   private startGame(): void {
     this.tableSelect.hide();
     this.audio.sfx("start");
-    this.music.start();
+    this.audio.sfx("serve", { x: this.spec.geometry.table.spawn.x });
     this.scoring.reset();
     this.clearLocks(); // stale wagons from an abandoned/finished game
     this.logic.resetGame();
@@ -1312,7 +1372,7 @@ export class Game {
     this.respawn();
     this.dmdQueue.clear();
     this.dmdQueue.setIdle(this.scoreScene);
-    this.dmdQueue.push(new MessageScene([["BALL 1", "GOOD LUCK"]], 1.6));
+    this.dmdQueue.push(this.scenes.scene("ball", { caption: "BALL 1", sub: "GOOD LUCK", loopS: 1.6 }));
   }
 
   /**
@@ -1329,7 +1389,7 @@ export class Game {
     let final = win ? player : Math.floor(Math.random() * 10) * 10;
     if (!win && final === player) final = (final + 10) % 100;
     const scene = new MatchScene(player, final, win, () =>
-      this.audio.sfx(win ? "start" : "target"),
+      this.audio.sfx(win ? "knocker" : "letter"),
     );
     return { scene, dur: MatchScene.duration(win) };
   }
@@ -1346,13 +1406,7 @@ export class Game {
       this.saverUntil = -Infinity; // one save per ball
       this.respawn();
       this.audio.sfx("saved");
-      const savedFrames = this.baked.get("saved");
-      this.dmdQueue.push(
-        savedFrames
-          ? new BakedDmdScene(savedFrames, 10, "BALL SAVED", 0.5)
-          : new MessageScene([["BALL SAVED"]], 1.4, true),
-        2,
-      );
+      this.dmdQueue.push(this.scenes.scene("saved", { caption: "BALL SAVED" }), 2);
       return;
     }
     const wasTilted = this.tilted;
@@ -1370,10 +1424,9 @@ export class Game {
     this.scoring.multiplier = 1;
     // the classic tally ceremony (DMD pass): units tick up with pips
     const bonusScene = () =>
-      new BonusScene(bonusUnits, bonusMult, bonus, () => this.audio.sfx("rollover"));
+      new BonusScene(bonusUnits, bonusMult, bonus, () => this.audio.sfx("bonusTick"));
     const bonusDur = bonus > 0 ? BonusScene.duration(bonusUnits, bonusMult) : 0;
     if (this.ballNum >= BALLS_PER_GAME) {
-      this.music.stop();
       this.clearLocks(); // no wagons parked through attract mode
       this.audio.sfx("gameOver");
       this.respawn();
@@ -1388,7 +1441,8 @@ export class Game {
         this.dmdQueue.clear();
         this.dmdQueue.setIdle(this.initialsScene);
         const celebration: DmdScene[] = bonus > 0 ? [bonusScene()] : [];
-        celebration.push(new FireworksScene("NEW HIGH SCORE"));
+        const place = PLACES[this.highScores.place(this.pendingScore) - 1];
+        celebration.push(this.scenes.scene("highscore", { caption: "NEW HIGH SCORE", sub: place, value: this.pendingScore }));
         this.dmdQueue.push(new SequenceScene(celebration), 2);
       } else {
         this.phase = "gameOver";
@@ -1401,29 +1455,18 @@ export class Game {
         const match = this.makeMatchScene();
         parts.push(match.scene);
         dur += match.dur;
-        const goFrames = this.baked.get("gameover");
-        if (goFrames) {
-          // moonset scene, score as the top caption row
-          parts.push(
-            new BakedDmdScene(goFrames, 7, `GAME OVER  ${fmtScore(this.scoring.total)}`, 1.4, undefined, 1),
-          );
-          dur += 8 / 7 + 1.4;
-        } else {
-          parts.push(new MessageScene([["GAME OVER", fmtScore(this.scoring.total)]], 2.2));
-          dur += 2.2;
-        }
+        parts.push(this.scenes.scene("gameover", { caption: "GAME OVER", value: this.scoring.total, loopS: 2.54 }));
+        dur += 2.54;
         this.dmdQueue.push(new SequenceScene(parts), 3);
         this.gameOverUntil = this.gameTime + dur;
       }
     } else {
       this.ballNum++;
       this.respawn();
-      this.dmdQueue.push(
-        bonus > 0
-          ? new SequenceScene([bonusScene(), new MessageScene([[`BALL ${this.ballNum}`]], 1.4)])
-          : new MessageScene([[`BALL ${this.ballNum}`]], 1.6),
-        2,
-      );
+      if (!wasTilted) this.audio.sfx("ballLost");
+      this.audio.sfx("serve", { x: this.spec.geometry.table.spawn.x });
+      const next = this.scenes.scene("ball", { caption: `BALL ${this.ballNum}`, loopS: bonus > 0 ? 1.4 : 1.6 });
+      this.dmdQueue.push(bonus > 0 ? new SequenceScene([bonusScene(), next]) : next, 2);
     }
   }
 
@@ -1457,7 +1500,7 @@ export class Game {
       const cur = INITIALS_CHARS.indexOf(this.initialsLetters[this.initialsSlot]);
       const next = (cur + dir + INITIALS_CHARS.length) % INITIALS_CHARS.length;
       this.initialsLetters[this.initialsSlot] = INITIALS_CHARS[next];
-      this.audio.sfx("rollover");
+      this.audio.sfx("initialsTick");
     };
     if (this.input.consumeTap("left")) cycle(-1);
     if (this.input.consumeTap("right")) cycle(1);
@@ -1466,7 +1509,7 @@ export class Game {
       if (ch === "\b") {
         if (this.initialsSlot > 0) {
           this.initialsSlot--;
-          this.audio.sfx("rollover");
+          this.audio.sfx("initialsTick");
         }
         continue;
       }
@@ -1474,12 +1517,12 @@ export class Game {
         const to = this.initialsSlot + (ch === "←" ? -1 : 1);
         if (to >= 0 && to <= 2) {
           this.initialsSlot = to;
-          this.audio.sfx("rollover");
+          this.audio.sfx("initialsTick");
         }
         continue;
       }
       this.initialsLetters[this.initialsSlot] = ch;
-      this.audio.sfx("target");
+      this.audio.sfx("initialsConfirm");
       this.advanceInitialsSlot();
       if (this.phase !== "initials") return;
     }
@@ -1487,7 +1530,7 @@ export class Game {
     const confirm = this.initialsConfirm || (plungerHeld && !this.prevPlunger);
     this.initialsConfirm = false;
     if (!confirm) return;
-    this.audio.sfx("target");
+    this.audio.sfx("initialsConfirm");
     this.advanceInitialsSlot();
   }
 
@@ -1496,7 +1539,7 @@ export class Game {
     if (this.initialsSlot > 2) {
       const initials = this.initialsLetters.join("");
       this.highScores.add(initials, this.pendingScore);
-      this.audio.sfx("bank");
+      this.audio.sfx("awardBig");
       this.input.setTextCapture(false);
       this.phase = "gameOver";
       // match runs after the entry (it interrupted the classic order to
@@ -1525,22 +1568,18 @@ export class Game {
     for (const b of this.liveBalls())
       b.body.applyLinearImpulse(imp, b.body.getPosition(), true);
     this.camera.shake(0.006);
+    this.heard.at = this.gameTime;
+    this.audio.sfx("nudge");
     this.tiltBob += 1;
     if (this.tiltBob > TILT_LIMIT) {
       this.tilted = true;
       this.scoring.muted = true; // a tilted ball scores nothing until it drains
       this.camera.shake(0.012);
       this.audio.sfx("tilt");
-      const tiltFrames = this.baked.get("tilt");
-      this.dmdQueue.push(
-        tiltFrames
-          ? new BakedDmdScene(tiltFrames, 9, undefined, 0, 3.5)
-          : new MessageScene([["TILT"]], 3.5, true),
-        3,
-      );
+      this.dmdQueue.push(this.scenes.scene("tilt", { caption: "TILT" }), 3);
     } else if (this.tiltBob > TILT_LIMIT - 1) {
       this.audio.sfx("warning");
-      this.dmdQueue.push(new MessageScene([["CAREFUL!"]], 0.8), 1);
+      this.dmdQueue.push(this.scenes.scene("careful", { caption: "CAREFUL!" }), 1);
     }
   }
 
@@ -1665,6 +1704,7 @@ export class Game {
       hudStats: this.hudStats,
       hudKeys: this.hudKeys,
       dmd: this.dmd.canvas,
+      fitDmd: this.dmd.fit,
       debugShapes: this.tuning.debugOverlay ? this.physics.collectDebugShapes() : undefined,
     };
   }

@@ -1,3 +1,4 @@
+import { CATALOGUE } from "../catalogue";
 import type { TableSpec } from "../specs";
 import type { TableGeometry } from "../geometry";
 import { SummitLogic } from "../../game/summit";
@@ -120,9 +121,7 @@ const GEOMETRY: TableGeometry = {
 };
 
 export const SUMMIT_SPEC: TableSpec = {
-  id: "summit",
-  name: "SUMMIT",
-  tagline: "THE LAST CAR UP",
+  ...CATALOGUE.summit,
   geometry: GEOMETRY,
   scoring: rules,
   createLogic: (ctx) => new SummitLogic(ctx),
@@ -130,7 +129,6 @@ export const SUMMIT_SPEC: TableSpec = {
     ["RIDE THE CAR UP", "READ THE SKY"],
     ["LAUNCH OFF", "THE TERRACE"],
   ],
-  highScoreKey: "pinball-highscores-summit-v1",
   // granite rails, chrome terrace; ice lamps; the terrace glass is ice
   theme: {
     rail3d: 0x31435a,
@@ -142,3 +140,5 @@ export const SUMMIT_SPEC: TableSpec = {
     bumperDeep: 0x4e37a8,
   },
 };
+
+export default SUMMIT_SPEC;

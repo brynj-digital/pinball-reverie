@@ -15,7 +15,7 @@ and do not apply.
 ## The actual sync flow
 
 The Claude Design project mirrors `design/` one-to-one (remote path
-`dmd-scenes/orbit.svg` ⇄ local `design/dmd-scenes/orbit.svg`). To sync:
+`dmd-scenes/moondial.svg` ⇄ local `design/dmd-scenes/moondial.svg`). To sync:
 
 1. `DesignSync(finalize_plan)` with `localDir: design`, `writes` covering the
    changed/added masters (globs like `dmd-scenes/**`, `tables/**`,

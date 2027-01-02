@@ -110,9 +110,13 @@ export interface WorldSnapshot {
   hudKeys: boolean;
   /**
    * The DMD's offscreen canvas (plan §5b): the DMD subsystem owns and paints
-   * it; renderers only composite it (2D blits it, 3D would texture-map it).
+   * it; renderers only composite it (2D blits it, 3D mounts it in the page).
    */
   dmd?: HTMLCanvasElement;
+  /** Ask for that canvas at the width it is shown, in device pixels: dots
+   * painted to size are crisp, and a plain copy every frame costs next to
+   * nothing. Cheap to call again with the same width. */
+  fitDmd?: (width: number) => void;
   /** Present only when the debug overlay is enabled. */
   debugShapes?: DebugShape[];
 }
