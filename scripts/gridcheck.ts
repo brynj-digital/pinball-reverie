@@ -4,7 +4,7 @@
  * the ramps, in every state the table can be in, and lets go. Nobody touches a
  * flipper and the rules are asleep, so within 20 s each ball must have gone
  * down a drain, been captured, or come to rest where a player can reach it: on
- * a bat, or on the plunger. (Bumpers can keep one busy for longer, so a ball
+ * a bat that answers the buttons, or on the plunger. (Bumpers can keep one busy for longer, so a ball
  * that is still on the move then gets a minute in all.) What is left over is a
  * trap, printed in the SVG's own millimetres with a place to drop a ball that
  * ends up there.
@@ -356,7 +356,8 @@ function dropCrowd(m: Machine, state: Full, lit: (id: string) => boolean, drops:
   let quiet = 0;
   for (let i = 0; i < MOVING_LIMIT_S / FIXED_DT && m.balls.length; i++) {
     m.step(asks(state));
-    for (const f of m.flippers)
+    // the pair at the other end of a table that turns over hangs there asleep
+    for (const f of m.flippers.filter((f) => f.far === state.gravity < 0))
       for (let ce = f.body.getContactList(); ce; ce = ce.next!) {
         const tag = ce.other!.getFixtureList()?.getUserData() as FixtureTag | null;
         const b = tag?.kind === "ball" ? m.ballOf(tag.ballId) : undefined;

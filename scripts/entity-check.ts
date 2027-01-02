@@ -922,6 +922,10 @@ const mm = (v: number) => `${(v * 1000).toFixed(0)}`;
   check("gridcheck: a ball balanced on a wall's end is not trapped", found({ svg: post }) === "", found({ svg: post }));
   const turned = found({ far: true, svg: wall("v", "M 100 350 L 150 320 L 200 350") });
   check("gridcheck: finds one that only holds upside down", turned === "turned: 150,343", turned);
+  // a ball on the back of a hanging bat, once the table is upright again
+  const open = [{ name: "upright", gravity: 1 as const, blades: { top: "open", bottom: "open" } }];
+  const asleep = found({ far: true, geometry: { states: open }, svg: wall("stub", "M 80 6 L 80 50") });
+  check("gridcheck: a bat that sleeps does not free a ball", /upright: 9\d,/.test(asleep), asleep);
   const act = found({ ...sets, svg: ramp('data-set="a"') + wall("v", V, 'data-set="b"') });
   check("gridcheck: finds one that only stands in one set", act === "scene b: 150,257", act);
   const house = `<path id="collision-loop-house" data-width="12" data-set="b" d="M 100 300 L 150 200 L 200 300 L 150 400 Z"/>`;
