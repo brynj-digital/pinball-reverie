@@ -393,6 +393,7 @@ export default function ghostlightSuite(): void {
     check("the main shot is the jackpot and leaves the act alone", labels.filter((l) => l === "JACKPOT").length === 3 && logic.shots === 0 && !logic.standby);
     p.desk();
     check("three jackpots bring the CURTAIN CALL", labels.at(-1) === "CURTAIN CALL");
+    p.run(rules.doubleAct.lampS);
     p.asked.live = 1;
     p.run(0.1);
     check("DOUBLE ACT ends with one ball", !logic.doubleActive && scoring.eclipseFactor === 1);
@@ -539,6 +540,17 @@ export default function ghostlightSuite(): void {
     p.logic.burning = false;
     p.logic.onCapture("desk");
     check("DOUBLE ACT lights the lamp", p.logic.doubleActive && p.logic.burning);
+    const { balls } = p.asked;
+    p.asked.live = 1;
+    p.run(0.1);
+    check("a ball lost at once is given back", p.logic.doubleActive && p.asked.balls === balls + 1 && p.asked.live === 2);
+    p.scoring.muted = true;
+    p.asked.live = 1;
+    p.run(0.1);
+    check("... but not on a tilted table", !p.logic.doubleActive && p.asked.balls === balls + 1);
+    p.scoring.muted = false;
+    for (let i = 0; i < 3; i++) p.lap();
+    p.desk();
     p.logic.onCapture("pit");
     const steady = p.logic.burning;
     p.run(rules.doubleAct.lampS);

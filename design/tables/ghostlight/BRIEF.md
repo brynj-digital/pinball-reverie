@@ -442,8 +442,9 @@ starts with one of them made. It starts on the next
 capture when no cue is waiting: **one** more ball comes up through the star
 trap (`addBalls(1, {x:0.385,y:0.680}, {x:0,y:-0.6})`).
 
-- **It lights the ghost light**, which for the first 15 s does not go out,
-  however often it catches a ball. After that it saves once, as always.
+- **It lights the ghost light**, which for the first 10 s does not go out,
+  however often it catches a ball. A ball lost any other way in that time comes
+  back through the star trap too. After that the lamp saves once, as always.
 - **Two balls, and no clock.** It lasts as long as both are in play, 60 s at the
   most. It is the only multiball of the four new tables that is about keeping
   two balls alive and not about beating a timer.
@@ -551,7 +552,7 @@ lamp for the save. Sound only ever repeats it.
                        { "name": "THE FIVE", "points": 15000 }, { "name": "BEGINNERS", "points": 25000 } ] },
   "dry": { "introS": 1.8, "prompts": 4, "promptS": 3.2, "answerS": 0.7, "promptValue": 10000, "perfect": 20000 },
   "doubleAct": { "lapsNeeded": 3, "lapsAtStart": 1, "capS": 60, "oneBallS": 25, "balls": 1,
-                 "lampS": 15, "scoreFactor": 2,
+                 "lampS": 10, "scoreFactor": 2,
                  "jackpot": 15000, "jackpotStep": 5000, "maxJackpot": 50000,
                  "jackpotsForCall": 3, "curtainCall": 50000 },
   "getOut": { "startS": 45, "strikeS": 10, "maxS": 60, "scoreFactor": 2, "knocksToStrike": 2,
@@ -891,8 +892,12 @@ Each of these has a test that failed first.
   after its 60 s, with two balls still out, the desk offered what it would not
   start.
 - **DOUBLE ACT was too short and too rare:** 6.3 s at the median for a robot that
-  aims, and in 15% of the games of one that does not. The lamp it lights and the
-  lap a game starts with made that 15 s, and 33%.
+  aims, and in 15% of the games of one that does not. The lamp it lights, the
+  balls it gives back and the lap a game starts with made that 18 s, and 33%. With
+  15 steady seconds instead of 10 the jackpot was 24% of a fair robot's score.
+- **The pit carries one ball at a time.** With two in it at once the second was
+  lost though the sign said PIT SAVE. In DOUBLE ACT's steady seconds it is now
+  given back.
 - **ON CUE** could be earned, but nothing showed that time was running.
 
 Three-ball games on the rules as they are, with a real second ball in DOUBLE
@@ -900,22 +905,24 @@ ACT. All three flip only when a ball is near. The first does not aim and misses
 one ball in four; the others aim at what is lit, and miss one in five and one
 in twenty:
 
-| | No aim, 60 games | Fair, 40 games | Good, 20 games |
+| | No aim, 60 games | Fair, 80 games | Good, 20 games |
 |---|---|---|---|
-| Seconds a ball | 27 | 30 | 74 |
-| Saw a set fly in | 100%, after 12 s | 98%, after 13 s | 100% |
-| One curtain / two / three | 62% / 12% / 0 | 65% / 13% / 0 | 100% / 70% / 35% |
-| DOUBLE ACT | 33% | 40% | 75% |
-| Locked up | 0 | 0 | 30% |
-| Median score | 98,670 | 135,340 | 423,270 |
-| Best | 452,130 | 812,740 | 5,329,340 |
-| Most of the score from | ON CUE 19%, JACKPOT 10% | JACKPOT 20%, ON CUE 11% | STRUCK 16%, LOCK UP 14% |
+| Seconds a ball | 26 | 30 | 87 |
+| Saw a set fly in | 95%, after 14 s | 95%, after 14 s | 100% |
+| One curtain / two / three | 55% / 8% / 0 | 76% / 6% / 0 | 100% / 80% / 55% |
+| DOUBLE ACT | 33% | 34% | 80% |
+| Locked up | 0 | 0 | 45% |
+| Median score | 93,210 | 120,000 | 1,519,350 |
+| Best | 771,720 | 916,820 | 2,465,500 |
+| Most of the score from | ON CUE 16%, JACKPOT 14% | JACKPOT 16%, ON CUE 14% | JACKPOT 21%, STRUCK 12% |
 
 So nothing outweighs the rest. They know nothing of catching a ball, so a
 person who does should see more.
 
-**Engine:** one line. The attract show pulsed the bumpers of sets that were not
-standing (`Game`).
+**Engine:** two small things in `Game`. The attract show pulsed the bumpers of
+sets that were not standing. And if the last ball drained while another was
+still on its way in, that one came up, vanished half a second later and the
+turn was over; now it plays on.
 
 **Known and left**
 

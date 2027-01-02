@@ -424,8 +424,7 @@ export class GhostlightLogic implements TableLogic {
       this.getOutLeft -= dt;
       if (this.getOutLeft <= 0) this.endGetOut(false);
     }
-    // the understudy counts as soon as it is asked for, so one ball is the end
-    if (this.doubleOn && (this.now >= this.doubleUntil || (this.ctx.addBalls && (this.ctx.liveBalls?.() ?? 1) < 2))) this.endDouble();
+    if (this.doubleOn) this.updateDouble();
     this.ctx.scoring.eclipseFactor = this.factor;
     this.animate(dt);
   }
@@ -862,8 +861,7 @@ export class GhostlightLogic implements TableLogic {
     this.ctx.scoring.eclipseFactor = this.factor;
     this.relight();
     this.steadyUntil = this.now + rules.doubleAct.lampS;
-    this.trapAt = this.now;
-    this.ctx.addBalls?.(rules.doubleAct.balls, TRAP, TRAP_V);
+    this.springTrap();
     this.ctx.sfx("multiballStart");
     this.ctx.bus.emit("mode", { kind: "doubleStart" });
     this.show(
@@ -871,6 +869,24 @@ export class GhostlightLogic implements TableLogic {
       this.ctx.scene("award", { caption: "DOUBLE ACT", sub: "ALL SCORES ×2" }),
       this.ctx.scene("award", { caption: "LAPS AND ROPES", sub: "BUILD THE JACKPOT" }),
     );
+  }
+
+  private springTrap(): void {
+    this.trapAt = this.now;
+    this.ctx.addBalls?.(rules.doubleAct.balls, TRAP, TRAP_V);
+  }
+
+  /** One ball is the end of it, except while the lamp is steady: then a ball
+   * lost by any way, or while the pit had its hands full, comes back. */
+  private updateDouble(): void {
+    // the understudy counts as soon as it is asked for
+    const alone = this.ctx.addBalls !== undefined && (this.ctx.liveBalls?.() ?? 1) < 2;
+    const steady = this.now < this.steadyUntil && !this.ctx.scoring.muted;
+    if (this.now >= this.doubleUntil || (alone && !steady)) return this.endDouble();
+    if (!alone) return;
+    this.springTrap();
+    this.ctx.sfx("saved");
+    this.show(2, this.ctx.scene("saved", { caption: "THE LAMP SAVED IT" }));
   }
 
   private buildJackpot(): DmdScene[] {

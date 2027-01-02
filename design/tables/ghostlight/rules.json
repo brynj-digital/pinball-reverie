@@ -48,7 +48,7 @@
     "capS": 60,
     "oneBallS": 25,
     "balls": 1,
-    "lampS": 15,
+    "lampS": 10,
     "scoreFactor": 2,
     "jackpot": 15000,
     "jackpotStep": 5000,
