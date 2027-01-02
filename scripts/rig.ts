@@ -145,7 +145,7 @@ export function buildMachine(g: TableGeometry, svg: string) {
       d.update(FIXED_DT);
     }
     for (const b of belts) b.speed = ask.beltSpeed?.(b.def.id) ?? 0;
-    scenery?.update(FIXED_DT, ask.scene?.(), balls);
+    scenery?.update(FIXED_DT, ask.scene?.(), balls.filter((b) => !captive(b)));
     for (const dv of diverters) dv.setBlade(ask.diverterBlade?.(dv.def.id) ?? dv.def.initial, balls);
     spinner.update(FIXED_DT);
     for (const s of slings) s.update(FIXED_DT);
@@ -190,7 +190,7 @@ export function buildRig(spec: TableSpec, opts: RigOptions = {}) {
     scoring,
     sfx: () => {},
     saverActive: () => opts.saverActive?.() ?? false,
-    liveBalls: () => m.balls.length,
+    liveBalls: () => m.balls.filter((b) => b.body.isActive()).length,
     shake: () => {},
     push: () => {},
     scene: () => ({ update: () => true }),

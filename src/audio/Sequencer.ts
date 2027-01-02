@@ -80,6 +80,8 @@ export class Sequencer {
   intensity = 0;
   /** Which `part` tracks of main have joined in. */
   awake?: (part: string) => boolean;
+  /** Those that had when this bar began. */
+  private joined = new Set<string>();
   state: MusicState | null = null;
   private pending: { state: MusicState | null; on: "beat" | "bar" } | null = null;
   private plan: string[] = [];
@@ -381,6 +383,7 @@ export class Sequencer {
     const { steps, beat, tracks } = this.song;
     // the last beat before a change on the bar: drums hand over to the fill
     const intoBar = step % steps;
+    if (!sting && intoBar === 0) this.callRoll();
     const filling = !sting && this.pending?.on === "bar" && intoBar >= steps - beat && this.state !== "ready";
     const time = line.time + (step % 2 === 1 ? line.swing * line.stepS : 0);
     const tick = sting ? undefined : this.band.lay(line, time);
@@ -406,10 +409,20 @@ export class Sequencer {
     }
   }
 
+  /** See who has joined in, a bar at a time. */
+  private callRoll(): void {
+    this.joined.clear();
+    for (const t in this.song.tracks) {
+      const { part } = this.song.tracks[t];
+      if (part !== undefined && this.awake?.(part)) this.joined.add(part);
+    }
+  }
+
   /** Is this note's track still waiting for the table's progress? */
   private waits(n: Note): boolean {
     const { from, part } = this.song.tracks[n.track];
-    return this.state === "main" && (this.intensity < (from ?? 0) || (part !== undefined && !this.awake?.(part)));
+    if (this.state === "main" && this.intensity < (from ?? 0)) return true;
+    return part !== undefined && (this.state === "main" || this.state === "wizard") && !this.joined.has(part);
   }
 
   /** A stinger is over: pads and other held notes come back in mid-note. */

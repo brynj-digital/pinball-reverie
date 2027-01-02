@@ -23,7 +23,7 @@ import { Scoring } from "../src/game/Scoring";
 import type { TableLogic } from "../src/game/TableLogic";
 import { parseTableSvg } from "../src/table/SvgCollision";
 import { contactApplies, sensorApplies, surfaceHeightNear, type Surface } from "../src/table/Surfaces";
-import { BALL_RADIUS, inShooterLane, type Pt, type TableGeometry, type TableState } from "../src/table/geometry";
+import { BALL_RADIUS, inBox, inShooterLane, mustBeClear, type Pt, type TableGeometry, type TableState } from "../src/table/geometry";
 import { TABLE_ORDER, TABLE_SPECS, type TableId, type TableSpec } from "../src/table/specs";
 import { buildMachine, playfieldSvg } from "./rig";
 
@@ -65,7 +65,7 @@ export interface GridReport {
   traps: Trap[];
 }
 
-type Full = Required<TableState>;
+type Full = Required<Omit<TableState, "from">> & Pick<TableState, "from">;
 type Machine = ReturnType<typeof buildMachine>;
 interface Solid {
   tag: FixtureTag;
@@ -248,9 +248,10 @@ const freeAt = (m: Machine, solids: Solid[], x: number, y: number, z: number): b
 /**
  * Where on the field a ball can come to be: everywhere it can be pushed to
  * from the plunger, the flippers, the places the table puts it down, and the
- * ends of the ramps. The rest (behind the arch, inside a loop) is scenery.
+ * ends of the ramps, or from the places its state names. The rest (behind the
+ * arch, inside a loop) is scenery.
  */
-function reachable(m: Machine, solids: Solid[]): CellMap {
+function reachable(m: Machine, solids: Solid[], from?: readonly Pt[]): CellMap {
   const { g } = m;
   // drop targets give way, and bats move
   const blocked = blockedBy(m, solids.filter((s) => s.tag.kind !== "target" && s.tag.kind !== "flipper"));
@@ -269,14 +270,18 @@ function reachable(m: Machine, solids: Solid[]): CellMap {
       queue.push(k);
     }
   };
-  const { left, right, far } = g.flippers;
-  seed(g.table.spawn.x, g.table.spawn.y);
-  seed((left.x + right.x) / 2, Math.min(left.y, right.y) - 0.06);
-  if (far) seed((far.left.x + far.right.x) / 2, Math.max(far.left.y, far.right.y) + 0.06);
-  for (const k of g.kickers) seed(k.hold.x, k.hold.y);
-  for (const d of g.magnets ?? []) seed(d.x, d.y);
-  for (const { name, pts } of m.table.profiles)
-    if ([...g.subways, ...(g.lifts ?? [])].some((d) => d.id === name)) seed(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  // a place to start from may lie a hair inside a wall: try its neighbours too
+  if (from) for (const p of from) for (const dx of [0, -CELL, CELL]) for (const dy of [0, -CELL, CELL]) seed(p.x + dx, p.y + dy);
+  else {
+    const { left, right, far } = g.flippers;
+    seed(g.table.spawn.x, g.table.spawn.y);
+    seed((left.x + right.x) / 2, Math.min(left.y, right.y) - 0.06);
+    if (far) seed((far.left.x + far.right.x) / 2, Math.max(far.left.y, far.right.y) + 0.06);
+    for (const k of g.kickers) seed(k.hold.x, k.hold.y);
+    for (const d of g.magnets ?? []) seed(d.x, d.y);
+    for (const { name, pts } of m.table.profiles)
+      if ([...g.subways, ...(g.lifts ?? [])].some((d) => d.id === name)) seed(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  }
   for (const s of standing(m))
     for (const { pts, hFrom, hTo } of s.profiles) {
       const end = hTo >= hFrom ? pts.slice(-2) : pts.slice(0, 2).reverse();
@@ -299,8 +304,10 @@ function reachable(m: Machine, solids: Solid[]): CellMap {
 /** Could a ball at (x, y) still be there when the table went from one state to
  * the other? What the engine waits for does not count. */
 function survives(m: Machine, from: Full, to: Full, x: number, y: number): boolean {
-  for (const { id, keepClear: box } of m.g.diverters ?? [])
-    if (box && from.blades[id] !== to.blades[id] && (box.blade ?? to.blades[id]) === to.blades[id] && Math.abs(x - box.x) <= box.hw && Math.abs(y - box.y) <= box.hh) return false;
+  for (const d of m.g.diverters ?? []) {
+    const blade = to.blades[d.id];
+    if (from.blades[d.id] !== blade && mustBeClear(d, blade).some((box) => inBox(box, x, y))) return false;
+  }
   return (
     from.scene === to.scene ||
     !standing(m).some((s) => s.set && surfaceHeightNear(s, x, y, BALL_RADIUS) !== null)
@@ -382,7 +389,7 @@ export function gridcheck(spec: TableSpec, svg: string, gridMm = 15): GridReport
   // what stands where in each state, before any of them is played
   const maps = states.map((state) => {
     const m = machineIn(g, svg, state);
-    return reachable(m, solidsOf(m));
+    return reachable(m, solidsOf(m), state.from);
   });
   return states.map((state, s) => {
     const m = machineIn(g, svg, state);

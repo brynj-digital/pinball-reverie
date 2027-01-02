@@ -119,12 +119,31 @@ export interface DiverterDef {
   /** Blade solid at load and whenever logic offers no override. */
   initial: string;
   /**
-   * The swap also waits while any live ball's centre is inside this box. For
-   * a blade that seals a part of the table off: nobody gets shut in. With
-   * `blade`, only that one coming in has to wait: the way out never does.
+   * The swap also waits while any live ball's centre is inside one of these
+   * boxes. For a blade that seals a part of the table off: nobody gets shut
+   * in.
    */
-  keepClear?: { x: number; y: number; hw: number; hh: number; blade?: string };
+  keepClear?: ClearBox | readonly ClearBox[];
 }
+
+/** Centre and half sizes (m). With `blade`, only that one coming in has to
+ * wait: a door that waited for its cell to be empty before it opened never
+ * would. */
+export interface ClearBox {
+  x: number;
+  y: number;
+  hw: number;
+  hh: number;
+  blade?: string;
+}
+
+/** The boxes that must be empty before this blade comes in. */
+export function mustBeClear({ keepClear }: DiverterDef, blade: string): readonly ClearBox[] {
+  const boxes = keepClear === undefined ? [] : "x" in keepClear ? [keepClear] : keepClear;
+  return boxes.filter((b) => b.blade === undefined || b.blade === blade);
+}
+
+export const inBox = (b: ClearBox, x: number, y: number): boolean => Math.abs(x - b.x) <= b.hw && Math.abs(y - b.y) <= b.hh;
 
 /**
  * Scripted lift (M12, the Night Mail's incline): sensor-lift-<id> captures
@@ -234,6 +253,10 @@ export interface TableState {
   blades?: Readonly<Record<string, string>>;
   /** Speed by belt id (m/s). */
   belts?: Readonly<Record<string, number>>;
+  /** Where a ball can come from in this state. Left out: the plunger, the
+   * bats, the scoops and the ends of subways and ramps. For a table that seals
+   * part of itself off, where those are not all on the same side. */
+  from?: readonly Pt[];
 }
 
 /**
@@ -307,10 +330,8 @@ export interface TableGeometry {
     left: Pt;
     right: Pt;
     /** M15: `z` puts the upper flipper's contacts in a height band —
-     * Summit's terrace bat touches platform balls only. `button` works it
-     * with that main button instead of the "upper" action, always: for a
-     * table whose rules count on the two bats moving together (Ghost Light). */
-    upper?: Pt & { side: FlipperSide; z?: { min: number; max: number }; button?: FlipperSide };
+     * Summit's terrace bat touches platform balls only. */
+    upper?: Pt & { side: FlipperSide; z?: { min: number; max: number } };
     mini?: { left: Pt; right: Pt };
     far?: { left: Pt; right: Pt };
   };

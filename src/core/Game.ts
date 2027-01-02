@@ -206,6 +206,8 @@ export class Game {
    * multiball extras via releaseLocks. */
   private lockedBerths: { ball: Ball; x: number; y: number }[] = [];
   private nextBallId = 1;
+  /** How long an extra ball has lain on the plunger (s). */
+  private restingS = new WeakMap<Ball, number>();
   private spawnQueue: { at: { x: number; y: number }; v: { x: number; y: number }; delay: number }[] = [];
   private flippers: Flipper[];
   private upperFlipper?: Flipper;
@@ -540,7 +542,7 @@ export class Game {
     this.touch = new TouchControls(
       this.input,
       canvas.parentElement ?? document.body,
-      spec.geometry.flippers.upper != null && !spec.geometry.flippers.upper.button,
+      spec.geometry.flippers.upper != null,
       this.haptics,
       spec.geometry.table.plungerSide ?? "right",
     );
@@ -974,13 +976,12 @@ export class Game {
     const flippersLive = !this.tilted && this.phase !== "initials" && !browsing;
     const flipL = flippersLive && (s.left || tapL);
     const flipR = flippersLive && (s.right || tapR);
-    const shared = this.spec.geometry.flippers.upper?.button;
-    const flipU = shared ? (shared === "left" ? flipL : flipR) : flippersLive && (s.upper || tapU);
+    const flipU = flippersLive && (s.upper || tapU);
     // the pair the ball can be on right now
     const pair = this.physics.gravityScale < 0 && this.farFlippers.length ? this.farFlippers : this.flippers;
     if (flipL !== this.prevFlip.left) this.flipperSound(flipL, pair[0]);
     if (flipR !== this.prevFlip.right) this.flipperSound(flipR, pair[1]);
-    if (this.upperFlipper && !shared && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
+    if (this.upperFlipper && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
     // lane change (flippersLive already excludes tilt): main flippers only —
     // the upper defaults to sharing the right keys, so it must not re-fire
     if (this.phase === "play") {
@@ -1041,6 +1042,7 @@ export class Game {
       while (this.spawnQueue.length && this.spawnQueue[0].delay <= 0 && this.isFree(this.spawnQueue[0].at))
         this.spawnExtra(this.spawnQueue.shift()!);
     }
+    this.launchRestingExtras(dt);
     const live = this.liveBalls();
     for (const k of this.kickers) k.update(dt, t);
     for (const sub of this.subways) sub.update(dt);
@@ -1338,6 +1340,23 @@ export class Game {
       this.lifts.some((l) => l.carries(b)) ||
       this.magnets.some((m) => m.holds(b))
     );
+  }
+
+  /** The plunger drives the primary ball only, so an extra that rolls back on
+   * to it is launched by the machine once it lies still. */
+  private launchRestingExtras(dt: number): void {
+    const { table } = this.spec.geometry;
+    for (const b of this.extraBalls) {
+      const p = b.body.getPosition();
+      const v = b.body.getLinearVelocity();
+      const rests = this.physics.gravityScale > 0 && Math.hypot(v.x, v.y) < 0.05 && inShooterLane(table, p.x, p.y) && !this.ballCaptive(b);
+      const s = rests ? (this.restingS.get(b) ?? 0) + dt : 0;
+      this.restingS.set(b, s);
+      if (s < 0.5) continue;
+      this.restingS.set(b, 0);
+      b.body.setLinearVelocity(new Vec2(0, -this.tuning.plungerMaxSpeed));
+      this.audio.sfx("kickout", { x: p.x });
+    }
   }
 
   /** Is there room for a ball here? */

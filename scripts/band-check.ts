@@ -133,6 +133,7 @@ interface Take {
 
 interface Parts {
   music: {
+    playNote(line: unknown, note: { track: string }, time: number): unknown;
     band: { stage: { play(line: unknown, note: { track: string }, time: number, track: unknown): { src: unknown; n: number; call?: { degree: number } } | undefined } };
   };
 }
@@ -165,6 +166,7 @@ class Silent extends AudioEngine {
 /** What the game tells the engine in a frame. */
 interface Moment {
   state: MusicState;
+  awake?: boolean;
   tilted?: boolean;
 }
 
@@ -175,7 +177,7 @@ function session(
   made: Product[],
   secs: number,
   frame: (engine: Silent, f: number) => Moment,
-  { begin = "main", volume = 0.25 }: { begin?: MusicState; volume?: number } = {},
+  { begin = "main", volume = 0.25, track, times }: { begin?: MusicState; volume?: number; track?: string; times?: number[] } = {},
 ): Take & { said: string[]; most: number } {
   const engine = new Silent();
   engine.use({ song, palette });
@@ -191,8 +193,15 @@ function session(
     if (p) out.push({ p, voice: note.track.replace(/^\((.*)\)\d$/, "$1") });
     return p;
   };
-  let now: Moment = { state: begin };
-  const logic: MusicSource = { musicState: () => now.state as "main", intensity: () => 1, awake: () => true };
+  if (track) {
+    const { playNote } = music;
+    music.playNote = function (line, note, time) {
+      if (note.track === track) times!.push(time);
+      return playNote.call(this, line, note, time);
+    };
+  }
+  let now: Moment = { state: begin, awake: !track };
+  const logic: MusicSource = { musicState: () => now.state as "main", intensity: () => 1, awake: () => now.awake ?? true };
   for (let f = 0; f < secs * 60; f++) {
     engine.clock = f / 60;
     engine.update("play", now.state !== "ready", now.tilted ?? false, false, logic);
@@ -471,6 +480,26 @@ export function checkBand(plain: Song, palette: Palette, prepareFor: (song: Song
   expect("a tune changed while it plays keeps its rhythm", heard.length > 2.5 * own.length && !offBeat.length, [heard.length, at(offBeat)]);
   expect("the table can follow the tune", where[299] === undefined && where[1130] === undefined && where.slice(360, 1000).every((w, i, all) => w !== undefined && (!i || w > all[i - 1]! || w < 2)), where.slice(360, 380));
   expect("an empty tune ends it", heard.every((n) => n.from < 1100 / 60 + 0.6), at(heard.slice(-1)));
+
+  // a part that wakes is heard from the next bar of main and of the wizard
+  // mode, not before; no other state asks
+  const bar = (song.steps * 60) / song.bpm / song.beat;
+  const heardIn = (state: MusicState) => new Set(compile(song, song.sections[planFor(song, state)!.play[0]]).notes.map((n) => n.track));
+  const sleeper = [...heardIn("main")].find((name) => !song.tracks[name].drum && !song.tracks[name].from && (!song.states.multiball || heardIn("multiball").has(name)))!;
+  const parted = { ...song, tracks: { ...song.tracks, [sleeper]: { ...song.tracks[sleeper], part: "late" } } };
+  const rollCall = (state: MusicState, wakesAt: number): number[] => {
+    const times: number[] = [];
+    session(parted, palette, made, 16, (_, f) => ({ state, awake: f / 60 >= wakesAt }), { begin: state, track: sleeper, times });
+    return times;
+  };
+  const sleeps = rollCall("main", Infinity);
+  const wakes = rollCall("main", 6);
+  const always = rollCall("main", 0);
+  expect("a part is silent until it wakes", !sleeps.length && always.some((at) => at < 6), sleeps.slice(0, 4));
+  // the music began with this track's first note, so bars are counted from it
+  const itsBar = always[0] + Math.floor((wakes[0] - always[0]) / bar + 0.01) * bar;
+  expect("a part comes in on a bar", wakes[0] >= 6 && always.filter((at) => at > itsBar - 0.01).length === wakes.length, [itsBar, ...wakes.slice(0, 4)]);
+  if (song.states.multiball) expect("only main and the wizard mode ask for parts", rollCall("multiball", Infinity).length > 0);
 
   // without music every hit sounds at once, and there is no beat
   let beats: (number | undefined)[] = [];

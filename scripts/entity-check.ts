@@ -20,7 +20,7 @@ import { Magnet } from "../src/entities/Magnet";
 import { Disc } from "../src/entities/Disc";
 import type { HeightProfile } from "../src/table/SvgCollision";
 import { DEFAULT_TUNING } from "../src/tuning";
-import { FLIPPER } from "../src/table/geometry";
+import { FLIPPER, type ClearBox } from "../src/table/geometry";
 import { gridcheck, tableStates, untried } from "./gridcheck";
 import { buildMachine, buildRig, type Asked } from "./rig";
 import { sensor, toy, wall, type ToyOptions } from "./toy";
@@ -676,7 +676,7 @@ const mm = (v: number) => `${(v * 1000).toFixed(0)}`;
   check("diverter: waits for its keepClear box to empty", waited === "open" && bottom.blade === "shut");
   // a box that guards one blade holds up nothing else: the cap comes off over
   // a ball that lies where it would be shut in
-  const guard = bottom.def.keepClear!;
+  const guard = bottom.def.keepClear as ClearBox;
   guard.blade = "shut";
   rig.ask.diverterBlade = () => "open";
   rig.place(0.15, 0.48);
@@ -687,6 +687,18 @@ const mm = (v: number) => `${(v * 1000).toFixed(0)}`;
   rig.run(0.05);
   check("diverter: a keepClear box with a blade guards that one only", off === "open" && bottom.blade === "open");
   delete guard.blade;
+  // several boxes: each holds up the blade it names
+  const def = bottom.def as { keepClear?: ClearBox | readonly ClearBox[] };
+  def.keepClear = [{ ...guard, blade: "shut" }, { x: 0.05, y: 0.3, hw: 0.03, hh: 0.03, blade: "open" }];
+  const swap = (to: string, x: number, y: number): string => {
+    rig.ask.diverterBlade = () => to;
+    rig.place(x, y);
+    rig.run(0.05);
+    return bottom.blade;
+  };
+  const went = [swap("shut", 0.05, 0.3), swap("open", 0.05, 0.3), swap("open", 0.15, 0.48), swap("shut", 0.15, 0.48)];
+  check("diverter: of several keepClear boxes, each guards its own blade", went.join() === "shut,shut,open,open", went.join());
+  def.keepClear = guard;
   // clear of blade and box when asked, past both one step later: 5 m/s is
   // 42 mm a step, and the blade must not shut behind the ball
   let caught = 0;

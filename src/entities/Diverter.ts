@@ -3,7 +3,7 @@ import type { Tuning } from "../tuning";
 import type { PhysicsWorld, FixtureTag } from "../core/PhysicsWorld";
 import type { Ball } from "./Ball";
 import type { DiverterDef } from "../table/geometry";
-import { BALL_RADIUS } from "../table/geometry";
+import { BALL_RADIUS, inBox, mustBeClear } from "../table/geometry";
 import type { DiverterBlade } from "../table/SvgCollision";
 
 /**
@@ -94,7 +94,7 @@ export class Diverter {
       if (next === this.current) return;
       // a step has passed since the poll: enough for a ball to slip into a
       // place that must not be sealed with one inside
-      if (this.boxFor(next) && this.blocked(next, balls)) return;
+      if (mustBeClear(this.def, next).length && this.blocked(next, balls)) return;
       if (this.fixture) this.body.destroyFixture(this.fixture);
       this.fixture = this.createBlade(next);
       this.current = next;
@@ -102,20 +102,14 @@ export class Diverter {
     });
   }
 
-  /** The place that must be empty before this blade comes in. */
-  private boxFor(name: string): DiverterDef["keepClear"] {
-    const box = this.def.keepClear;
-    return box?.blade === undefined || box.blade === name ? box : undefined;
-  }
-
   /** Would this blade land on a ball, or shut one into its `keepClear`? */
   private blocked(name: string, balls: readonly Ball[]): boolean {
     const incoming = this.chains.get(name)!;
     const clearance = BALL_RADIUS + incoming.radius + 0.002;
-    const box = this.boxFor(name);
+    const boxes = mustBeClear(this.def, name);
     return balls.some((b) => {
       const p = b.body.getPosition();
-      if (box && Math.abs(p.x - box.x) <= box.hw && Math.abs(p.y - box.y) <= box.hh) return true;
+      if (boxes.some((box) => inBox(box, p.x, p.y))) return true;
       return distToChain(incoming.pts, p.x, p.y) < clearance;
     });
   }

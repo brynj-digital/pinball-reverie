@@ -226,8 +226,8 @@ export interface TableLogic {
   musicState?(): MusicState;
   /** Progress toward the wizard mode, 0 to 1: layers join the main tune. */
   intensity?(): number;
-  /** Has this part of the band joined in? Asked for every track of main that
-   * names a `part`; the names are the song's. */
+  /** Has this part of the band joined in? Asked at every bar of main and of
+   * the wizard mode for the tracks that name a `part` (src/audio/notation.ts). */
   awake?(part: string): boolean;
   /** Seconds left of a timed mode: the last five tick. 0 when untimed. */
   modeRemaining?(): number;

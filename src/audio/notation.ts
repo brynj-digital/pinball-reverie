@@ -58,8 +58,8 @@ export interface Track {
   /** In `main` only: silent until the table's progress reaches this (0 to 1).
    * Give it something a player would notice, such as a second tune. */
   from?: number;
-  /** In `main` only: silent until the rules say this part is awake
-   * (TableLogic.awake). For tracks that join in whatever order the player
+  /** In `main` and `wizard`: silent until the rules say this part is awake
+   * (TableLogic.awake), and then from the next bar. For tracks that join in whatever order the player
    * brings them in, where `from` has one order only. */
   part?: string;
 }
