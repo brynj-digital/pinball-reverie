@@ -1,4 +1,4 @@
-import type { TableId } from "../table/catalogue";
+import { CATALOGUE, type TableId } from "../table/catalogue";
 import type { AudioEngine, MusicSource, TableSound } from "./AudioEngine";
 import type { NoteCall, Song, TuneNote } from "./notation";
 import type { Product } from "./prepare";
@@ -10,7 +10,11 @@ import type { Palette, SfxName, SfxOpts } from "./sfx";
 const SONGS = import.meta.glob<Song>("./music/*.ts", { import: "default" });
 const PALETTES = import.meta.glob<Palette>("./palettes/*.ts", { import: "default" });
 
-export async function loadSound(id: TableId): Promise<TableSound> {
+/** A draft with no song of its own yet borrows one, to be played with. */
+const STAND_IN: TableId = "moondial";
+
+export async function loadSound(table: TableId): Promise<TableSound> {
+  const id = CATALOGUE[table].draft && !SONGS[`./music/${table}.ts`] ? STAND_IN : table;
   const [song, palette] = await Promise.all([SONGS[`./music/${id}.ts`](), PALETTES[`./palettes/${id}.ts`]()]);
   return { song, palette };
 }

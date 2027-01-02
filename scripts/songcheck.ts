@@ -8,7 +8,7 @@
  * `npm run songcheck [table]` prints the musical report as well when a table
  * is named; scripts/render-audio.ts measures how it all sounds.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { AudioEngine } from "../src/audio/AudioEngine";
 import { BANK, type InstrumentName } from "../src/audio/bank";
 import { compile, MUSIC_STATES, STINGERS, type Compiled, type Note, type Song } from "../src/audio/notation";
@@ -16,7 +16,7 @@ import { prepare, type Product } from "../src/audio/prepare";
 import { DEFAULTS, SFX_NAMES, type Palette, type SfxDef } from "../src/audio/sfx";
 import type { Sample } from "../src/audio/synth";
 import { planFor } from "../src/audio/theory";
-import { TABLE_ORDER } from "../src/table/catalogue";
+import { CATALOGUE, TABLE_ORDER } from "../src/table/catalogue";
 import { checkBand, checkVoices } from "./band-check";
 
 const only = process.argv[2];
@@ -27,7 +27,12 @@ const fail = (where: string, what: string): void => {
 };
 
 const dir = new URL("../src/audio/", import.meta.url);
-const ids = TABLE_ORDER;
+/** A draft may have no song yet: it borrows one (Sound.ts). */
+const ids = TABLE_ORDER.filter((id) => {
+  const waits = CATALOGUE[id].draft && !existsSync(new URL(`music/${id}.ts`, dir));
+  if (waits && (!only || id === only)) console.log(`note ${id}: a draft, with no song yet`);
+  return !waits;
+});
 for (const kind of ["music", "palettes"])
   for (const id of ids)
     if (!readdirSync(new URL(kind, dir)).includes(`${id}.ts`)) fail(id, `no src/audio/${kind}/${id}.ts`);

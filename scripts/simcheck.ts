@@ -5,9 +5,6 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { Vec2 } from "planck";
-import { FIXED_DT } from "../src/core/PhysicsWorld";
-import { parseTableSvg } from "../src/table/SvgCollision";
-import { sensorApplies } from "../src/table/Surfaces";
 import { MoondialLogic } from "../src/game/moondial";
 import { TidebreakerLogic } from "../src/game/tidebreaker";
 import { MidwayLogic } from "../src/game/midway";
@@ -29,13 +26,7 @@ import { AttractScene, BonusScene, ReportScene } from "../src/render/dmd/machine
 import { sharedScenes } from "../src/render/dmd/shared";
 import { parseSheet } from "../src/render/dmd/sheet";
 import moondialRules from "../design/tables/moondial/rules.json";
-import { buildRig as buildTable, playfieldSvg } from "./rig";
-
-let failures = 0;
-function check(name: string, ok: boolean, detail = ""): void {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
-  if (!ok) failures++;
-}
+import { buildRig, check, failed } from "./suite";
 
 /**
  * What stops a master being well-formed XML, or "". The collision parser and
@@ -68,58 +59,6 @@ function svgFault(svg: string): string {
   if (/&(?!(?:amp|lt|gt|quot|apos|#\w+);)/.test(text)) fault ||= "bare &";
   if (open.length) fault ||= `<${open[open.length - 1]}> is never closed`;
   return fault;
-}
-
-/** The shared rig, with a record of what happened and a hand to place the ball. */
-function buildRig(id: TableId) {
-  const svgText = playfieldSvg(id);
-  const state = {
-    drained: false,
-    sensors: [] as string[],
-    hits: [] as string[],
-    labels: [] as string[],
-    spins: 0,
-    bankDone: false,
-    modeEvents: [] as string[],
-    videoModes: 0, // times the logic asked for an extended scoop hold
-  };
-  // suites toggle this to test saver-gated geometry (Moondial's gnomon)
-  const flags = { saver: false };
-  const rig = buildTable(TABLE_SPECS[id], {
-    svg: svgText,
-    saverActive: () => flags.saver,
-    onHoldScoop: (_, open) => void (open && state.videoModes++),
-    onDrain: () => (state.drained = true),
-  });
-  const { bus, ball } = rig;
-  bus.on("sensor", ({ kind, id: sid, zMin, zMax }) => {
-    if (sensorApplies({ zMin, zMax }, ball.height.z)) state.sensors.push(sid ? `${kind}:${sid}` : kind);
-  });
-  bus.on("hit", ({ kind, id: hid }) => state.hits.push(`${kind}:${hid}`));
-  bus.on("spinnerTick", () => state.spins++);
-  bus.on("bankComplete", () => (state.bankDone = true));
-  bus.on("score", ({ label }) => state.labels.push(label));
-  bus.on("mode", ({ kind }) => state.modeEvents.push(kind));
-
-  function run(seconds: number, each?: () => void): void {
-    const steps = Math.round(seconds / FIXED_DT);
-    for (let i = 0; i < steps; i++) {
-      rig.step();
-      each?.();
-    }
-  }
-
-  function placeBall(x: number, y: number, vx = 0, vy = 0): void {
-    rig.cancelHolds();
-    ball.height.reset();
-    ball.body.setGravityScale(1);
-    ball.body.setTransform(new Vec2(x, y), 0);
-    ball.body.setLinearVelocity(new Vec2(vx, vy));
-    ball.body.setAngularVelocity(0);
-  }
-
-  const wallR = parseTableSvg(svgText).walls[0].radius;
-  return { ...rig, state, flags, run, placeBall, wallR };
 }
 
 // ═══════════════════════════ MOONDIAL ═══════════════════════════
@@ -2907,7 +2846,15 @@ if (!which || which === "sump") sumpSuite();
 if (!which || which === "glasshouse") glasshouseSuite();
 if (!which || which === "summit") summitSuite();
 if (!which || which === "thunderhead") thunderheadSuite();
+// every table from the tenth on has a file to itself
+for (const id of TABLE_ORDER) {
+  const suite = new URL(`./suites/${id}.ts`, import.meta.url);
+  if ((which && which !== id) || !existsSync(suite)) continue;
+  console.log(`\n── ${id} ──`);
+  ((await import(suite.href)) as { default: () => void }).default();
+}
 newGameSuite();
 
+const failures = failed();
 console.log(failures === 0 ? "\nsimcheck: all checks passed" : `\nsimcheck: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
