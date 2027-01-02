@@ -44,6 +44,8 @@ export class Engine {
     let last = performance.now();
     for (let i = 0; i < jobs.length; i++) {
       await jobs[i]();
+      if (i % 3 === 2) await g.settled();
+      if (g.gl.isContextLost()) return;
       if (performance.now() - last > 30) { report(i < 14 ? "Grinding rock and soil" : "Growing the trees", 0.3 + 0.7 * (i / jobs.length)); await new Promise((r) => setTimeout(r)); last = performance.now(); }
     }
   }

@@ -36,6 +36,10 @@ It needs WebGL 2. Detail is chosen for the device and the resolution drops by it
 | `sound.js`, `names.js` | Sound and place names |
 | `gl.js`, `mat.js`, `common.js`, `noise.js`, `sun.js` | Shared tools |
 
+A shader may read at most 16 textures. Most graphics chips stop there, though some drivers allow more, so `gl.js` refuses any program that goes over. The water uses all 16.
+
+If the graphics chip resets or runs out of memory, the page draws the island again one level of detail lower.
+
 The height of the ground is worked out twice, in `GROUND` (`common.js`) for drawing and in `ground.js` for walking. A change to one must be made to the other, or feet will sink or float.
 
 `window.wildland` in the browser console gives the engine, the world, the walker and the state of the weather. Setting `wildland.hold = true` stops the loop so that frames can be drawn by hand.

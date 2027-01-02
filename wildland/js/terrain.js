@@ -100,7 +100,8 @@ export class Terrain {
     this.micro = g.texture({ w: 256, h: 256, fmt: "r16f", data: micro, wrap: true });
     this.grad = g.texture({ w: N, h: N, fmt: "rg16f", mips: true, aniso: 4 });
     this.water = g.texture({ w: 1024, h: 1024, fmt: "r32f", linear: false, data: world.water });
-    this.flow = g.texture({ w: 1024, h: 1024, fmt: "rgba8", data: world.flow });
+    const flow = world.flow.slice(); for (let i = 3; i < flow.length; i += 4) flow[i] = world.veg[i - 2]; // spare channel: forest, for the water
+    this.flow = g.texture({ w: 1024, h: 1024, fmt: "rgba8", data: flow });
     this.veg = g.texture({ w: 1024, h: 1024, fmt: "rgba8", data: world.veg, mips: true });
     this.aux = g.texture({ w: 1024, h: 1024, fmt: "rgba8", data: world.aux, mips: true });
     this.pGrad = g.quad("slopes", GRADIENT);

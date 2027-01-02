@@ -15,6 +15,7 @@ import { makeMicro } from "./materials.js";
 
 const $ = (id) => document.getElementById(id), body = document.body;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v) => Math.round(v).toLocaleString("en-GB");
+const LEVELS = ["low", "medium", "high"];
 const FIRST = 1, still = matchMedia("(prefers-reduced-motion: reduce)");
 
 // What this visitor prefers, kept in this browser only.
@@ -26,6 +27,8 @@ const S = { eye: [0, 0, 0], yaw: 0, pitch: 0, roll: 0, zoom: 1, time: 100, hour:
 const sound = new Sound(); sound.level = prefs.volume;
 // A handle for the browser's console, and for automated checks.
 const wild = (window.wildland = { ready: false, failed: null, hold: false, state: S, sound, level: 0 });
+let begun = false; // has the walk started on this island?
+let most = 2; // the highest detail this graphics chip has not yet given up on
 let world = null, names = null, engine = null, player = null, input = null, last = 0, making = 0, asked = 0, ahead = 0, jump = null, here = "", tipTimer = 0;
 
 const go = (at) => { body.dataset.at = at; };
@@ -66,17 +69,29 @@ function guessQuality(gl) {
 
 /** A fresh picture of the world: also used when the detail is changed. */
 async function paint() {
+  for (;;) {
+    try { return await draw(); } catch (e) {
+      if (!e.lost || !lower()) throw e;
+      progress(0.5, "The graphics chip gave up. Trying again with less detail"); await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+}
+const lost = () => Object.assign(new Error("The graphics chip was reset or ran out of memory."), { lost: true });
+/** Steps down one level of detail. False if there is nothing lower. */
+function lower() { const at = LEVELS.indexOf(wild.quality); if (at < 1) return false; most = at - 1; return true; }
+async function draw() {
   if (engine) { engine.closing = true; engine.g.gl.getExtension("WEBGL_lose_context")?.loseContext(); engine = null; wild.ready = false; }
   const canvas = document.createElement("canvas"); canvas.tabIndex = 0; canvas.setAttribute("aria-label", "The island"); $("world").replaceChildren(canvas);
   const probe = document.createElement("canvas").getContext("webgl2");
-  if (!probe) throw Object.assign(new Error("no webgl2"), { plain: true });
-  const level = QUALITY[prefs.quality] ? prefs.quality : guessQuality(probe); probe.getExtension("WEBGL_lose_context")?.loseContext();
+  if (!probe) throw most < 2 ? lost() : Object.assign(new Error("no webgl2"), { plain: true });
+  const level = LEVELS[Math.min(most, LEVELS.indexOf(QUALITY[prefs.quality] ? prefs.quality : guessQuality(probe)))]; probe.getExtension("WEBGL_lose_context")?.loseContext();
   wild.quality = level;
   const e = new Engine(canvas, world, QUALITY[level]);
-  canvas.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); if (e.closing) return; engine = null; openMenu(false); trouble("The picture was lost", "The graphics chip was reset or ran out of memory. The island is still here and can be drawn again.", () => repaint()); });
+  canvas.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); if (e.closing || engine !== e) return; engine = null; wild.ready = false; openMenu(false); if (lower()) { repaint().then(() => { if (engine) tip("The graphics chip gave up, so the detail has been lowered.", 7000); }); return; } fail(lost(), repaint); });
   e.shadows = e.add(new Shadows(e)); e.flora = e.add(new Flora(e)); e.shadows.casters.push(e.flora); e.add(new Grass(e)); e.add(new Water(e)); e.birds = e.add(new Birds(e));
   adapt.begin(e, level); size(e);
-  await e.build((text, at) => progress(0.5 + at * 0.5, text));
+  await e.build((text, at) => progress(0.5 + at * 0.5, text)).catch((x) => { throw e.g.gl.isContextLost() ? lost() : x; });
+  if (e.g.gl.isContextLost()) throw lost();
   engine = e; wild.engine = e;
   const old = player; player = new Player(e.ground, e.flora); wild.player = player; player.calm = prefs.calm; player.onStep = footstep;
   player.onSplash = (f, big) => sound.splash(f, big); player.onLand = (f) => { sound.step(surface(), 1); if (f > 0.5) sound.step(surface(), 1); };
@@ -89,7 +104,7 @@ const settle = () => { engine.cut(); engine.flora.fill = true; engine.post.fresh
 const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 
 async function make(seed, state) {
-  const turn = ++making; asked = seed; go("making"); wild.ready = false; $("ready").hidden = true; $("progress").hidden = false; openMenu(false); sound.pause(true);
+  const turn = ++making; asked = seed; begun = false; go("making"); wild.ready = false; $("ready").hidden = true; $("progress").hidden = false; openMenu(false); sound.pause(true);
   names = nameIsland(seed); $("isle").textContent = names.isle; $("facts").textContent = "An island is being made from scratch."; progress(0, "Starting");
   try {
     const [w] = await Promise.all([shape(seed).catch((e) => { console.warn("Making the island without a worker:", e.message); return shapeHere(seed); }), sound.prepare()]); if (turn !== making) return; world = w; wild.world = w;
@@ -101,16 +116,18 @@ async function make(seed, state) {
     $("facts").textContent = `Highest point ${num(world.peak.h)} m. ${num(world.trees.length / 4)} trees, ${world.rivers.length} rivers and ${world.lakes.length} ${world.lakes.length === 1 ? "lake" : "lakes"}.`;
     last = performance.now(); wild.ready = true;
     // A few unseen frames let the light and shadows settle.
-    for (let i = 0; i < 4 && !wild.hold; i++) { tick(1 / 60, true); engine.render(S, 1 / 60); await new Promise((r) => setTimeout(r)); }
+    for (let i = 0; i < 4 && !wild.hold && engine; i++) { tick(1 / 60, true); engine.render(S, 1 / 60); await new Promise((r) => setTimeout(r)); }
+    if (!engine) return; // lost just now, and being drawn again
     $("progress").hidden = true; $("ready").hidden = false; go("cover"); $("start").focus({ preventScroll: true });
   } catch (e) { fail(e, () => make(seed, state)); }
 }
 async function repaint() {
   go("making"); $("ready").hidden = true; $("progress").hidden = false; progress(0.5, "Drawing it again");
-  try { await paint(); settle(); last = performance.now(); wild.ready = true; $("progress").hidden = true; $("ready").hidden = false; begin(); } catch (e) { fail(e, repaint); }
+  try { await paint(); settle(); last = performance.now(); wild.ready = true; $("progress").hidden = true; $("ready").hidden = false; if (begun) begin(); else { go("cover"); $("start").focus({ preventScroll: true }); } } catch (e) { fail(e, repaint); }
 }
 function fail(e, again) {
   console.error(e);
+  if (e.lost) { trouble("The picture was lost", "The graphics chip was reset or ran out of memory. The island is still here and can be drawn again.", again); return; }
   if (e.plain) trouble("This browser cannot draw the island", "It needs WebGL 2, which is missing or switched off here. A current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on will show it.", again);
   else trouble("The island could not be made", String(e.message || e).slice(0, 300), again);
 }
@@ -190,6 +207,7 @@ function loop(now) {
 }
 
 function begin() {
+  begun = true;
   go("playing"); if (input.touched || matchMedia("(pointer: coarse)").matches) body.classList.add("touch");
   input.on = true; sound.start(); sound.pause(false); engine.canvas.focus({ preventScroll: true }); body.classList.toggle("clear", !prefs.hud);
 }
@@ -258,7 +276,7 @@ function outputs() { $("hourOut").textContent = clock(S.hour); $("cloudOut").tex
 const bind = (id, value, set) => { const e = $(id), check = e.type === "checkbox"; if (check) e.checked = value; else e.value = value; e.addEventListener(check || e.tagName === "SELECT" ? "change" : "input", () => { set(check ? e.checked : e.tagName === "SELECT" ? e.value : +e.value); outputs(); keep(); }); };
 bind("hour", S.hour, (v) => { S.hour = v; ahead = 0; }); bind("pace", prefs.pace, (v) => { prefs.pace = +v; }); bind("cloud", S.cloud, (v) => { S.cloud = v; }); bind("mist", S.mist, (v) => { S.mist = v; }); bind("wind", S.wind[2], (v) => { S.wind[2] = v; });
 bind("volume", prefs.volume, (v) => { prefs.volume = v; sound.setLevel(v); }); bind("sense", prefs.sense, (v) => { prefs.sense = v; input.sense = v; }); bind("calm", prefs.calm, (v) => { prefs.calm = v; player.calm = v; }); bind("showHud", prefs.hud, (v) => { prefs.hud = v; body.classList.toggle("clear", !v); });
-bind("quality", prefs.quality, (v) => { prefs.quality = v; openMenu(false); repaint(); }); outputs();
+bind("quality", prefs.quality, (v) => { prefs.quality = v; most = 2; openMenu(false); repaint(); }); outputs();
 
 const hash = () => { const v = parseInt(location.hash.slice(1), 10); return v > 0 && v < 1e6 ? v : 0; };
 const visit = (seed) => { if (hash() === seed) make(seed); else location.hash = seed; }, lucky = () => visit(1 + Math.floor(Math.random() * 99999));

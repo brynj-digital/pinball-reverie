@@ -69,17 +69,17 @@ float groundHeight(vec2 xz, float dist){
 /** Sun, sky light, shadow and air, used by everything solid. */
 export const LIGHTING = `
 uniform sampler2DArrayShadow tShadow;
-uniform sampler2D tReach, tCloudShadow, tIrr, tAir2;
+uniform sampler2D tReach, tCloudShadow, tIrr; // one level each, so read with textureLod: some drivers refuse gradients in loops
 uniform sampler3D tAir;
 vec2 mapUv(vec2 xz){ return xz / SIZE + 0.5; }
 float cloudShade(vec3 p){
   vec2 q = p.xz + uLight.xz / max(uLight.y, 0.12) * (1500.0 - p.y);
-  return texture(tCloudShadow, (q - uCam.xz) / 12000.0 + 0.5).r;
+  return textureLod(tCloudShadow, (q - uCam.xz) / 12000.0 + 0.5, 0.0).r;
 }
 // Shadow of the mountains, from the precomputed height each place must rise
 // above to see the sun.
 float reach(vec3 p){
-  float s = texture(tReach, mapUv(p.xz)).r;
+  float s = textureLod(tReach, mapUv(p.xz), 0.0).r;
   return smoothstep(-2.5, 9.0, p.y - s + 1.5);
 }
 float cascade(int c, vec3 p, float rot, float bias, int taps, float radius){
@@ -105,13 +105,13 @@ float sunShadow(vec3 p, vec3 n, float noise, int taps){
   else if (j < uSplits.w) s *= mix(cascade(3, p + n * 0.8, rot, 0.0009, taps, 0.0008), 1.0, smoothstep(uSplits.w * 0.8, uSplits.w, d));
   return s;
 }
-vec3 skyLight(vec3 n){ return texture(tIrr, vec2(atan(n.z, n.x) / (2.0 * PI) + 0.5, acos(clamp(n.y, -1.0, 1.0)) / PI)).rgb; }
+vec3 skyLight(vec3 n){ return textureLod(tIrr, vec2(atan(n.z, n.x) / (2.0 * PI) + 0.5, acos(clamp(n.y, -1.0, 1.0)) / PI), 0.0).rgb; }
 #define AIR_FAR 14000.0
 vec3 addAir(vec3 c, vec3 p, vec2 uv){
   float d = distance(p, uCam.xyz);
   float w = sqrt(sat(d / AIR_FAR));
   vec2 j = vec2(ign(gl_FragCoord.xy), ign(gl_FragCoord.yx + 31.0)) - 0.5; // blurs the coarse table
-  vec4 a = texture(tAir, vec3(uv + j * sat(d / 300.0) * 0.045, w * (31.0 / 32.0) + 0.5 / 32.0));
+  vec4 a = textureLod(tAir, vec3(uv + j * sat(d / 300.0) * 0.045, w * (31.0 / 32.0) + 0.5 / 32.0), 0.0);
   float near = sat(w * 32.0);
   // Beyond the table the air simply goes on, out to the horizon.
   if (d > AIR_FAR) { float t = pow(a.a, d / AIR_FAR); a.rgb *= (1.0 - t) / max(1.0 - a.a, 1e-3); a.a = t; }

@@ -24,8 +24,10 @@ void main(){
   vPos = vec3(xz.x + s.x, w + s.y + surge, xz.y + s.z); float far = max(0.0, d - 5000.0); vPos.y -= far * far / 12720000.0; vW = vec4(w, sea, amp, deep); vG = sl; gl_Position = uViewProj * vec4(vPos, 1.0);
 }`;
 
-const FS = LIGHTING + HEAVENS + GROUND + `
-in vec3 vPos; in vec4 vW; in vec2 vG; out vec4 o; uniform sampler2D tColour, tDepthC, tRipple, tFlow, tNoise, tVeg, tShafts;
+// Every texture counts here: most graphics chips let one program read 16.
+// So the sky borrows tNoise, and how wooded the land is rides in tFlow.a.
+const FS = LIGHTING + HEAVENS.replaceAll("tNoise2", "tNoise") + GROUND + `
+in vec3 vPos; in vec4 vW; in vec2 vG; out vec4 o; uniform sampler2D tColour, tDepthC, tRipple, tFlow, tShafts;
 float lin(float z){ return uProj[3][2] / (z * 2.0 - 1.0 + uProj[2][2]); }
 vec3 scene(vec2 uv, float z){ return addAir(textureLod(tColour, uv, 0.0).rgb, worldAt(uv, z), uv); }
 vec4 mirror(vec3 P, vec3 R, float n){
@@ -39,9 +41,9 @@ vec4 mirror(vec3 P, vec3 R, float n){
 }
 // What the screen cannot show is found by following the land itself.
 vec3 distant(vec3 P, vec3 R, vec2 uv, float n){
-  float t = 14.0 + 10.0 * n; for (int i = 0; i < 30; i++) { vec3 q = P + R * t; if (any(greaterThan(abs(q.xz), vec2(SIZE * 0.5 - 8.0))) || q.y > 1020.0) break; vec2 u = mapUv(q.xz); float f = textureLod(tVeg, u, 1.0).g, h = texelFetch(tHeight, ivec2(u * 2048.0), 0).r + f * 11.0;
+  float t = 14.0 + 10.0 * n; for (int i = 0; i < 30; i++) { vec3 q = P + R * t; if (any(greaterThan(abs(q.xz), vec2(SIZE * 0.5 - 8.0))) || q.y > 1020.0) break; vec2 u = mapUv(q.xz); float f = textureLod(tFlow, u, 0.0).a, h = texelFetch(tHeight, ivec2(u * 2048.0), 0).r + f * 11.0;
     if (q.y < h) { vec2 g = textureLod(tGrad, u, 2.0).rg; vec3 N = normalize(vec3(-g.x, 1.0, -g.y)), C = mix(mix(vec3(0.075, 0.1, 0.03), vec3(0.16, 0.15, 0.14), smoothstep(0.55, 0.95, length(g)) * (1.0 - f)), vec3(0.03, 0.05, 0.016), f); C = mix(C, vec3(0.75), smoothstep(560.0, 660.0, q.y) * (1.0 - smoothstep(0.8, 1.2, length(g)))); vec3 k = C / PI * (uLightCol.rgb * sat(dot(N, uLight.xyz)) * reach(q + vec3(0.0, 4.0, 0.0)) + skyLight(N) * 0.7); return addAir(k, uCam.xyz + R * (t + distance(P, uCam.xyz)), uv); } t *= 1.19; }
-  vec3 c = skyAt(R) + nightSky(R) + stars(R); vec4 e = uViewProj * vec4(uCam.xyz + R * 30000.0, 1.0); vec2 s = e.xy / max(e.w, 0.1) * 0.5 + 0.5; vec2 k = smoothstep(vec2(0.0), vec2(0.12), s) * smoothstep(vec2(1.0), vec2(0.88), s); float in1 = e.w > 0.0 ? k.x * k.y : 0.0; vec4 cl = texture(tClouds, clamp(s, 0.001, 0.999));
+  vec3 c = skyAt(R) + nightSky(R) + stars(R); vec4 e = uViewProj * vec4(uCam.xyz + R * 30000.0, 1.0); vec2 s = e.xy / max(e.w, 0.1) * 0.5 + 0.5; vec2 k = smoothstep(vec2(0.0), vec2(0.12), s) * smoothstep(vec2(1.0), vec2(0.88), s); float in1 = e.w > 0.0 ? k.x * k.y : 0.0; vec4 cl = textureLod(tClouds, clamp(s, 0.001, 0.999), 0.0);
   float cov = uMisc.y * 0.5 * smoothstep(0.03, 0.3, R.y); return mix(mix(c, (uLightCol.rgb * 0.13 + skyLight(vec3(0.0, 1.0, 0.0)) * 0.32), cov), c * cl.a + cl.rgb, in1);
 }
 void main(){
@@ -68,7 +70,7 @@ void main(){
   // From afar the streaks merge, so let broader patches of clear water show between them.
   float afar = smoothstep(40.0, 260.0, d) * step(0.04, run); foamN += (texture(tNoise, x / 23.0 - f * t * 0.05).r - 0.5) * 1.1 * afar; if (run > 0.04) fo = min(fo, mix(0.84, 0.62, afar));
   fo = smoothstep(1.0 - fo, 1.25 - fo * 0.55, foamN + 0.12) * step(0.02, fo); fo *= smoothstep(-0.02, 0.05, deep); col = mix(col, vec3(0.72, 0.76, 0.78) / PI * (sun * (0.35 + 0.65 * sat(uLight.y * 1.3)) + sky), sat(fo) * 0.88);
-  o = vec4(addAir(col, vPos, uv) + texture(tShafts, uv).rgb, 1.0);
+  o = vec4(addAir(col, vPos, uv) + textureLod(tShafts, uv, 0.0).rgb, 1.0);
 }`;
 
 const MURK = LIGHTING + `in vec2 vUv; out vec4 o; uniform sampler2D tDepth, tRipple;
@@ -129,7 +131,7 @@ export class Water {
     const g = this.g, gl = g.gl, t = e.terrain, P = e.post, n = this.select(e);
     if (n) {
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      g.use(this.prog, { ...shared, ...t.maps, tWater: t.water, tFlow: t.flow, tVeg: t.veg, tColour: P.colour, tDepthC: P.depth2, tSky: e.sky.view, tClouds: e.sky.c1, tNoise2: e.sky.noise, tShafts: P.sh });
+      g.use(this.prog, { ...shared, ...t.maps, tWater: t.water, tFlow: t.flow, tColour: P.colour, tDepthC: P.depth2, tSky: e.sky.view, tClouds: e.sky.c1, tShafts: P.sh });
       g.draw(this.mesh, n);
     }
     if (e.state.water > e.eye[1]) {

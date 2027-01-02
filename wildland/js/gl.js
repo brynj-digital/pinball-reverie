@@ -57,7 +57,7 @@ export class Gfx {
     gl.attachShader(p, f);
     attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
     gl.linkProgram(p);
-    const prog = { name, p, v, f, u: null };
+    const prog = { name, p, v, f, u: null, texts: [vs, fs] };
     this.programs.push(prog);
     return prog;
   }
@@ -70,7 +70,7 @@ export class Gfx {
     }
     gl.deleteShader(prog.v);
     gl.deleteShader(prog.f);
-    const u = {};
+    const u = {}, reads = [0, 0];
     let unit = 0;
     const samplers = new Map([
       [gl.SAMPLER_2D, 1], [gl.SAMPLER_3D, 1], [gl.SAMPLER_2D_ARRAY, 1], [gl.SAMPLER_2D_ARRAY_SHADOW, 1], [gl.SAMPLER_2D_SHADOW, 1], [gl.UNSIGNED_INT_SAMPLER_2D, 1],
@@ -82,9 +82,11 @@ export class Gfx {
       const loc = gl.getUniformLocation(prog.p, a.name);
       if (!loc) continue;
       const key = a.name.replace("[0]", "");
-      if (samplers.has(a.type)) { gl.uniform1i(loc, unit); u[key] = { loc, unit: unit++ }; }
+      if (samplers.has(a.type)) { gl.uniform1i(loc, unit); u[key] = { loc, unit: unit++ }; prog.texts.forEach((t, k) => { if (new RegExp(`\\b${key}\\b`).test(t)) reads[k]++; }); }
       else u[key] = { loc, type: a.type };
     }
+    // The usual limit. Some drivers allow more, and would hide the fault from whoever made it.
+    if (Math.max(...reads) > 16) throw new Error(`Shader "${prog.name}" reads ${Math.max(...reads)} textures, and most graphics chips allow 16.`);
     const b = gl.getUniformBlockIndex(prog.p, "Frame");
     if (b !== gl.INVALID_INDEX) gl.uniformBlockBinding(prog.p, b, 0);
     prog.u = u;
@@ -99,6 +101,14 @@ export class Gfx {
       onProgress(++done / todo.length);
       if (!this.parallel) await new Promise((r) => setTimeout(r));
     }
+  }
+  /** Waits for the graphics chip to catch up. Handed seconds of work at once,
+   * a slow one is taken for a hung one and reset. */
+  async settled() {
+    const gl = this.gl, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    while (s && gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise((r) => setTimeout(r, 2));
+    gl.deleteSync(s);
   }
   use(prog, uniforms) {
     if (!prog.u) this.finish(prog);
