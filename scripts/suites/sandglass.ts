@@ -53,8 +53,12 @@ function rulesAlone() {
   const scoring = new Scoring(bus, SANDGLASS_SPEC.scoring);
   const said: SceneText[] = [];
   const ctx = { balls: 1, saver: false, scoops: 0 };
+  let now = 0;
+  /** When the display was last given something, and what had been said by then. */
+  const pushes: { at: number; prio: number; said: number }[] = [];
   const logic = SANDGLASS_SPEC.createLogic({
-    bus, scoring, sfx: () => {}, shake: () => {}, push: () => {},
+    bus, scoring, sfx: () => {}, shake: () => {},
+    push: (_scene, prio = 1) => void pushes.push({ at: now, prio, said: said.length }),
     scene: (_key, text = {}) => (said.push(text), { update: () => true }),
     holdScoop: (_id, open) => (ctx.scoops += open ? 1 : -1),
     addBalls: (n) => (ctx.balls += n),
@@ -63,11 +67,14 @@ function rulesAlone() {
   });
   const run = (s: number, each?: () => void) => {
     for (let i = 0; i < Math.round(s / FIXED_DT); i++) {
+      now += FIXED_DT;
       logic.update(FIXED_DT);
       each?.();
     }
   };
-  const lane = (id: string) => bus.emit("sensor", { kind: "lane", id });
+  const lane = (id: string, ballId?: number) => bus.emit("sensor", { kind: "lane", id, ballId });
+  /** When a caption was put up first, and how important it was. */
+  const shown = (caption: string) => pushes[pushes.findIndex((p) => said.slice(0, p.said).some((q) => q.caption === caption))];
   const capture = (id: string) => {
     const lit = logic.kickerLit(id);
     if (lit) logic.onCapture!(id);
@@ -114,7 +121,7 @@ function rulesAlone() {
   logic.resetGame();
   scoring.reset();
   bus.emit("ballSpawn", {});
-  return { bus, scoring, logic, said, ctx, run, lane, capture, lamp, kiln, grains, earn, road, newBall, toNight, toNoon, allGoods };
+  return { bus, scoring, logic, said, shown, ctx, run, lane, capture, lamp, kiln, grains, earn, road, newBall, toNight, toNoon, allGoods };
 }
 type Rules = ReturnType<typeof rulesAlone>;
 
@@ -470,10 +477,13 @@ function marketChecks(): void {
   r.lane("lipnoon");
   check("then the neck pays the super", p() === 2 * rules.market.super, `${p()}`);
   check("and the three are lit again", r.logic.kickerLit("urn"));
-  r.run(6);
+  r.run(rules.market.freePanS - 5.5); // 5.2 s have gone
   const s1 = r.grains();
   r.capture("catchnight");
-  check("after 10 s the pan has its price again", Math.abs(s1 - r.grains() - rules.pan.cost) < 0.01);
+  check("the pan is free to the end of its time", r.grains() === s1);
+  r.run(0.5);
+  r.capture("catchnight");
+  check("and then has its price again", Math.abs(s1 - r.grains() - rules.pan.cost) < 0.01);
   r.ctx.balls = 1;
   r.run(0.1);
   check("the market closes with one ball left", r.logic.musicState!() === "main" && r.scoring.eclipseFactor === 1 && r.grains() >= rules.market.sandAfter - 0.2);
@@ -657,6 +667,86 @@ function longDayChecks(): void {
   check("with one ball and no hands it turns, loses nothing and ends", on > 30 && on < 60 && turns >= 2 && !drained && ready.logic.kickerLit("pivotup"), `${on.toFixed(0)} s, ${turns} turns`);
 }
 
+/** Two things at once, or in the wrong order. */
+function mixedChecks(): void {
+  const lines = (r: Rules, s = 10) => {
+    const seen = new Set<string>();
+    r.run(s, () => {
+      const mode = r.logic.dmdMode!();
+      seen.add(mode ? `${mode.title}: ${mode.label}` : (r.logic.dmdStatus!() ?? ""));
+    });
+    return [...seen];
+  };
+  const full = rulesAlone();
+  full.lane("lipnoon");
+  full.earn(20);
+  full.ctx.saver = true;
+  const early = lines(full);
+  check("the display does not ask for a shot the saver keeps dark", !full.logic.kickerLit("pivotup") && early.every((l) => !/IS LIT|SHOOT/.test(l)), early.join("; "));
+  full.ctx.saver = false;
+  const due = lines(full);
+  check("and asks for it once it is lit", full.logic.lamp("turn") > 0 && due.includes("SHOOT THE NECK"), due.join("; "));
+
+  const road = rulesAlone();
+  road.lane("roadnight");
+  road.lane("roadnoon");
+  road.earn(20);
+  check("a launched ball that went down the road has been to the noon end", road.logic.kickerLit("pivotup"));
+
+  const pay = (r: Rules) => {
+    const t0 = r.scoring.total;
+    r.capture("pivotup");
+    return r.scoring.total - t0;
+  };
+  const stray = rulesAlone();
+  stray.lane("lipnoon", 7); // an extra ball, lost there
+  stray.lane("lipnoon");
+  stray.earn(20);
+  stray.road("noon");
+  stray.lane("lipnight");
+  const fell = pay(stray);
+  check("a fall is paid as a fall, whatever became of another ball", fell === rules.turn.byFall, String(fell));
+
+  const cupGame = (r: Rules) => {
+    Object.assign(r.logic, { cupLit: true });
+    r.toNight(40);
+    r.capture("urn");
+    r.run(3);
+  };
+  const served = rulesAlone();
+  cupGame(served);
+  served.bus.emit("ballSpawn", {});
+  served.run(0.1);
+  check("a ball served in the middle of the cup game ends it", served.ctx.scoops === 0 && served.logic.musicState!() === "main");
+  const tilted = rulesAlone();
+  cupGame(tilted);
+  tilted.scoring.muted = true;
+  tilted.run(0.1);
+  check("a tilt ends it too, and lets go of the ball", tilted.ctx.scoops === 0 && tilted.logic.musicState!() === "main");
+
+  const well = rulesAlone();
+  well.lane("lipnoon");
+  well.earn(rules.turn.price[0] - rules.sand.start - 1);
+  const sips = well.said.length;
+  well.capture("well");
+  well.run(8);
+  const [cup, lit] = [well.said[sips].caption!, "TURN IS LIT"].map((c) => well.shown(c));
+  check("TURN IS LIT waits until the well has had its say", !!lit && lit.at - cup.at > 2.5, lit ? `${(lit.at - cup.at).toFixed(1)} s later` : "never said");
+  const second = rulesAlone();
+  second.newBall();
+  second.run(2);
+  const before = second.shown("YOUR FIRST SHIFT");
+  second.bus.emit("launch", { power: 1 });
+  second.run(0.1);
+  check("the free turn of ball two is announced as it is launched", !before && !!second.shown("YOUR FIRST SHIFT"));
+
+  const both = rulesAlone();
+  both.capture("well");
+  both.toNight(20);
+  const asked = lines(both, 8);
+  check("with HOME lit and water in hand the display asks for both", ["HOME IS LIT: NECK", "SELL WATER: URN"].every((l) => asked.includes(l)), asked.join("; "));
+}
+
 function resetChecks(): void {
   // a saved ball is served without the last one having ended
   const r = rigAt(50);
@@ -800,6 +890,7 @@ export default function sandglassSuite(): void {
   marketChecks();
   cupChecks();
   longDayChecks();
+  mixedChecks();
   resetChecks();
   getterChecks();
   pictureChecks();

@@ -346,7 +346,7 @@ A ball starts with 10 grains, or with what was left, up to 15.
 1. **Lighting it.** When the stock reaches the price, TURN lights at the neck.
    The price is 20 grains for the first turn of the game, then 25, 30 and 35,
    and stays at 35. It does not light while the ball saver is running
-   (`ctx.saverActive`), so a saved ball is normally served under normal gravity. In
+   (`ctx.saverActive`), and until it does the display says TURN LIGHTS SOON, so a saved ball is normally served under normal gravity. In
    every case `gravity()` goes back to 1 on `ballSpawn`: a served ball starts at noon.
 2. **THE FIRST SHIFT.** If nobody has turned the glass by the time **ball two** is
    launched, it is turned for them: until the game's first turn is made, the first ball to reach the
@@ -356,7 +356,8 @@ A ball starts with 10 grains, or with what was left, up to 15.
    rule a robot of modest skill saw midnight in 66 per cent of its games, with
    it in 89 (about 250 games each), and the median first turn comes after about 20 s of play.
 3. **Making it.** The ball must have been down to the noon end since it was
-   launched: it has crossed `lane-lipnoon` at least once. After that **any**
+   launched: it has crossed `lane-lipnoon`, or come out at the foot of the road,
+   at least once. After that **any**
    ball that reaches the pivot turns the glass. Shot up through the neck from
    the bats it pays **TURNED BY HAND, 10,000**. If it went up the road and
    fell in from above, it pays 5,000. In the rig the two happened about
@@ -453,7 +454,7 @@ plunger: the launch lane is shut at midnight.
 
 30 s. All scoring doubles, so each buyer pays a jackpot of 25,000 twice over.
 When all three have paid, the neck from below pays a super of 50,000, doubled
-too, and the three light again. For the first 10 s the pan is free, and as it
+too, and the three light again. For the first 20 s the pan is free, and as it
 can only carry one ball at a time, a ball that slips past it is made good with a
 new one. It ends when the time is up or one
 ball is left (`ctx.liveBalls()`), with at least 10 grains on the clock. The neck does not
@@ -471,7 +472,7 @@ Left flipper picks the left cup, right the right cup, neither the middle. Three
 rounds, 15,000 each, faster each time, 14.4 s in all (1, 2 and 3 swaps), and
 1.4 s more when the urn has just been sold water. It runs on a timer and the
 display only shows it, as the signal box does, so it ends by itself with no
-display and no input. The sand is stopped and the neck turns nothing, in case a
+display and no input. A tilt ends it at once, as the bats are dead. The sand is stopped and the neck turns nothing, in case a
 second ball is still about.
 
 ### 3.9 THE LONG DAY, wizard mode
@@ -520,7 +521,7 @@ behind the bats that sleep.
 | a turn in THE LONG DAY | 0.5; by itself 1.2 |
 | free pan after a turn | 6 |
 | well and urn hold; refill | 1.6; 15 |
-| MARKET NIGHT; free pan in it | 30; 10 |
+| MARKET NIGHT; free pan in it | 30; 20 |
 | THE CUP GAME | 14.4 |
 | THE LONG DAY | 40, plus 6 a crossing, at most 90 |
 
@@ -534,7 +535,8 @@ the audio or the display anything.
 Display status line at noon, at most 21 characters: what to shoot next, one line
 after another, such as `SAND 12  TURN AT 20`, `WELL MAKES WATER`, `TURN IS LIT`,
 `SHOOT THE NECK`. Midnight is shown as a running mode is, with the seconds in
-large digits: MIDNIGHT, PAN COSTS 15 or HOME IS LIT, and what the next shot pays.
+large digits and every lit shot in turn with what it pays: HOME IS LIT, SELL
+WATER, THE CUP GAME, or MIDNIGHT when there is none, and PAN COSTS 15.
 
 ### 3.14 `rules.json`
 
@@ -561,7 +563,7 @@ large digits: MIDNIGHT, PAN COSTS 15 or HOME IS LIT, and what the next shot pays
   },
   "urn": { "holdS": 1.6, "refillS": 15, "points": 2500 },
   "sales": { "ladder": [15000, 30000, 60000] },
-  "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 10, "sandAfter": 10 },
+  "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 20, "sandAfter": 10 },
   "cups": {
     "roundValue": 15000,
     "saleS": 1.4,
@@ -646,7 +648,7 @@ same: lettering is never upside down. The one word that may be is NOON.
 | `price` | 436, 769, 18, 22 | `dy`: the pointer on that scale. At noon the price of the next turn, at midnight the 20 at which HOME lights |
 | `gear` | 522, 115, 50, 50 | `angle` with the turn: in the plain version an arrow that says which way is DOWN |
 | `signs-noon`, `signs-night` | 70, 680, 350, 280; 60, 310, 370, 230 | still. The lettering that the heaps would cover, painted after them |
-| `bats-night`, `bats-noon` | 170, 164, 210, 34; 140, 1052, 210, 34 | `alpha`: THESE ARE YOUR BATS, from the middle of a turn until the ball is let go |
+| `bats-night`, `bats-noon` | 170, 184, 210, 34; 140, 1010, 210, 34 | `alpha`: THESE ARE YOUR BATS, from the middle of a turn until the ball is let go |
 
 `darkness()` is 0 at noon and 0.25 at midnight, eased with gravity. Painted
 sand under the ball must stay under 60 per cent lightness. The sand pictures are
@@ -915,7 +917,7 @@ table that throws the ball away at the top.
 - **MARKET NIGHT's two balls** came half a second apart down the same line. The
   free pan carries one ball at a time, and in the real game the market was over
   in two seconds. They now go one to each bat, and what slips past the pan in
-  the ten free seconds is made good. In the sims, which serve no extra balls,
+  the free seconds is made good. In the sims, which serve no extra balls,
   none of this could be seen.
 - **The pan at the sleeping end never goes out.** A ball falling home could be
   thrown back up by a bumper after the turn and lie for good at (186,61) behind a
@@ -934,7 +936,30 @@ table that throws the ball away at the top.
 - **While it has no book** the table asks for the shared scenes `award`, `jackpot`
   and `skill` only. Section 5's keys go in with the book.
 
-### 9.2 Measured on the finished plain version
+### 9.2 Put right in the review
+
+Each of these has a check in `scripts/suites/sandglass.ts` that failed before.
+
+- **The display asked for shots that were dark.** With the sand there but the ball
+  saver still running it said TURN IS LIT. It says TURN LIGHTS SOON now.
+- **TURN IS LIT was never seen when the well lit it**, nor YOUR FIRST SHIFT at ball
+  two: the display drops a scene that is less important than the one it is playing.
+  The sound still comes at once, and the words when the display is free, at ball
+  two with the launch.
+- **Midnight named one shot only.** The first night starts at 20 grains, where HOME is
+  lit from the first second, so a player with goods in hand was never told to sell.
+- **A ball launched down the road** had not been to the noon end as far as the rules
+  knew, and the neck stayed dark for it.
+- **A fall counted as made by hand**, at 10,000 and not 5,000, once an extra ball had
+  been lost at the noon end.
+- **The cup game went on** after a tilt, for up to 14 s with the ball held and the bats
+  dead, and when a new ball was served in the middle of it (the reset key).
+- **MARKET NIGHT was over after 10 to 16 s of its 30**, as soon as the pan stopped being
+  free. 20 free seconds in place of 10: 21 to 27 s, and a robot that misses one press in
+  four makes 136,000 in it, where it made 101,000 (16 markets each).
+- **THESE ARE YOUR BATS** lay under the lamp of the pan at both ends.
+
+### 9.3 Measured on the finished plain version
 
 - `gridcheck`, three states: 4,342 balls at 15 mm and 19,968 at 7 mm, none trapped.
 - `soak`, 60 seeds of 600 s: none stuck, none off the table, 56.2 drains in 600 s
@@ -953,7 +978,7 @@ table that throws the ball away at the top.
 - The view moves 450 in a turn on a desktop window, at most 0.9 of a screen a second,
   and is at rest 1.1 s before the ball is let go.
 
-### 9.3 What the player has to tell us
+### 9.4 What the player has to tell us
 
 - Is turning over fun, or does it make anyone queasy? If it does: `turn.easeS` up,
   or the view still and both ends in sight.

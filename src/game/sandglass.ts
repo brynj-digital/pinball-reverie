@@ -31,6 +31,8 @@ const CUPS = ["LEFT", "MIDDLE", "RIGHT"];
 const CUPS_S = rules.cups.rounds.reduce((s, r) => s + r.showS + r.swaps * r.swapS + r.pickS + rules.cups.resultS, rules.cups.introS);
 /** How long each line of a changing readout stays up. */
 const LINE_S = 2.4;
+/** And about how long a scene of ours has the display. */
+const SCENE_S = 1.5;
 /** Height of the painted gauge (m), and of the sand that its marks stand for. */
 const GAUGE_H = 0.22;
 /** How fast the falling thread of sand runs (m/s). */
@@ -75,6 +77,8 @@ export class SandglassLogic implements TableLogic {
   private been = false;
   /** The side of the neck each ball was last seen on, by ball. */
   private lips = new Map<number, End>();
+  /** And the last ball to come that way: the one the pivot catches next. */
+  private lastLip: End = "noon";
   /** The end of the road each ball was last seen at. */
   private roads = new Map<number, End>();
   // sand
@@ -128,15 +132,18 @@ export class SandglassLogic implements TableLogic {
   private crossings = 0;
   private movedAt = 0;
   private warned = 0;
-  // what was lit a moment ago, to say so once
-  private wasTurnLit = false;
-  private wasHomeLit = false;
+  // what is lit at the neck, what of it the display has not said yet, and
+  // when it will have finished with everything else
+  private neckLit = "";
+  private unsaid = "";
+  private quietAt = -Infinity;
   private parts: Record<string, Required<Pick<PartState, "alpha" | "dy" | "angle" | "level" | "scrollY">>> = {};
 
   constructor(private ctx: TableLogicCtx) {
     for (const id of ["sand-noon", "sand-night", "stream", "gauge", "price", "gear", "bats-night", "bats-noon"])
       this.parts[id] = { alpha: 1, dy: 0, angle: 0, level: 1, scrollY: 0 };
     ctx.bus.on("ballSpawn", () => this.onServe());
+    ctx.bus.on("launch", () => (this.quietAt = this.now));
     ctx.bus.on("sensor", ({ kind, id, ballId }) => {
       if (kind === "lane") this.onLane(id, ballId ?? 0);
       else if (kind === "target") this.onLamp();
@@ -229,7 +236,7 @@ export class SandglassLogic implements TableLogic {
     }
     if (this.firstShift) this.sand = Math.max(this.sand, rules.turn.freeGrains);
     this.turns++;
-    const byHand = this.byHand;
+    const byHand = this.lastLip === "noon"; // up off the bats, not down from the far end
     const points = this.ctx.scoring.award(byHand ? rules.turn.byHand : rules.turn.byFall, "TURN");
     this.turnTo("night", rules.turn.easeS, rules.turn.holdS);
     this.ctx.sfx("lift");
@@ -238,11 +245,6 @@ export class SandglassLogic implements TableLogic {
       this.ctx.scene("award", { caption: byHand ? "TURNED BY HAND" : "THE GLASS TURNS", value: points, loopS: 1.2 }),
       this.ctx.scene("award", { caption: "UP IS DOWN", sub: "YOUR BATS ARE UP TOP", loopS: 1.8 }),
     );
-  }
-
-  /** The ball at the pivot came up off the bats, not down from the far end. */
-  private get byHand(): boolean {
-    return [...this.lips.values()].includes("noon");
   }
 
   private onHome(): void {
@@ -302,8 +304,7 @@ export class SandglassLogic implements TableLogic {
   // ─────────────── the field ───────────────
 
   private onServe(): void {
-    if (this.market) this.endMarket();
-    if (this.long) this.endLong();
+    this.stopModes();
     const late = this.end === "night";
     this.upright();
     if (this.newBall) {
@@ -312,16 +313,27 @@ export class SandglassLogic implements TableLogic {
       this.sand = Math.max(rules.sand.start, Math.min(rules.sand.carryMax, this.sand));
     } else if (late) this.sand = Math.min(rules.sand.carryMax, this.sand);
     this.ctx.scoring.multiplier = this.dayMultiplier;
+    this.quietAt = Infinity; // the machine has the display until the launch
+  }
+
+  /** Running modes die with the ball, and are not there for the next one. */
+  private stopModes(): void {
+    if (this.cups) this.stopCups();
+    if (this.market) this.endMarket();
+    if (this.long) this.endLong();
   }
 
   private onLane(id: string | undefined, ball: number): void {
     if (id === "roadnoon" || id === "roadnight") {
-      this.roads.set(ball, id === "roadnoon" ? "noon" : "night");
+      const at: End = id === "roadnoon" ? "noon" : "night";
+      this.roads.set(ball, at);
+      if (at === this.end) this.been = true;
       return;
     }
     const lip: End = id === "lipnoon" ? "noon" : "night";
     const from = this.lips.get(ball);
     this.lips.set(ball, lip);
+    this.lastLip = lip;
     if (lip === "noon") this.show(2, ...this.letter(NECK_LETTER));
     if (lip === this.end) this.been = true;
     // up through the neck, as the ball sees it: off the bats and out at the far side
@@ -396,7 +408,7 @@ export class SandglassLogic implements TableLogic {
     this.ctx.scoring.bonusUnits += rules.skill.bonusUnit;
     this.addSand(rules.skill.grains);
     this.ctx.sfx("skillShot");
-    this.ctx.push(this.ctx.scene("skill", { caption: "A FAIR MEASURE", value: points }), 2);
+    this.show(2, this.ctx.scene("skill", { caption: "A FAIR MEASURE", value: points }));
   }
 
   kickerLit(id: string): boolean {
@@ -430,7 +442,7 @@ export class SandglassLogic implements TableLogic {
     else if (id === "urn") this.onUrn();
     else if (id === "awning") {
       this.awningLit = false;
-      this.ctx.push(this.ctx.scene("award", { caption: "THE AWNING", sub: "BALL SAVED" }), 2);
+      this.show(2, this.ctx.scene("award", { caption: "THE AWNING", sub: "BALL SAVED" }));
     }
   }
 
@@ -454,12 +466,12 @@ export class SandglassLogic implements TableLogic {
     this.ctx.sfx("saved");
     if (this.panFree) {
       if (!this.long && !this.market) this.panSpent = true;
-      this.ctx.push(this.ctx.scene("award", { caption: "THE PAN", sub: "ON THE HOUSE" }), 2);
+      this.show(2, this.ctx.scene("award", { caption: "THE PAN", sub: "ON THE HOUSE" }));
       return;
     }
     this.sand -= rules.pan.cost;
     this.spent += rules.pan.cost;
-    this.ctx.push(this.ctx.scene("award", { caption: "THE PAN", sub: `THAT COST ${rules.pan.cost} GRAINS` }), 2);
+    this.show(2, this.ctx.scene("award", { caption: "THE PAN", sub: `THAT COST ${rules.pan.cost} GRAINS` }));
   }
 
   // ─────────────── goods and buyers ───────────────
@@ -500,7 +512,7 @@ export class SandglassLogic implements TableLogic {
       return;
     }
     if (this.long || !this.held.delete(good)) {
-      if (good === "copper") this.ctx.push(this.ctx.scene("award", { caption: "THE BELL", value: points }), 1);
+      if (good === "copper") this.show(1, this.ctx.scene("award", { caption: "THE BELL", value: points }));
       return;
     }
     this.sales[good]++;
@@ -530,7 +542,7 @@ export class SandglassLogic implements TableLogic {
     else if (!this.cupLit) {
       const points = this.ctx.scoring.award(rules.urn.points, "TEA");
       this.ctx.sfx("award");
-      this.ctx.push(this.ctx.scene("award", { caption: "A GLASS OF TEA", value: points }), 2);
+      this.show(2, this.ctx.scene("award", { caption: "A GLASS OF TEA", value: points }));
     }
     if (this.cupLit && !this.market) this.startCups(sale ? rules.cups.saleS : 0);
   }
@@ -603,7 +615,7 @@ export class SandglassLogic implements TableLogic {
       this.wanted = new Set(GOODS);
       const points = this.ctx.scoring.award(rules.market.super, "SUPER JACKPOT");
       this.ctx.sfx("superJackpot");
-      this.ctx.push(this.ctx.scene("jackpot", { caption: "SUPER JACKPOT", value: points }), 3);
+      this.show(3, this.ctx.scene("jackpot", { caption: "SUPER JACKPOT", value: points }));
     }
   }
 
@@ -657,7 +669,7 @@ export class SandglassLogic implements TableLogic {
 
   private cupCard(caption: string, sub: string): void {
     // longer than any cue, so that the panel never falls back to the score
-    this.ctx.push(this.ctx.scene("award", { caption, sub, loopS: 3 }), 3);
+    this.show(3, this.ctx.scene("award", { caption, sub, loopS: 3 }));
   }
 
   private pick(cup: number): void {
@@ -671,10 +683,11 @@ export class SandglassLogic implements TableLogic {
     }
     this.cupsWon++;
     const points = this.ctx.scoring.award(rules.cups.roundValue, "THE BEAD");
-    this.ctx.push(this.ctx.scene("award", { caption: "THE BEAD!", value: points, loopS: 3 }), 3);
+    this.show(3, this.ctx.scene("award", { caption: "THE BEAD!", value: points, loopS: 3 }));
   }
 
   private updateCups(): void {
+    if (this.ctx.scoring.muted) this.stopCups(); // tilted: nobody can answer
     while (this.cupCues.length && this.cupCues[0].at <= this.now) this.cupCues.shift()!.run();
   }
 
@@ -740,7 +753,7 @@ export class SandglassLogic implements TableLogic {
     const crossing = this.ctx.scene("jackpot", { caption: `CROSSING ${this.crossings}`, value: points, loopS: 1.3 });
     if (this.crossings % L.fullDayAt) {
       this.ctx.sfx("jackpot");
-      this.ctx.push(crossing, 2);
+      this.show(2, crossing);
       return;
     }
     const full = this.ctx.scoring.award(L.fullDay, "A FULL DAY");
@@ -767,7 +780,7 @@ export class SandglassLogic implements TableLogic {
     } else if (idle > L.selfTurnS - L.warnS + this.warned) {
       this.warned++;
       this.ctx.sfx("warning");
-      if (this.warned === 1) this.ctx.push(this.ctx.scene("award", { caption: "IT IS TIPPING", sub: "THE GLASS WILL TURN" }), 2);
+      if (this.warned === 1) this.show(2, this.ctx.scene("award", { caption: "IT IS TIPPING", sub: "THE GLASS WILL TURN" }));
     }
   }
 
@@ -803,25 +816,22 @@ export class SandglassLogic implements TableLogic {
     this.moveParts(dt);
   }
 
+  /** What lights at the neck is heard at once, and said as soon as the
+   * display has done with whatever lit it. */
   private sayLit(): void {
-    const { turnLit, homeLit } = this;
-    if (turnLit && !this.wasTurnLit) {
-      this.ctx.sfx("lit");
-      const words = this.firstShift ? { caption: "YOUR FIRST SHIFT", sub: "THE NECK TURNS IT ALL" } : { caption: "TURN IS LIT", sub: "SHOOT THE NECK" };
-      this.ctx.push(this.ctx.scene("award", words), 1);
+    const lit = this.turnLit ? "TURN" : this.homeLit ? "HOME" : "";
+    if (lit !== this.neckLit) {
+      this.neckLit = this.unsaid = lit;
+      if (lit) this.ctx.sfx("lit");
     }
-    if (homeLit && !this.wasHomeLit) {
-      this.ctx.sfx("lit");
-      this.ctx.push(this.ctx.scene("award", { caption: "HOME IS LIT", sub: "SHOOT THE NECK" }), 1);
-    }
-    this.wasTurnLit = turnLit;
-    this.wasHomeLit = homeLit;
+    if (!this.unsaid || this.now < this.quietAt) return;
+    this.unsaid = "";
+    if (this.firstShift) this.show(2, this.ctx.scene("award", { caption: "YOUR FIRST SHIFT", sub: "THE NECK TURNS IT ALL" }));
+    else this.show(1, this.ctx.scene("award", { caption: `${lit} IS LIT`, sub: "SHOOT THE NECK" }));
   }
 
   endBall(): void {
-    if (this.cups) this.stopCups();
-    if (this.market) this.endMarket();
-    if (this.long) this.endLong();
+    this.stopModes();
     this.upright();
     this.newBall = true;
     this.skillSeen = false;
@@ -848,7 +858,9 @@ export class SandglassLogic implements TableLogic {
    * only one of them would ever be seen. */
   private show(prio: number, ...scenes: (DmdScene | undefined)[]): void {
     const due = scenes.filter((scene) => scene !== undefined);
-    if (due.length) this.ctx.push(due.length > 1 ? new SequenceScene(due) : due[0], prio);
+    if (!due.length) return;
+    this.quietAt = this.now + SCENE_S * due.length;
+    this.ctx.push(due.length > 1 ? new SequenceScene(due) : due[0], prio);
   }
 
   // ─────────────── lamps and moving parts ───────────────
@@ -983,7 +995,7 @@ export class SandglassLogic implements TableLogic {
   // ─────────────── words ───────────────
 
   /** One of several lines, each for a moment. */
-  private inTurn(lines: string[]): string {
+  private inTurn<T>(lines: T[]): T {
     return lines[Math.floor(this.now / LINE_S) % lines.length];
   }
 
@@ -991,10 +1003,11 @@ export class SandglassLogic implements TableLogic {
   dmdStatus(): string | undefined {
     if (this.turning) return this.end === "night" ? "BATS ARE UP TOP" : "COMING HOME";
     if (this.end === "night") return undefined;
-    if (this.longReady) return this.inTurn(["THE GLASS IS LOOSE", "SHOOT THE NECK"]);
-    if (this.firstShift) return this.inTurn(["SHOOT THE NECK", "IT TURNS THE GLASS"]);
+    if (this.turnLit)
+      return this.inTurn(["SHOOT THE NECK", this.longReady ? "THE GLASS IS LOOSE" : this.firstShift ? "IT TURNS THE GLASS" : "TURN IS LIT"]);
+    // the saver keeps it dark
+    if (this.longReady || this.sand >= this.price) return "TURN LIGHTS SOON";
     const sand = `SAND ${Math.floor(this.sand)}`;
-    if (this.sand >= this.price) return this.inTurn(["TURN IS LIT", "SHOOT THE NECK"]);
     const makes = GOODS.filter((good) => !this.held.has(good)).map((good) => `${MADE_AT[good]} MAKES ${good.toUpperCase()}`);
     // not launched yet: the one shot that is there to be had
     const first = this.skillSeen || this.been ? [] : ["SOFT PLUNGE FOR SAND"];
@@ -1024,19 +1037,19 @@ export class SandglassLogic implements TableLogic {
     }
     if (this.end === "noon" || this.turning) return undefined;
     const clock = { left: this.sand, total: rules.sand.cap };
-    if (this.longReady) return { title: "GLASS IS LOOSE", ...clock };
-    if (this.sand <= rules.home.litBelow) {
-      const value = scoring.payout(rules.home.points + rules.home.perSecond * Math.ceil(this.sand));
-      return { title: "HOME IS LIT", ...clock, value, label: "NECK" };
-    }
-    const title = this.panFree ? "MIDNIGHT" : this.inTurn(["MIDNIGHT", `PAN COSTS ${rules.pan.cost}`]);
+    if (this.longReady) return { title: this.inTurn(["SHOOT THE NECK", "GLASS IS LOOSE"]), ...clock };
+    // everything there is to shoot for, one after another
+    const shots: { title: string; value: number; label: string }[] = [];
+    if (this.sand <= rules.home.litBelow)
+      shots.push({ title: "HOME IS LIT", value: rules.home.points + rules.home.perSecond * Math.ceil(this.sand), label: "NECK" });
     const good = GOODS.find((g) => this.held.has(g));
-    if (good) {
-      const { ladder } = rules.sales;
-      return { title, ...clock, value: scoring.payout(ladder[Math.min(this.rung, ladder.length - 1)]), label: SOLD_AT[good] };
-    }
-    if (this.cupLit) return { title, ...clock, value: scoring.payout(rules.cups.roundValue), label: "CUPS" };
-    return { title, ...clock, value: scoring.payout(rules.urn.points), label: "URN" };
+    const { ladder } = rules.sales;
+    if (good) shots.push({ title: `SELL ${good.toUpperCase()}`, value: ladder[Math.min(this.rung, ladder.length - 1)], label: SOLD_AT[good] });
+    else if (this.cupLit) shots.push({ title: "THE CUP GAME", value: rules.cups.roundValue, label: "URN" });
+    else if (!shots.length) shots.push({ title: "MIDNIGHT", value: rules.urn.points, label: "URN" });
+    if (!this.panFree && this.sand >= rules.pan.cost) shots.push({ ...shots[0], title: `PAN COSTS ${rules.pan.cost}` });
+    const shot = this.inTurn(shots);
+    return { ...shot, ...clock, value: scoring.payout(shot.value) };
   }
 
   statusReport(): string[][] {

@@ -20,7 +20,7 @@
   },
   "urn": { "holdS": 1.6, "refillS": 15, "points": 2500 },
   "sales": { "ladder": [15000, 30000, 60000] },
-  "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 10, "sandAfter": 10 },
+  "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 20, "sandAfter": 10 },
   "cups": {
     "roundValue": 15000,
     "saleS": 1.4,
