@@ -33,8 +33,8 @@ kept deliberately:
 See [tokens.css](tokens.css) and [previews/colors.html](previews/colors.html).
 Families: **field** (playfield darks), **steel** (blue structure), **chrome**
 (ball/rails/bezels), **brass** (flippers, warm mechanicals), **neon** accents
-(magenta / cyan / green / violet / amber / red / rose / ice / yellow, plus
-alert red), **DMD amber** (six stops of a 16-level ramp), and
+(magenta / cyan / green / violet / amber / red / rose / ice / yellow /
+turquoise / blue / ember / mauve, plus alert red), **DMD amber** (six stops of a 16-level ramp), and
 **debug** (green bodies / orange sensors — engineering overlay only, never in
 shipped art; these exact values are what the in-game debug overlay draws).
 
@@ -62,7 +62,14 @@ its feature color; The Sump uses the **culvert** ramp
 (`--stratus-700/800/900`, moonlit grey-violet cloud-deck — added
 2026-07-17 per the table 9 brief, the only field variant that is a
 *surface of weather* rather than ground) with **storm yellow**
-(`--yellow-400/600`) as its feature color. Any new variant adds its
+(`--yellow-400/600`) as its feature color. Tables 10 to 13 (added
+2027-01-02): The Sandglass uses the **dune** ramp, the only one with two
+grounds (`--dune-700` is hot sand for noon, `--dune-800/900` the violet of
+midnight), with **turquoise glaze** (`--turquoise-400/600`); Ghost Light keeps
+the plain `--field-*` ramp, because a stage is a black box, with **running
+blue** (`--blue-400/600`); First Batch uses the **bakehouse** ramp, floured
+quarry tile, with **ember** (`--ember-400/600`); The Orchestrion uses the
+**lacquer** ramp with **mauve** (`--mauve-400/600`). Any new variant adds its
 tokens here first and keeps `--ink`/steel/chrome/brass unchanged.
 
 **Painted field palettes** (added 2027-01-01): since the repaint, the field
@@ -70,6 +77,17 @@ variants above colour the walls, the 3D cabinet and the chrome around the
 table, while the printed field itself uses a wider painted palette per table.
 Those hues are listed in tokens.css as `--paint-<table>-*`. Shading steps
 between two listed hues need no token of their own; a new hue does.
+
+**One meaning each** (added 2027-01-02 for tables 10 to 13): the four newest
+hues each say one thing. Turquoise glaze is what is lit, on sand and on violet
+alike. Running blue is the unseen crew: wings, crossover, safety curtain; it
+lies nearest to violet of all the palette, so on Ghost Light violet is the score
+and nothing else, and no lamp, arrow or ramp there is violet. Ember is heat
+(oven, rings, gauge): it is never a shot lamp, lettering or a wall, and First
+Batch does without `--alert-400`, which it would be taken for. Mauve is wind
+(column, bellows, swell shutters); The Orchestrion's field has no violet either.
+On that table brass is also the barrel's pins, its bells and its comb: they are
+the mechanism the ball's note strikes.
 
 **Transmitter amber** (added 2026-07-16 for table 5): `--amber-400/600`,
 the fifth neon family — sodium-vapour orange-amber, claimed by Small
@@ -109,7 +127,9 @@ Moondial layers steel (`steel-500/300`), Tidebreaker layers dark verdigris
 layers deep leaf (`--conservatory-500/300`, 2026-07-17, table 7), Summit
 layers moonlit granite (`--alpine-500/300`, 2026-07-17, table 8),
 Thunderhead layers storm iron (`--stratus-500/300`, 2026-07-17,
-table 9) — always
+table 9), The Sandglass copper (`--dune-500/300`), Ghost Light plain steel
+(`--steel-500/300`), First Batch fired clay (`--bakehouse-500/300`), The
+Orchestrion carved wood (`--lacquer-500/300`, all 2027-01-02) — always
 over a 16 mm ink base. **Rails are bevelled metal (amended 2027-01-01):** ink
 base, a deep shade, the body, a lighter mid and a 1.5 mm highlight, each
 step offset towards the key light, all derived from that table's pair. **Elevated (layer 1)

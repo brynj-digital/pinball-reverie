@@ -82,6 +82,30 @@
   --stratus-500: #34324a; /* storm-iron wall/rail body (steel-500 analog) */
   --stratus-300: #5e5b80; /* storm-iron wall/rail highlight (steel-300 analog) */
 
+  /* field, dune variant: The Sandglass' two grounds, hot sand at noon and the
+     violet of its midnight (added 2027-01-02, table 10; STYLE-GUIDE §2) */
+  --dune-900: #1a1430; /* midnight's darkest shadow */
+  --dune-800: #2a2148; /* midnight field base */
+  --dune-700: #b07a3c; /* noon field base */
+  --dune-500: #7a3f22; /* copper wall/rail body (steel-500 analog) */
+  --dune-300: #e09a62; /* copper wall/rail highlight (steel-300 analog) */
+
+  /* field, bakehouse variant: First Batch's floured quarry tile (added
+     2027-01-02, table 12; STYLE-GUIDE §2) */
+  --bakehouse-900: #1a0f10; /* under the bench / deep shadow */
+  --bakehouse-800: #2a1719; /* bakehouse field base */
+  --bakehouse-700: #402326; /* lamplit tile */
+  --bakehouse-500: #6a3a34; /* fired clay wall/rail body (steel-500 analog) */
+  --bakehouse-300: #c98a6a; /* fired clay wall/rail highlight (steel-300 analog) */
+
+  /* field, lacquer variant: the warm lacquered case of The Orchestrion (added
+     2027-01-02, table 13; STYLE-GUIDE §2) */
+  --lacquer-900: #140b0a; /* inside the case / deep shadow */
+  --lacquer-800: #24150f; /* lacquer field base */
+  --lacquer-700: #33201b; /* lamplit panels */
+  --lacquer-500: #8d5a3c; /* carved wood wall/rail body (steel-500 analog) */
+  --lacquer-300: #e2b98c; /* carved wood wall/rail highlight (steel-300 analog) */
+
   /* marquee bulb — incandescent white-gold for bulb strings, chase lamps,
      platform gas lamps and lit carriage windows
      (added 2026-07-05, scope widened 2026-07-15; NOT brass — brass stays
@@ -148,6 +172,28 @@
                              (the amber discipline note, applied from the
                              other side). Never bulb, never brass. */
   --yellow-600: #9fa02c;
+  --turquoise-400: #3ff0c0; /* turquoise glaze: The Sandglass' feature hue (added
+                                2027-01-02, table 10). Shot arrows, TURN and HOME,
+                                awning stripes, letters: lit things that must read
+                                on hot sand and on violet alike. Never a wall.
+                                Greener than abyssal cyan. */
+  --turquoise-600: #12806a;
+  --blue-400: #4f8cff; /* running blue: Ghost Light's feature hue (added
+                           2027-01-02, table 11). The dim lamps crews work by:
+                           the wings, the crossover, the iron. It is the
+                           nearest hue to violet, so the two never share a
+                           table: violet there is the score only. */
+  --blue-600: #1f3fb8;
+  --ember-400: #ff6b2c; /* ember: First Batch's feature hue (added 2027-01-02,
+                            table 12). Lit heat and nothing else: oven mouth,
+                            rings, gauge. Never a lamp for a shot, lettering or
+                            a wall, and never beside --alert-400. */
+  --ember-600: #b23a0c;
+  --mauve-400: #e08cff; /* mauve: The Orchestrion's feature hue (added
+                            2027-01-02, table 13). Wind, wherever it is: the
+                            column, the bellows, the swell shutters. Pinker and
+                            lighter than violet, colder than rose. */
+  --mauve-600: #8a3fb0;
   --alert-400: #ff5555; /* tilt, danger lamps */
 
   /* painted playfields (added 2027-01-01, STYLE-GUIDE §2 and §7): the main hues
