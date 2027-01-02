@@ -37,6 +37,7 @@ export function buildTableFromSvg(
 ): DevTable {
   const parsed = parseTableSvg(svgText);
   validateAnchors(parsed.anchors, geometry);
+  validateParts(svgText, geometry);
   const surfaces = buildSurfaces(parsed.profiles);
 
   const body = world.createBody(); // static, at origin — all coords in table space
@@ -102,6 +103,7 @@ export function buildTableFromSvg(
     renderData: {
       width: geometry.table.width,
       height: geometry.table.height,
+      parts: geometry.parts,
       plunger: geometry.plunger,
     },
     wallFixtures,
@@ -109,6 +111,15 @@ export function buildTableFromSvg(
     surfaces,
     diverterBlades: parsed.diverters,
   };
+}
+
+/** Every moving part is both declared and drawn: one without the other would
+ * be missing from the picture, or painted on the floor for good. */
+function validateParts(svgText: string, g: TableGeometry): void {
+  const drawn = new Set([...svgText.matchAll(/ id="art-part-([^"]*)"/g)].map((m) => m[1]));
+  for (const { id } of g.parts ?? [])
+    if (!drawn.delete(id)) throw new Error(`playfield SVG has no art-part-${id} group`);
+  for (const id of drawn) throw new Error(`art-part-${id} is not declared in TableGeometry.parts`);
 }
 
 /** Art and physics agree on placement or we fail loudly at load time. */

@@ -175,6 +175,31 @@ export interface DiscDef {
   maxAccel: number;
 }
 
+/**
+ * A piece of the playfield picture that moves (M17 on). The master draws it
+ * as the group `art-part-<id>`, in the place and the pose it has at rest; the
+ * renderers take it out of the field and blit it from a bitmap of its own.
+ * Art only: physics never sees a part. TableLogic.part says what it is doing.
+ */
+export interface PartDef {
+  id: string;
+  /** Its box (m): top left corner and size. Anything outside is cut off. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /**
+   * What it covers. Left out: lies on the floor, under the ball and under the
+   * lamps, bumpers, slings and targets. `true`: over every ball. `"ramp"`:
+   * like the elevated rails, over a ball on the field and under one riding;
+   * 3D leaves these out, because a ramp is solid there.
+   */
+  over?: boolean | "ramp";
+  /** Comes and goes with this scenery set. A part called `set-<name>` does
+   * so without being told. */
+  set?: string;
+}
+
 export interface TableGeometry {
   table: {
     width: number;
@@ -240,6 +265,8 @@ export interface TableGeometry {
   lifts?: readonly LiftDef[];
   magnets?: readonly MagnetDef[];
   discs?: readonly DiscDef[];
+  /** Moving art, painted in this order (later parts cover earlier ones). */
+  parts?: readonly PartDef[];
 }
 
 /**

@@ -67,6 +67,25 @@ export interface TableLogicCtx {
 /** What the music can be asked for during play (src/audio/notation.ts). */
 export type MusicState = "main" | "mode" | "multiball" | "wizard";
 
+/** What a part of the picture is doing (TableGeometry.parts). Anything left
+ * out is as the master draws it. */
+export interface PartState {
+  /** 0 to 1. */
+  alpha?: number;
+  /** Moved by this much (m). */
+  dx?: number;
+  dy?: number;
+  /** Turned about the middle of its box (rad, clockwise as the table is seen). */
+  angle?: number;
+  /** Shows only this fraction of the box, 0 to 1, from the bottom edge up; a
+   * negative one from the top edge down. */
+  level?: number;
+  /** The picture slid along inside its box (m), wrapping round at the edges.
+   * Measured along the box's own sides, so it turns with `angle`. */
+  scrollX?: number;
+  scrollY?: number;
+}
+
 export interface TableLogic {
   update(dt: number): void;
   /** Ball drained: combos and timed modes die with it. */
@@ -144,6 +163,18 @@ export interface TableLogic {
   slingBoost?(): number;
   /** A rotating disc's spin rate, signed rad/s (M12; default 0 = parked). */
   discSpin?(id: string): number;
+  /**
+   * Where a moving part of the picture is now, polled per frame by Game.
+   * Undefined = at rest, as drawn. Return the same object each time, changed
+   * in `update`, rather than a new one per frame. Art only: it must not change
+   * state, and the sims never ask.
+   */
+  part?(id: string): PartState | undefined;
+  /**
+   * How dark the table is, 0 to 1: everything dims but a pool of light round
+   * the ball, lit lamps and the flippers. The logic owns the fade.
+   */
+  darkness?(): number;
   /**
    * The mood of the moment, polled per frame by Game for the music. Read it
    * from flags the rules already keep: no state, no side effects. Absent

@@ -45,7 +45,14 @@ import ballSvgRaw from "../../design/ball.svg?raw";
 import type { TableSpec } from "../table/specs";
 import { loadBackglass, loadDmdBook } from "../table/assets";
 import { contactApplies, sensorApplies } from "../table/Surfaces";
-import type { RenderMode, Renderer, View3D, WorldSnapshot } from "../render/Renderer";
+import type {
+  PartSnapshot,
+  RenderMode,
+  Renderer,
+  ScenerySnapshot,
+  View3D,
+  WorldSnapshot,
+} from "../render/Renderer";
 import { Renderer2D } from "../render/Renderer2D";
 import { TuningPanel } from "../debug/TuningPanel";
 import { loadTuning, type Tuning } from "../tuning";
@@ -279,6 +286,8 @@ export class Game {
   private prevBall: { x: number; y: number; angle: number };
   private prevFlipAngles: number[] = [];
   private renderAlpha = 1;
+  /** Moving art: one state per TableGeometry.parts, rewritten every frame. */
+  private parts?: PartSnapshot[];
   /** DMD scenes by name: the table's own and the shared ones. */
   private scenes = new SceneLibrary();
   private audio = new Sound();
@@ -339,6 +348,9 @@ export class Game {
       this.flippers.push(...this.miniFlippers);
     }
     this.prevFlipAngles = this.flippers.map((f) => f.body.getAngle());
+    this.parts = g.parts?.map(({ id }) => ({
+      id, alpha: 1, dx: 0, dy: 0, angle: 0, level: 1, scrollX: 0, scrollY: 0,
+    }));
     this.bumpers = g.bumpers.map((def) => new Bumper(this.physics.world, def));
     this.slings = g.slings.map((def) => new Slingshot(this.physics.world, def));
     this.targetBank = new DropTargetBank(this.physics.world, this.physics, this.bus, g.dropTargets);
@@ -1583,8 +1595,35 @@ export class Game {
     }
   }
 
+  /**
+   * SCENERY HOOK (plan section 2): the one place the picture learns which set
+   * is up. Parts called `set-<name>`, and the rails, bumpers and slings of a
+   * set, all take it from here. Undefined = no scenery, everything stands.
+   */
+  private sceneryView(): ScenerySnapshot | undefined {
+    return undefined;
+  }
+
+  /** Where every moving part of the picture is now. */
+  private placeParts(scenery: ScenerySnapshot | undefined): PartSnapshot[] | undefined {
+    this.spec.geometry.parts?.forEach((def, i) => {
+      const p = this.parts![i];
+      const st = this.logic.part?.(def.id);
+      const set = def.set ?? (def.id.startsWith("set-") ? def.id.slice(4) : undefined);
+      p.alpha = (st?.alpha ?? 1) * (set === undefined ? 1 : (scenery?.presence(set) ?? 1));
+      p.dx = st?.dx ?? 0;
+      p.dy = st?.dy ?? 0;
+      p.angle = st?.angle ?? 0;
+      p.level = st?.level ?? 1;
+      p.scrollX = st?.scrollX ?? 0;
+      p.scrollY = st?.scrollY ?? 0;
+    });
+    return this.parts;
+  }
+
   private snapshot(): WorldSnapshot {
     const g = this.spec.geometry;
+    const scenery = this.sceneryView();
     const p = this.ball.body.getPosition();
     const v = this.ball.body.getLinearVelocity();
     const a = this.renderAlpha;
@@ -1648,7 +1687,7 @@ export class Game {
       }),
       elements: {
         bumpers: this.bumpers.map((b) => ({ ...b.def, flash: b.flash })),
-        slings: this.slings.map((s) => ({ verts: s.def.verts, flash: s.flash })),
+        slings: this.slings.map((s) => ({ ...s.def, flash: s.flash })),
         targets: this.targetBank.targets.map((t) => ({
           x: t.x,
           y: t.y,
@@ -1694,6 +1733,9 @@ export class Game {
           spinning: d.spin !== 0,
         })),
       },
+      parts: this.placeParts(scenery),
+      darkness: this.logic.darkness?.(),
+      scenery,
       score: this.scoring.total,
       scoreLabel: this.scoring.lastLabel,
       scoreLabelAge: this.scoring.lastLabelAge,

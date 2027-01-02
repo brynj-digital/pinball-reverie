@@ -1,3 +1,5 @@
+import type { PartDef } from "../table/geometry";
+
 /**
  * Load SVG text as an image with its intrinsic size forced to w×h px.
  * Shared by both renderers: browsers rasterize SVG images at their intrinsic
@@ -103,22 +105,49 @@ export function dropElements(svgText: string, ids: readonly string[]): string {
   }, svgText);
 }
 
+/** One element of an SVG as a transparent document of its own, with the
+ * <defs> its gradients and <use> hrefs need. */
+function standalone(svgText: string, at: [number, number]): string {
+  const defs = (svgText.match(/<defs>[\s\S]*?<\/defs>/g) ?? []).join("");
+  const open = svgText.match(/<svg\b[^>]*>/)?.[0] ?? '<svg xmlns="http://www.w3.org/2000/svg">';
+  return `${open}${defs}${svgText.slice(at[0], at[1])}</svg>`;
+}
+
 /**
  * Split a playfield SVG at its `art-rails-elevated` group (M10): the group
- * (plus the <defs> its <use> hrefs need) becomes a standalone transparent
- * overlay document, and the base document has it removed — the renderer
- * composites the overlay over/under the ball by layer. Tables without
- * elevated walls return undefined. String surgery, like the collision
- * parser — no DOMParser, same text in every renderer.
+ * becomes a standalone transparent overlay document, and the base document
+ * has it removed — the renderer composites the overlay over/under the ball
+ * by layer. Tables without elevated walls return undefined. String surgery,
+ * like the collision parser — no DOMParser, same text in every renderer.
  */
 export function splitElevatedOverlay(svgText: string): { base: string; overlay: string } | undefined {
   const at = findElement(svgText, "art-rails-elevated");
   if (!at) return undefined;
-  const group = svgText.slice(at[0], at[1]);
-  const defs = (svgText.match(/<defs>[\s\S]*?<\/defs>/g) ?? []).join("");
-  const open = svgText.match(/<svg\b[^>]*>/)?.[0] ?? '<svg xmlns="http://www.w3.org/2000/svg">';
   return {
     base: svgText.slice(0, at[0]) + svgText.slice(at[1]),
-    overlay: `${open}${defs}${group}</svg>`,
+    overlay: standalone(svgText, at),
   };
+}
+
+/**
+ * Take the moving parts (`art-part-<id>` groups) out of a playfield SVG: the
+ * text without them, and each as a document framed on the part's own box, so
+ * rasterising one paints that box and nothing else.
+ */
+export function splitParts(
+  svgText: string,
+  parts: readonly PartDef[],
+): { base: string; arts: string[] } {
+  // a note that happens to mention a tag must not upset the count of them
+  const svg = svgText.replace(/<!--[\s\S]*?-->/g, "");
+  const ids = parts.map((p) => `art-part-${p.id}`);
+  const arts = parts.map((p, i) => {
+    const at = findElement(svg, ids[i]);
+    if (!at) return "";
+    const box = [p.x, p.y, p.w, p.h].map((m) => +(m * 1000).toFixed(3)).join(" ");
+    return standalone(svg, at)
+      .replace(/(<svg[^>]*?)\s+viewBox="[^"]*"/, "$1")
+      .replace(/<svg/, `<svg viewBox="${box}" preserveAspectRatio="none"`);
+  });
+  return { base: dropElements(svg, ids), arts };
 }

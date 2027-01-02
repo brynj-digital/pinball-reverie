@@ -1,8 +1,9 @@
 import type { Camera } from "../core/Camera";
-import { BALL_RADIUS } from "../table/geometry";
+import { BALL_RADIUS, type PartDef } from "../table/geometry";
 import type {
   EffectKind,
   ElementsSnapshot,
+  PartSnapshot,
   Renderer,
   TableRenderData,
   WorldSnapshot,
@@ -10,14 +11,19 @@ import type {
 
 import {
   bakeField,
+  bakeFixtures,
   buildSprites,
+  DARK,
+  darkPool,
   drawSprite,
+  layTwice,
   opaqueBounds,
   partPalette,
   type PartSprites,
+  type Sprite,
 } from "./paint2d";
 import { isParkedBlade } from "./shape";
-import { loadBackglassBitmap, loadSvgBitmap, splitElevatedOverlay } from "./svgImage";
+import { loadBackglassBitmap, loadSvgBitmap, splitElevatedOverlay, splitParts } from "./svgImage";
 
 /** A full-table raster, or the part of one that carries any art. */
 interface Layer {
@@ -27,6 +33,19 @@ interface Layer {
   y: number;
   /** Raster px per metre. */
   scale: number;
+}
+
+/** A moving part's picture: `w` × `h` px cover its box. The bitmap is twice
+ * that along any way the part has been seen to scroll. */
+interface PartArt {
+  bmp: HTMLCanvasElement;
+  w: number;
+  h: number;
+}
+
+/** `v` wrapped into 0 to `n`, in whole steps. */
+function wrap(v: number, n: number): number {
+  return ((Math.round(v) % n) + n) % n;
 }
 
 /** Break a "a · b · c" line into lines of at most `chars` characters. With no
@@ -66,6 +85,13 @@ export class Renderer2D implements Renderer {
   private baseSvgText?: string;
   private overlaySvgText?: string;
   private overlay?: Layer;
+  /** Moving parts (`art-part-<id>`), in the order of TableRenderData.parts. */
+  private partSvgTexts: string[] = [];
+  private partArt: (PartArt | undefined)[] = [];
+  /** Bumpers, slings, lenses and shadows, when they must lie over moving art
+   * instead of being baked into the field. */
+  private fixtures: Sprite[] = [];
+  private darkPool?: HTMLCanvasElement;
   private ballArt?: HTMLCanvasElement;
   private backglass?: HTMLCanvasElement;
   private backglassPx = 0; // width it was last painted for (device px)
@@ -93,8 +119,11 @@ export class Renderer2D implements Renderer {
   init(table: TableRenderData): void {
     this.table = table;
     this.palette = partPalette(table.theme);
-    const split = table.artSvgText ? splitElevatedOverlay(table.artSvgText) : undefined;
-    this.baseSvgText = split?.base ?? table.artSvgText;
+    const cut = table.artSvgText && table.parts ? splitParts(table.artSvgText, table.parts) : undefined;
+    this.partSvgTexts = cut?.arts ?? [];
+    const art = cut?.base ?? table.artSvgText;
+    const split = art ? splitElevatedOverlay(art) : undefined;
+    this.baseSvgText = split?.base ?? art;
     this.overlaySvgText = split?.overlay;
     if (table.ballSvgText) {
       // one-time: 128 px is plenty for a ball that renders at ~40–90 px
@@ -132,7 +161,13 @@ export class Renderer2D implements Renderer {
     const h = Math.ceil(this.table.height * pxPerMetre);
     const finish = (bmp: HTMLCanvasElement): void => {
       if (build !== this.artBuild) return;
-      bakeField(bmp.getContext("2d")!, pxPerMetre, el, this.palette);
+      // a part that lies on the floor slides about under everything standing
+      // on it, so those cannot be painted onto the floor itself
+      if (this.table.parts?.some((p) => !p.over)) {
+        this.fixtures = bakeFixtures(w, h, pxPerMetre, el, this.palette);
+      } else {
+        bakeField(bmp.getContext("2d")!, pxPerMetre, el, this.palette);
+      }
       this.field = { bmp, x: 0, y: 0, scale: pxPerMetre };
       this.artPendingScale = 0;
     };
@@ -152,6 +187,16 @@ export class Renderer2D implements Renderer {
       return;
     }
     loadSvgBitmap(this.baseSvgText, w, h, finish, "playfield", plain);
+    this.partSvgTexts.forEach((svg, i) => {
+      const def = this.table.parts![i];
+      // whole pixels, and exactly the box: a scrolling picture has to wrap
+      const pw = Math.max(1, Math.round(def.w * pxPerMetre));
+      const ph = Math.max(1, Math.round(def.h * pxPerMetre));
+      const done = (bmp: HTMLCanvasElement): void => {
+        if (build === this.artBuild) this.partArt[i] = { bmp, w: pw, h: ph };
+      };
+      loadSvgBitmap(svg, pw, ph, done, `art-part-${def.id}`);
+    });
     if (this.overlaySvgText) {
       loadSvgBitmap(
         this.overlaySvgText,
@@ -251,27 +296,24 @@ export class Renderer2D implements Renderer {
       ctx.fillStyle = "#1b1e2c";
       ctx.fillRect(0, 0, this.table.width, this.table.height);
     }
+    // moving art on the floor goes between the painted floor and everything
+    // that stands on it, shadows and unlit lamps included: sand or water
+    // rising round a bumper has to run under the bumper
+    this.drawParts(snap, undefined);
+    for (const f of this.fixtures) drawSprite(ctx, f, 0, 0);
 
+    const dark = Math.min(1, snap.darkness ?? 0);
     this.drawElements(snap);
-    this.flushGlows(); // all element/lamp halos in one additive batch
+    // all element/lamp halos in one additive batch; on a dark table they wait
+    // until the dark is down, because it does not dim a light
+    if (dark <= 0) this.flushGlows();
     this.drawEffects();
     this.drawPlunger(snap.plungerCharge);
 
     // flippers: shadow first, offset in table space so it stays put as the
     // bat turns, then the painted bat
-    const parts = this.parts!;
-    for (const [set, dx, dy] of [
-      [parts.flipperShadow, 0.004, 0.0075],
-      [parts.flipper, 0, 0],
-    ] as const) {
-      for (const f of snap.flippers) {
-        ctx.save();
-        ctx.translate(f.x + dx, f.y + dy);
-        ctx.rotate(f.angle);
-        drawSprite(ctx, set[f.side], 0, 0);
-        ctx.restore();
-      }
-    }
+    this.drawBats(snap, "flipperShadow", 0.004, 0.0075);
+    this.drawBats(snap, "flipper", 0, 0);
 
     // motion trail: additive ghosts, fading in above ~0.6 m/s
     const b = snap.ball;
@@ -293,7 +335,7 @@ export class Renderer2D implements Renderer {
         );
       }
     }
-    this.flushGlows(); // trail ghosts, one additive batch under the ball
+    if (dark <= 0) this.flushGlows(); // trail ghosts, one additive batch under the ball
 
     // Compositing vs the translucent elevated rails (M10): ground/subway
     // balls go UNDER the overlay (visible through the ramp plastic),
@@ -302,11 +344,105 @@ export class Renderer2D implements Renderer {
     const balls = [b, ...snap.extraBalls];
     for (const eb of balls) if (eb.layer <= 0) this.drawOneBall(eb);
     if (this.overlay) this.drawLayer(this.overlay, camera);
+    this.drawParts(snap, "ramp");
     for (const eb of balls) if (eb.layer === 1) this.drawOneBall(eb);
+    this.drawParts(snap, true);
+    if (dark > 0) {
+      this.drawDark(snap, dark, ox + (b.x + camera.shakeX) * s, oy + (b.y - camera.y - camera.shakeY) * s, s);
+    }
 
     if (snap.debugShapes) this.drawDebug(snap);
 
     this.drawHud(snap, h, dpr);
+  }
+
+  /** Every bat, offset in table space. One that points the other way round its
+   * pivot is turned over, which keeps its bright edge towards the key light. */
+  private drawBats(snap: WorldSnapshot, sprite: "flipper" | "flipperShadow", dx: number, dy: number): void {
+    const { ctx } = this;
+    for (const f of snap.flippers) {
+      ctx.save();
+      ctx.translate(f.x + dx, f.y + dy);
+      ctx.rotate(f.angle);
+      if (Math.cos(f.angle) < 0) ctx.scale(1, -1);
+      drawSprite(ctx, this.parts![sprite][f.side], 0, 0);
+      ctx.restore();
+    }
+  }
+
+  /** The moving parts at one depth (PartDef.over). */
+  private drawParts(snap: WorldSnapshot, over: PartDef["over"]): void {
+    if (!snap.parts) return;
+    for (let i = 0; i < snap.parts.length; i++) {
+      const def = this.table.parts![i];
+      if ((def.over || undefined) === over) this.drawPart(def, snap.parts[i], i);
+    }
+  }
+
+  /** One moving part: one blit, of the piece of its picture that shows. */
+  private drawPart(def: PartDef, st: PartSnapshot, i: number): void {
+    const { ctx } = this;
+    const art = this.partArt[i];
+    if (!art || st.alpha <= 0.01) return;
+    const rows = Math.round(art.h * Math.min(1, Math.abs(st.level)));
+    if (rows === 0) return;
+    const top = st.level < 0 ? 0 : art.h - rows;
+    const sx = wrap((-st.scrollX / def.w) * art.w, art.w);
+    const sy = wrap((-st.scrollY / def.h) * art.h, art.h);
+    const across = sx > 0 && art.bmp.width === art.w;
+    const down = sy > 0 && art.bmp.height === art.h;
+    if (across || down) {
+      // the first time it moves this way, never again at this scale
+      art.bmp = layTwice(art.bmp, art.w, art.h, across || art.bmp.width > art.w, down || art.bmp.height > art.h);
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, st.alpha);
+    ctx.translate(def.x + def.w / 2 + st.dx, def.y + def.h / 2 + st.dy);
+    if (st.angle !== 0) ctx.rotate(st.angle);
+    ctx.drawImage(
+      art.bmp, sx, sy + top, art.w, rows,
+      -def.w / 2, (top / art.h - 0.5) * def.h, def.w, (rows / art.h) * def.h,
+    );
+    ctx.restore();
+  }
+
+  /**
+   * Darkness (STYLE-GUIDE §7): a veil over the finished table with a pool of
+   * light cut out of it round the ball, at (px, py) in device pixels. One
+   * picture and four plain fills, on whole pixels so that no seam shows
+   * between them. Then whatever must not be lost in the dark goes back on top.
+   */
+  private drawDark(snap: WorldSnapshot, dark: number, px: number, py: number, s: number): void {
+    const { ctx } = this;
+    const { width: w, height: h } = this.canvas;
+    this.darkPool ??= darkPool();
+    const r = Math.round(DARK.reach * s);
+    const x0 = Math.round(px) - r;
+    const y0 = Math.round(py) - r;
+    const x1 = x0 + 2 * r;
+    const y1 = y0 + 2 * r;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.table.width, this.table.height); // not the void beside it
+    ctx.clip();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // a side that lies off the canvas comes out as a rectangle off the canvas
+    ctx.globalAlpha = dark * DARK.veil;
+    ctx.fillStyle = `rgb(${DARK.ink})`;
+    ctx.fillRect(0, 0, w, y0);
+    ctx.fillRect(0, y1, w, h - y1);
+    ctx.fillRect(0, y0, x0, y1 - y0);
+    ctx.fillRect(x1, y0, w - x1, y1 - y0);
+    ctx.drawImage(this.darkPool, x0, y0, x1 - x0, y1 - y0);
+    ctx.restore();
+
+    // the bats show dimly wherever the ball is
+    ctx.globalAlpha = 0.35 * dark;
+    this.drawBats(snap, "flipper", 0, 0);
+    ctx.globalAlpha = 1;
+    // every other ball carries a light of its own, lit lamps burn through
+    for (const eb of snap.extraBalls) this.drawGlow(eb.x, eb.y, BALL_RADIUS * 2.4, "215, 224, 240", dark * eb.alpha);
+    this.flushGlows();
   }
 
   /**
@@ -621,6 +757,10 @@ export class Renderer2D implements Renderer {
     drawSprite(ctx, parts.spinner, 0, 0);
     ctx.restore();
 
+    // what belongs to scenery is not baked: it comes and goes with its set
+    this.drawBodies(el.slings, parts.slingBody, snap);
+    this.drawBodies(el.bumpers, parts.bumperBody, snap);
+
     // slingshots: a kick lights the whole plastic from underneath
     el.slings.forEach((s, i) => {
       if (s.flash <= 0.01) return;
@@ -678,6 +818,19 @@ export class Renderer2D implements Renderer {
       ctx.restore();
       if (d.spinning) this.drawGlow(d.x, d.y, d.r * 1.3, "127, 143, 201", 0.25);
     });
+  }
+
+  private drawBodies(list: readonly { set?: string }[], bodies: readonly (Sprite | undefined)[], snap: WorldSnapshot): void {
+    for (let i = 0; i < list.length; i++) {
+      const { set } = list[i];
+      const body = bodies[i];
+      if (!set || !body) continue;
+      const there = snap.scenery?.presence(set) ?? 1;
+      if (there <= 0.01) continue;
+      this.ctx.globalAlpha = Math.min(1, there);
+      drawSprite(this.ctx, body, 0, 0);
+    }
+    this.ctx.globalAlpha = 1;
   }
 
   private drawDebug(snap: WorldSnapshot): void {
