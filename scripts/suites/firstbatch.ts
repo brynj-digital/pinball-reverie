@@ -18,7 +18,7 @@ const said = new Set<string>();
 function bench(many = false) {
   const bus = new EventBus();
   const scoring = new Scoring(bus, rules);
-  const seen = { labels: [] as string[], modes: [] as string[], served: [] as number[], holds: [] as boolean[], words: [] as string[] };
+  const seen = { labels: [] as string[], modes: [] as string[], served: [] as number[], holds: [] as boolean[], words: [] as string[], prio: 0 };
   let live = 1;
   let parked = 0;
   let now = 0;
@@ -28,7 +28,7 @@ function bench(many = false) {
     scoring,
     sfx: () => {},
     shake: () => {},
-    push: () => {},
+    push: (_, prio = 1) => void (seen.prio = prio),
     scene: (_, { caption = "", sub = "" } = {}) => {
       said.add(caption).add(sub);
       seen.words.push(caption, sub);
@@ -128,7 +128,7 @@ function poll(logic: FirstBatchLogic): void {
   for (const id of ["belt-left", "belt-right", "hob", "window-1", "drawer", "oven", "luck", "shop", "bell", "alarm", "rack-1", "order-1", "bonus-2"])
     logic.lamp(id);
   for (const id of ["1", "2", "3", "4", "5"]) logic.laneLit(id);
-  logic.kickerLit();
+  logic.kickerLit("oven");
   logic.dmdStatus();
   logic.dmdMode();
   logic.statusReport();
@@ -555,13 +555,13 @@ function modes(): void {
   one.fillOrders();
   one.logic.onCapture("oven");
   one.run(D.introS + 0.1);
-  check("one for luck starts BAKER'S DOZEN", on(one) === "dozen" && !one.logic.kickerLit() && one.scoring.eclipseFactor === D.scoreFactor);
+  check("one for luck starts BAKER'S DOZEN", on(one) === "dozen" && !one.logic.kickerLit("oven") && one.scoring.eclipseFactor === D.scoreFactor);
   const start = one.scoring.total;
   one.shop();
   one.shop();
   check("the till does one loaf at a time", one.scoring.total - start === one.scoring.payout(D.sale));
   one.run(D.durationS);
-  check("with one ball it ends on the clock", on(one) === "none" && one.logic.kickerLit() && one.scoring.eclipseFactor === 1 && one.logic.orderIdx === 0);
+  check("with one ball it ends on the clock", on(one) === "none" && one.logic.kickerLit("oven") && one.scoring.eclipseFactor === 1 && one.logic.orderIdx === 0);
   const before = one.scoring.total;
   one.logic.rack = 1;
   one.shop();
@@ -648,6 +648,107 @@ function modes(): void {
   check("rack and letters stay from ball to ball", keep.logic.rack === 1 && keep.logic.laneLit("1") > 0 && keep.logic.heat === rules.heat.start);
 }
 
+/** Things that happen at a bad moment. */
+function badMoments(): void {
+  const D = rules.dozen;
+  const R = rules.rise;
+  /** Dough that has had this long, with ONE FOR LUCK lit. */
+  const dough = (seconds: number) => {
+    const b = bench(true);
+    b.drawer();
+    b.play();
+    b.run(seconds);
+    b.logic.orderIdx = rules.orders.length;
+    b.logic.luckReady = true;
+    return b;
+  };
+  const ripe = dough(R.overS - 1.5);
+  ripe.logic.onCapture("oven");
+  ripe.run(D.introS + 1);
+  check("dough cannot come out by itself while the dozen is set out", !ripe.logic.riseActive && !ripe.seen.modes.includes("riseStart") && ripe.parked === 0, ripe.seen.modes.join());
+  const two = dough(5);
+  two.logic.onCapture("drawer"); // one ball in the drawer, and another straight into the oven
+  two.logic.onCapture("oven");
+  two.run(D.introS + 1);
+  check("nor be taken out just as it starts", !two.logic.riseActive && !two.seen.modes.includes("riseStart"), two.seen.modes.join());
+
+  const last = dough(R.overS - 0.3);
+  last.bus.emit("sensor", { kind: "drain" });
+  last.run(0.7);
+  check("nor for a last ball that is already on its way out", last.logic.proving && !last.logic.riseActive);
+  const other = dough(R.overS - 0.3);
+  other.lose(-1); // there is another
+  other.bus.emit("sensor", { kind: "drain" });
+  other.lose();
+  other.run(0.7);
+  check("but it does if another is still in play", other.logic.riseActive);
+
+  const rise = dough(R.niceS + 1);
+  rise.logic.luckReady = false;
+  rise.logic.orderIdx = 0;
+  rise.drawer();
+  check("the drawer gives balls out in THE RISE and takes none in", rise.logic.riseActive && !rise.logic.kickerLit("drawer") && rise.logic.kickerLit("oven"));
+  for (let i = 0; i < 5; i++) rise.logic.onRollover("1");
+  check("so its lamp stays dark until the end", rise.logic.drawerLit && rise.logic.lamp("drawer") === 0);
+  rise.run(R.durationS);
+  check("and is lit then", rise.logic.lamp("drawer") > 0);
+
+  const dozen = bench(true);
+  dozen.fillOrders();
+  dozen.logic.onCapture("oven");
+  dozen.run(D.introS + 1);
+  const x = dozen.scoring.multiplier;
+  for (let i = 0; i < 12; i++) dozen.logic.onRollover("1");
+  check("letters wait while there are thirteen about", dozen.scoring.multiplier === x && !dozen.seen.labels.slice(-3).includes("D-O-U-G-H"), `x${x} to x${dozen.scoring.multiplier}`);
+
+  // with balls everywhere the display has better things to say
+  const busy = dough(R.niceS + 1);
+  busy.logic.luckReady = false;
+  busy.logic.orderIdx = 0;
+  busy.drawer();
+  busy.seen.words.length = 0;
+  busy.shop();
+  busy.run(0.1);
+  check("an empty rack is not worth a word in a multiball", busy.seen.labels.includes("NOTHING TO SELL") && !busy.seen.words.includes("BAKE FIRST"));
+  busy.run(R.durationS);
+  const totals = [busy.seen.prio];
+  dozen.run(D.fullByS + D.durationS);
+  totals.push(dozen.seen.prio);
+  check("no sale pushes a total off the display", busy.seen.words.includes("RISE TOTAL") && dozen.seen.words.includes("DOZEN TOTAL") && Math.min(...totals) > 2, totals.join(", "));
+
+  // the windows are the table's: a new game does not close one
+  const rig = buildRig("firstbatch");
+  const logic = rig.logic as FirstBatchLogic;
+  rig.flippers.forEach((f) => f.update(false, rig.t));
+  logic.resetGame();
+  rig.placeBall(0.394, 0.4, 0, -1.5);
+  rig.run(0.5);
+  const open = rig.state.hits.includes("target:1");
+  logic.resetGame();
+  rig.serve();
+  rig.run(0.2);
+  logic.heat = 95;
+  check("a window left open is shown open in the next game", open && logic.lamp("window-1") === 0 && logic.lamp("window-2") > 0);
+
+  // a ball in the drawer of a table that is not catching any rolls out again
+  const out: number[] = [];
+  for (const vx of [0, -0.8]) {
+    logic.resetGame();
+    logic.proving = true;
+    rig.run(0.1);
+    (logic as unknown as { tipAt: number }).tipAt = 0;
+    rig.run(0.1);
+    rig.placeBall(0.1, 0.45, vx, 0);
+    let t = 0;
+    while (t < 3 && rig.ball.body.getPosition().y < 0.55) {
+      rig.run(0.1);
+      t += 0.1;
+    }
+    out.push(t);
+  }
+  check("a ball in the drawer then rolls out by itself", Math.max(...out) < 2 && !rig.state.labels.includes("EMPTY DRAWER"), out.map((t) => `${t.toFixed(1)} s`).join(", "));
+}
+
 /** The oven keeps the ball for the video mode and gives it back by itself. */
 function ovenHold(): void {
   const rig = buildRig("firstbatch");
@@ -685,6 +786,13 @@ function words(): void {
   b.run(20, ticker);
   b.drawer();
   b.run(40, ticker);
+  const d = bench();
+  d.fillOrders();
+  d.logic.onCapture("oven");
+  d.run(5);
+  const blank = [b, d].filter(({ logic }) => logic.statusReport().flat().some((line) => !line || /ORDER 6/.test(line)));
+  for (const page of d.logic.statusReport()) for (const line of page) said.add(line);
+  check("the status report has something on every line, in the wizard mode too", blank.length === 0, d.logic.statusReport()[0].join(" / "));
   const long = [...lines].filter((l) => l.length > 21);
   check("the ticker fits its line and always has something to say", long.length === 0 && !lines.has(""), long.join("; ") || `${lines.size} lines`);
   const wide = [...said].filter((l) => widthOf(l, STYLE.small) > 126);
@@ -696,6 +804,7 @@ export default function firstbatchSuite(): void {
   shots();
   bread();
   modes();
+  badMoments();
   ovenHold();
   words();
 }

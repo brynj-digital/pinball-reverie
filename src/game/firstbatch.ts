@@ -105,6 +105,7 @@ export class FirstBatchLogic implements TableLogic {
 
   // the rest of the table
   private letters = new Set<number>();
+  /** As the targets stand: the machine closes them, not the rules. */
   private openWindows = new Set<string>();
   private runAt = -Infinity;
   private launchedAt = -Infinity;
@@ -188,6 +189,7 @@ export class FirstBatchLogic implements TableLogic {
       if (this.warmLeft > 0) ctx.scoring.award(rules.points.spinnerTick * (rules.mixer.warmFactor - 1), "WARM MIXER");
     });
     ctx.bus.on("sensor", ({ kind, id }) => {
+      if (kind === "drain" && this.live <= 1) this.inPlay = false; // on its way out: time stands still
       if (kind === "drain" || kind === "skill") return;
       this.enterPlay();
       this.touched = true;
@@ -284,7 +286,6 @@ export class FirstBatchLogic implements TableLogic {
     this.got = { ...NOTHING };
     this.luckReady = false;
     this.letters.clear();
-    this.openWindows.clear();
     this.drawerLit = true;
     this.loavesSinceLit = 0;
     this.proving = false;
@@ -315,7 +316,7 @@ export class FirstBatchLogic implements TableLogic {
   /** The shot that helps most, a line at a time. */
   dmdStatus(): string | undefined {
     if (this.dozen !== "off") return "RIGHT SELLS: TO SHOP";
-    if (this.eyesOn) return "PRESS WHEN GOLDEN";
+    if (this.eyesOn) return "FLIP WHEN GOLDEN";
     if (!this.inPlay && !this.skillUsed) return "PLUNGE SOFT FOR SALT";
     if (this.luckReady && !this.riseOn) return "LUCK LIT: SHOOT OVEN";
     if (this.warmLeft > 0 && this.rack > 0) return `WARM ${Math.ceil(this.warmLeft)}: SHOOT SHOP`;
@@ -374,6 +375,7 @@ export class FirstBatchLogic implements TableLogic {
   }
 
   statusReport(): string[][] {
+    if (this.dozen !== "off") return [["BAKER'S DOZEN", "SHOOT THE SHOP"]];
     const wants = this.lacking().map(([want, n]) => wantWords(want, n)).join(" ");
     const { golden, raw, burnt } = this.baked;
     return [
@@ -440,8 +442,10 @@ export class FirstBatchLogic implements TableLogic {
     this.fill("rings", 1);
   }
 
-  kickerLit(): boolean {
-    return this.dozen === "off"; // both stay shut while there are thirteen about
+  /** Both stay shut while there are thirteen about, and the drawer while it
+   * gives balls out. */
+  kickerLit(id: string): boolean {
+    return this.dozen === "off" && (id === "oven" || !this.riseOn);
   }
 
   onCapture(id: string): void {
@@ -562,7 +566,7 @@ export class FirstBatchLogic implements TableLogic {
     if (this.rack === 0) {
       if (jackpot) return;
       const points = scoring.award(rules.sale.empty, "NOTHING TO SELL");
-      this.say(1, this.ctx.scene("award", { caption: "BAKE FIRST", value: points }));
+      if (!this.many()) this.say(1, this.ctx.scene("award", { caption: "BAKE FIRST", value: points }));
       return;
     }
     const sold = this.rack;
@@ -608,8 +612,9 @@ export class FirstBatchLogic implements TableLogic {
   // ─────────────── letters, bell, salt ───────────────
 
   /** A ball over a letter already lit lights the nearest one that is not, the
-   * left of two as near: every ball up there counts. */
+   * left of two as near: every ball up there counts, except in the wizard mode. */
   onRollover(id: string): void {
+    if (this.dozen !== "off") return;
     const at = Number(id) - 1;
     const unlit = LETTERS.map((_, i) => i).filter((i) => !this.letters.has(i));
     this.lightLetter(unlit.reduce((best, i) => (Math.abs(i - at) < Math.abs(best - at) ? i : best)));
@@ -762,7 +767,7 @@ export class FirstBatchLogic implements TableLogic {
     this.riseOn = this.jackpotLit = false;
     this.ctx.bus.emit("mode", { kind: "riseEnd" });
     this.ctx.sfx("modeEnd");
-    this.say(2, this.ctx.scene("award", { caption: "RISE TOTAL", value: this.ctx.scoring.total - this.totalBefore }));
+    this.say(3, this.ctx.scene("award", { caption: "RISE TOTAL", value: this.ctx.scoring.total - this.totalBefore }));
   }
 
   /** There were more balls than this in the mode now running. */
@@ -784,7 +789,7 @@ export class FirstBatchLogic implements TableLogic {
     this.ctx.holdScoop?.("oven", true);
     this.ctx.bus.emit("mode", { kind: "eyesStart" });
     this.ctx.sfx("modeStart");
-    this.say(3, this.ctx.scene("award", { caption: "EYES ON THE OVEN", sub: "PRESS WHEN GOLDEN", loopS: rules.eyes.introS }));
+    this.say(3, this.ctx.scene("award", { caption: "EYES ON THE OVEN", sub: "FLIP WHEN GOLDEN", loopS: rules.eyes.introS }));
   }
 
   /** This loaf is the one in front from then on. */
@@ -816,7 +821,7 @@ export class FirstBatchLogic implements TableLogic {
       this.judge(false, "TOO LATE");
       return;
     }
-    const call = this.loafS < from ? "WAIT" : "PRESS NOW";
+    const call = this.loafS < from ? "WAIT" : "FLIP NOW";
     if (call === this.called) return;
     this.called = call;
     if (call === "WAIT") this.say(3, this.ctx.scene("award", { caption: `LOAF ${this.loaf + 1}`, sub: call, loopS: eyes.loafS }));
@@ -874,8 +879,9 @@ export class FirstBatchLogic implements TableLogic {
   private startDozen(): void {
     this.luckReady = false;
     this.alarmUntil = -Infinity;
+    this.tipAt = Infinity;
     this.dozen = "intro";
-    this.dozenAt = this.now + rules.dozen.introS;
+    this.heldUntil = this.dozenAt = this.now + rules.dozen.introS;
     this.ctx.holdScoop?.("oven", true);
     this.ctx.bus.emit("mode", { kind: "dozenStart" });
     this.ctx.sfx("wizardStart");
@@ -895,7 +901,6 @@ export class FirstBatchLogic implements TableLogic {
       this.ctx.holdScoop?.("oven", false);
       if (this.proving) this.ctx.releaseLocks?.(); // whatever is in the drawer is one of them
       this.proving = false;
-      this.tipAt = Infinity;
       this.full = false;
       this.serveAt = this.nextSaleAt = this.now;
       this.rack = this.sales = this.dozensSold = 0;
@@ -950,8 +955,7 @@ export class FirstBatchLogic implements TableLogic {
   private finishDozen(): void {
     this.endDozen();
     this.ctx.sfx("modeEnd");
-    this.say(2, this.ctx.scene("award", { caption: "DOZEN TOTAL", value: this.ctx.scoring.total - this.totalBefore }));
-    this.say(2, this.orderScene());
+    this.say(3, this.ctx.scene("award", { caption: "DOZEN TOTAL", value: this.ctx.scoring.total - this.totalBefore }), this.orderScene());
   }
 
   /** Orders begin again from the first. Balls still rolling stay in play. */
@@ -983,7 +987,7 @@ export class FirstBatchLogic implements TableLogic {
       case "window":
         if (!calm || this.openWindows.has(nth)) return 0;
         return this.alarmOn ? this.blink(4) : this.zone === "burnt" ? 1 : wants("windows") ? 0.7 : 0;
-      case "drawer": return !calm ? 0 : this.proving ? this.blink(this.proved() + 1) : this.drawerLit ? 0.8 : 0;
+      case "drawer": return !calm || this.riseOn ? 0 : this.proving ? this.blink(this.proved() + 1) : this.drawerLit ? 0.8 : 0;
       case "oven": return calm && this.zone === "golden" && (this.riseOn || this.rack < rules.oven.rackMax) ? 1 : 0;
       case "luck": return this.luckReady && !this.riseOn ? this.blink(3) : 0;
       case "shop":
