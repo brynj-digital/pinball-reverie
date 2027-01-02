@@ -190,7 +190,8 @@ per table: `anchor-flipper-left`, `anchor-flipper-right`, `anchor-spawn`; every 
 gets a numbered anchor (`anchor-bumper-1`) and every kicker one by id
 (`anchor-kicker-<id>`), while the plunger, drop targets and spinner are placed
 by the table's defs alone; placed M12 entities are anchor-checked
-too (`anchor-magnet-<id>` at the core, `anchor-disc-<id>` at the centre).
+too (`anchor-magnet-<id>` at the core, `anchor-disc-<id>` at the centre,
+`anchor-belt-<id>` likewise).
 
 M12 entity conventions (added 2026-07-15, built ahead of table 4 per the
 Night Mail brief §8):
@@ -305,6 +306,35 @@ sensors; entry and exit are geometry.
   third and one shared scoop spot `(272,450)`; identity lives exactly in
   the geometry the player touches most, so diverge there first. Eject hand
   is a per-table design choice (`KickerDef.eject` is already per-kicker).
+
+### Gravity, scenery and belts (2027-01-02, for tables 10 to 13)
+
+- **Far end** (gravity that reverses): `anchor-flipper-far-left` and
+  `anchor-flipper-far-right` place a second full pair turned over, and
+  `sensor-drain-far` is its drain. Each drain counts only while gravity pulls
+  towards it. Both ends need the §4 inlane guides, mirrored. The idle end is
+  sealed by a diverter blade whose `DiverterDef.keepClear` box covers
+  everything behind it, or the blade shuts balls in.
+- **`data-set="<name>"`** on a `collision-wall-*`, `collision-loop-*`,
+  `sensor-*` or a `height-profile-*` with a `data-surface` makes it part of a
+  scenery set, one of which stands at a time. A ramp's profiles and its rails
+  must all carry the same set. An element without it always stands; diverter
+  blades cannot carry it. Bumpers and slings say so in their defs (`set`).
+- A piece of scenery waits for a ball on its spot to move on, so keep pieces
+  away from where balls are cradled or held. A closed loop waits for its
+  inside to be empty too; a room drawn as open walls does not, so draw it as
+  a loop.
+- **`anchor-belt-<id>`** marks the centre of a belt: force only, no fixture.
+  Like a disc it is flush with the field and never drawn as raised.
+- The gap rule holds in every state: between what stands in each set, each
+  blade, and both ways up. A ledge that sheds the ball one way up is a pocket
+  the other way.
+- **`npm run gridcheck <table>`** drops a slow ball on every free spot in
+  every one of those states and prints where any come to rest. A new table
+  must pass it, on the usual 15 mm grid and on a 7 mm one
+  (`npm run gridcheck <table> 7`), since each finds narrow pockets the other
+  steps over. Where not every combination can happen, the table lists the
+  ones that can in its defs (`states`).
 
 ## 5. Type
 

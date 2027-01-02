@@ -18,6 +18,7 @@ import { GlasshouseLogic } from "../src/game/glasshouse";
 import { SummitLogic } from "../src/game/summit";
 import { ThunderheadLogic } from "../src/game/thunderhead";
 import { FLIPPER } from "../src/table/geometry";
+import { CATALOGUE } from "../src/table/catalogue";
 import { TABLE_SPECS, TABLE_ORDER, type TableId } from "../src/table/specs";
 import type { SceneBook } from "../src/render/dmd/book";
 import { CUT_S, mixCut, type Cut } from "../src/render/dmd/cuts";
@@ -2887,6 +2888,10 @@ for (const id of TABLE_ORDER) {
   if (which && which !== id) continue;
   for (const file of ["playfield", "backglass"]) {
     const url = new URL(`../design/tables/${id}/${file}.svg`, import.meta.url);
+    if (file === "backglass" && CATALOGUE[id].draft && !existsSync(url)) {
+      console.log(`note  ${id}: a draft, with no backglass yet`);
+      continue;
+    }
     const fault = svgFault(readFileSync(url, "utf8"));
     check(`${id}: ${file}.svg is well formed`, fault === "", fault);
   }

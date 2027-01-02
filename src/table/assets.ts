@@ -17,19 +17,24 @@ import type { TableSpec } from "./specs";
 import type { SceneBook } from "../render/dmd/book";
 import type { BookLoad } from "../render/dmd/SceneLibrary";
 
+/** A draft may not have all its files yet: one that is not there fails like one
+ * that did not download, and the game plays on without it. */
+const fetched = <T>(files: Record<string, () => Promise<T>>, path: string): Promise<T> =>
+  files[path]?.() ?? Promise.reject(new Error(`no file ${path}`));
+
 const SHEETS = import.meta.glob<string>("../../design/dmd-scenes/*.svg", { query: "?raw", import: "default" });
 const BOOKS = import.meta.glob<SceneBook>("../render/dmd/scenes/*.ts", { import: "default" });
 
 /** Fetch one table's display scenes and their sprite sheet (own chunks). */
 export function loadDmdBook(id: TableId): BookLoad {
-  return [BOOKS[`../render/dmd/scenes/${id}.ts`](), SHEETS[`../../design/dmd-scenes/${id}.svg`]()];
+  return [fetched(BOOKS, `../render/dmd/scenes/${id}.ts`), fetched(SHEETS, `../../design/dmd-scenes/${id}.svg`)];
 }
 
 const SPECS = import.meta.glob<TableSpec>("./defs/*.ts", { import: "default" });
 
 /** Fetch one table's geometry, scoring and rules (their own chunk). */
 export function loadSpec(id: TableId): Promise<TableSpec> {
-  return SPECS[`./defs/${id}.ts`]();
+  return fetched(SPECS, `./defs/${id}.ts`);
 }
 
 const PLAYFIELDS = import.meta.glob<string>("../../design/tables/*/playfield.svg", {
@@ -39,7 +44,7 @@ const PLAYFIELDS = import.meta.glob<string>("../../design/tables/*/playfield.svg
 
 /** Fetch one table's playfield master (its own chunk). */
 export function loadPlayfield(id: TableId): Promise<string> {
-  return PLAYFIELDS[`../../design/tables/${id}/playfield.svg`]();
+  return fetched(PLAYFIELDS, `../../design/tables/${id}/playfield.svg`);
 }
 
 const BACKGLASSES = import.meta.glob<string>("../../design/tables/*/backglass.svg", {
@@ -49,5 +54,5 @@ const BACKGLASSES = import.meta.glob<string>("../../design/tables/*/backglass.sv
 
 /** Fetch one table's backglass master (its own chunk, kept once loaded). */
 export function loadBackglass(id: TableId): Promise<string> {
-  return BACKGLASSES[`../../design/tables/${id}/backglass.svg`]();
+  return fetched(BACKGLASSES, `../../design/tables/${id}/backglass.svg`);
 }
