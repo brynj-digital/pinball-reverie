@@ -137,13 +137,14 @@ export class TableSelect {
   show(): void {
     if (this.open) return;
     this.open = true;
+    this.swipeConsumed = true; // the tap that opens the chooser must not pick a card as it lifts
     this.loadArt();
     this.focused = this.current; // always reopen on what's installed
-    this.applyFocus();
+    this.root.style.display = "flex"; // first: a hidden row cannot scroll to its card
+    this.applyFocus("instant");
     this.hint.textContent = touchAvailable()
       ? "SWIPE OR TAP TO CHOOSE · TAP THE LIT TABLE TO PLAY"
       : "FLIPPERS CHOOSE · PLUNGER PLAYS · ESC BACKS OUT";
-    this.root.style.display = "flex";
     this.sfx("menuMove");
     this.armIdleClose();
   }
@@ -182,14 +183,11 @@ export class TableSelect {
     this.armIdleClose();
   }
 
-  private applyFocus(): void {
-    for (const [id, card] of this.cards) {
-      card.classList.toggle("focused", id === this.focused);
-      // the row clips on narrow screens (no native scroll — it would fight
-      // the swipe gesture), so keep the lit card centred in view ourselves
-      if (id === this.focused)
-        card.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-    }
+  private applyFocus(behavior: ScrollBehavior = "smooth"): void {
+    for (const [id, card] of this.cards) card.classList.toggle("focused", id === this.focused);
+    // the row clips on narrow screens (no native scroll — it would fight
+    // the swipe gesture), so keep the lit card centred in view ourselves
+    this.cards.get(this.focused)?.scrollIntoView({ inline: "center", block: "nearest", behavior });
   }
 
   private armIdleClose(): void {
