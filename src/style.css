@@ -118,8 +118,7 @@ body {
   pointer-events: none;
 }
 
-.panel3d canvas,
-.panel3d img {
+.panel3d canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -138,7 +137,7 @@ body {
 }
 
 @media (orientation: landscape) and (max-height: 420px) {
-  .panel3d img {
+  .panel3d .backglass3d {
     display: none;
   }
 }
@@ -157,7 +156,7 @@ body {
     background: #0c0d14;
   }
 
-  .panel3d img {
+  .panel3d .backglass3d {
     display: none;
   }
 }
@@ -167,7 +166,10 @@ body {
   left: 12px;
   bottom: 10px;
   z-index: 5;
-  color: #4a5680;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(12, 13, 20, 0.82); /* the painted table runs underneath */
+  color: #8790b3;
   font-size: 12px;
   pointer-events: none;
 }
@@ -417,7 +419,7 @@ body {
 .tablesel-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(7, 8, 13, 0.78);
+  background: rgba(7, 8, 13, 0.9); /* the tables are bright: dim them well back */
   touch-action: none; /* keep horizontal swipes as pointermoves, not browser pans */
   display: flex;
   flex-direction: column;
@@ -457,28 +459,41 @@ body {
   border-radius: 8px;
   text-align: center;
   cursor: pointer;
-  opacity: 0.55;
   transform: scale(0.94);
   transition:
-    opacity 0.15s,
     transform 0.15s,
     border-color 0.15s,
     box-shadow 0.15s;
 }
 
-.tablesel-card.focused {
+/* unfocused: the card stays solid and its contents dim, so the table behind
+   never shows through the art */
+.tablesel-card > * {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.tablesel-card.focused > * {
   opacity: 1;
+}
+
+.tablesel-card.focused {
   transform: scale(1);
   border-color: #e0b64e;
   box-shadow: 0 0 20px rgba(224, 182, 78, 0.28);
 }
 
-.tablesel-card img {
-  display: block;
-  width: 100%;
-  height: auto;
+.tablesel-glass {
+  aspect-ratio: 5 / 6;
+  overflow: hidden;
   border-radius: 4px;
   background: #0f0805;
+}
+
+.tablesel-glass canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .tablesel-name {
@@ -507,4 +522,14 @@ body {
   color: #4a5680;
   font-size: 12px;
   letter-spacing: 0.12em;
+}
+
+/* boot failure: the table's own art chunk could not be fetched */
+.boot-error {
+  margin: 20vh auto 0;
+  max-width: 32ch;
+  padding: 0 24px;
+  text-align: center;
+  font: 16px/1.5 ui-monospace, monospace;
+  color: #d7dce8;
 }

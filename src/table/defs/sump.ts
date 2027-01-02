@@ -80,16 +80,16 @@ const GEOMETRY: TableGeometry = {
     { id: "3", x: 0.295, y: 0.115 },
     { id: "4", x: 0.358, y: 0.115 },
   ],
-  /** Water-level gauge inserts (flood red) + the save/gate lamps. */
+  /** Water-level gauge inserts (flood red, rising up the staff) + the save/gate lamps. */
   lamps: [
-    { id: "g1", x: 0.261, y: 0.61, rgb: "255, 46, 68" },
-    { id: "g2", x: 0.261, y: 0.645, rgb: "255, 46, 68" },
+    { id: "g1", x: 0.261, y: 0.748, rgb: "255, 46, 68" },
+    { id: "g2", x: 0.261, y: 0.715, rgb: "255, 46, 68" },
     { id: "g3", x: 0.261, y: 0.68, rgb: "255, 46, 68" },
-    { id: "g4", x: 0.261, y: 0.715, rgb: "255, 46, 68" },
-    { id: "g5", x: 0.261, y: 0.748, rgb: "255, 46, 68" },
+    { id: "g4", x: 0.261, y: 0.645, rgb: "255, 46, 68" },
+    { id: "g5", x: 0.261, y: 0.61, rgb: "255, 46, 68" },
     { id: "gate", x: 0.26, y: 1.02, rgb: "255, 46, 68" },
     { id: "grate", x: 0.026, y: 0.868, rgb: "255, 46, 68" },
-    { id: "return", x: 0.152, y: 1.146, rgb: "255, 223, 158" },
+    { id: "return", x: 0.158, y: 1.119, rgb: "255, 223, 158" },
   ],
   /** The flow meter: spinner across the left orbit lane. */
   spinner: { x: 0.0325, y: 0.45, halfW: 0.0325 },

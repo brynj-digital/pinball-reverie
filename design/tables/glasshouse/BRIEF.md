@@ -290,3 +290,26 @@ speed-sweep it like the Aerial Run), **outer-inlane feed rate** (four
 return lanes are only a differentiator if all four actually see
 traffic), and **lit-lamp hit rate** (the wander interval tunes against
 it).
+
+## Painted playfield (2027-01-01)
+
+A gigantic rose-pink night bloom of our own design opens between the
+slingshots on a fan of emerald leaves, beneath an iron and glass dome with
+the moon and stars behind its panes. Palms, monstera and pale moths frame
+the middle of the field.
+
+The gallery orbit is stained glass. The bumpers hang as brass lanterns with
+moths circling them, which is why their caps are leaf green and not the
+table's rose. The five BLOOM targets stand before a lit cold frame whose
+flowers open from bud to bloom. The vine run is rose plastic on chrome
+wires, and the left-hand launch lane is a terracotta corridor of potted
+plants. The drain is an iron floor grating, because section 0 rules out an
+aquatic theme.
+
+Palette: `--paint-glasshouse-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The glasshouse from the lawn with its dome opened
+and the century bloom bursting out of it, moths spiralling in from the moon
+and the night gardener at the lit windows.

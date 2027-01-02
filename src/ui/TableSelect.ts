@@ -1,8 +1,8 @@
-import { loadSvgAt } from "../render/svgImage";
+import { loadBackglassBitmap } from "../render/svgImage";
 import { fmtScore } from "../render/dmd/DmdScene";
 import { HighScores } from "../game/HighScores";
 import { TABLE_ORDER, TABLE_SPECS, type TableId } from "../table/specs";
-import { TABLE_ASSETS } from "../table/assets";
+import { loadBackglass } from "../table/assets";
 import { touchAvailable } from "./TouchControls";
 
 /** Abandoned browsing returns to plain attract after this long. */
@@ -20,7 +20,7 @@ const SWIPE_MAX_MS = 500;
  * (or a click) move the focus, plunger/start confirms — the current table
  * starts a game directly, another table persists the id and reloads, per
  * the table-swap-by-reload contract (see main.ts). Browsing itself never
- * reloads: the backglass SVGs are already bundled, so previews are free.
+ * reloads. The backglasses are fetched and painted the first time it opens.
  */
 export class TableSelect {
   open = false;
@@ -57,11 +57,9 @@ export class TableSelect {
       const card = document.createElement("div");
       card.className = "tablesel-card";
 
-      // backglass masters are 300×360; rasterize at 2× display size so the
-      // art stays crisp on high-DPR screens (same trick as the side panel)
-      loadSvgAt(TABLE_ASSETS[id].backglassSvg, 520, 624, (img) => {
-        card.prepend(img);
-      }, `${id} backglass`);
+      // the art's place is held until show() fills it
+      const glass = document.createElement("div");
+      glass.className = "tablesel-glass";
 
       const name = document.createElement("div");
       name.className = "tablesel-name";
@@ -73,7 +71,7 @@ export class TableSelect {
       score.className = "tablesel-score";
       const top = new HighScores(spec.highScoreKey).top;
       score.textContent = top ? `HI  ${top.initials}  ${fmtScore(top.score)}` : "NO SCORES YET";
-      card.append(name, tag, score);
+      card.append(glass, name, tag, score);
 
       card.onclick = () => {
         if (!this.open || this.switching) return;
@@ -127,9 +125,19 @@ export class TableSelect {
     this.root.addEventListener("pointercancel", end);
   }
 
+  /** Masters are 300×360; painted at 2× card size to stay crisp on any DPR. */
+  private loadArt(): void {
+    for (const [id, card] of this.cards) {
+      const glass = card.querySelector(".tablesel-glass")!;
+      if (glass.hasChildNodes()) continue; // a failed one is tried again next time
+      loadBackglassBitmap(() => loadBackglass(id), 480, 576, (bmp) => glass.replaceChildren(bmp));
+    }
+  }
+
   show(): void {
     if (this.open) return;
     this.open = true;
+    this.loadArt();
     this.focused = this.current; // always reopen on what's installed
     this.applyFocus();
     this.hint.textContent = touchAvailable()

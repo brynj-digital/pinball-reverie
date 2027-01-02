@@ -44,6 +44,39 @@ function check(name: string, ok: boolean, detail = ""): void {
   if (!ok) failures++;
 }
 
+/**
+ * What stops a master being well-formed XML, or "". The collision parser and
+ * the build both accept a malformed file, but the browser then refuses to
+ * draw it and the table falls back to a plain field. Strict on purpose: every
+ * valid tag and comment is removed, and nothing that looks like markup may
+ * be left over.
+ */
+function svgFault(svg: string): string {
+  if (!/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg\s[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(svg)) {
+    return "no <svg> root with its namespace";
+  }
+  if (/\sxlink:/.test(svg) && !/\sxmlns:xlink="/.test(svg)) return "xlink without its namespace";
+  const text = svg.replace(/<!--(?:(?!--)[\s\S])*-->|<\?[\s\S]*?\?>/g, "");
+  const open: string[] = [];
+  let fault = "";
+  const rest = text.replace(
+    /<(\/?)([\w:-]+)((?:\s+[\w:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g,
+    (tag, close: string, name: string, attrs: string, self: string) => {
+      const names = [...attrs.matchAll(/([\w:-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g)].map((m) => m[1]);
+      if (new Set(names).size < names.length) fault ||= `repeated attribute in ${tag.slice(0, 60)}`;
+      if (close) {
+        if (open.pop() !== name) fault ||= `unexpected ${tag}`;
+      } else if (!self) open.push(name);
+      return "";
+    },
+  );
+  const stray = rest.search(/[<>]/);
+  if (stray >= 0) fault ||= `stray markup: ${rest.slice(stray, stray + 60)}`;
+  if (/&(?!(?:amp|lt|gt|quot|apos|#\w+);)/.test(text)) fault ||= "bare &";
+  if (open.length) fault ||= `<${open[open.length - 1]}> is never closed`;
+  return fault;
+}
+
 /** Builds a full headless table rig, wired the same way Game wires it. */
 function buildRig(id: TableId) {
   const spec = TABLE_SPECS[id];
@@ -2858,6 +2891,14 @@ function newGameSuite(): void {
   }
 }
 
+for (const id of TABLE_ORDER) {
+  if (which && which !== id) continue;
+  for (const file of ["playfield", "backglass"]) {
+    const url = new URL(`../design/tables/${id}/${file}.svg`, import.meta.url);
+    const fault = svgFault(readFileSync(url, "utf8"));
+    check(`${id}: ${file}.svg is well formed`, fault === "", fault);
+  }
+}
 if (!which || which === "moondial") moondialSuite();
 if (!which || which === "tidebreaker") tidebreakerSuite();
 if (!which || which === "midway") midwaySuite();

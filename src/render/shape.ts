@@ -4,6 +4,16 @@
  */
 import type { Pt } from "../table/geometry";
 
+/** A retracted diverter blade is authored as a sliver parked out of the way
+ * (Moondial's centre post: 4 mm in the shooter lane). Not worth drawing. */
+export function isParkedBlade(pts: readonly Pt[]): boolean {
+  let length = 0;
+  for (let i = 1; i < pts.length; i++) {
+    length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return length < 0.006;
+}
+
 /** Round each polygon corner with a quadratic arc of ~radius (clamped so
  * short edges keep some straight run). Render-side only — physics keeps the
  * sharp verts; the rounding stays inside them, never wider. Both renderers

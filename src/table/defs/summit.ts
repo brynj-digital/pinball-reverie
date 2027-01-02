@@ -84,8 +84,8 @@ const GEOMETRY: TableGeometry = {
   lamps: [
     { id: "baro", x: 0.347, y: 0.218, rgb: "184, 230, 255" },
     { id: "thermo", x: 0.395, y: 0.213, rgb: "184, 230, 255" },
-    { id: "anemo", x: 0.443, y: 0.228, rgb: "184, 230, 255" },
-    { id: "car", x: 0.248, y: 0.62, rgb: "184, 230, 255" },
+    { id: "anemo", x: 0.4355, y: 0.228, rgb: "184, 230, 255" },
+    { id: "car", x: 0.248, y: 0.62, rgb: "255, 223, 158" },
     { id: "windbreak", x: 0.026, y: 0.868, rgb: "184, 230, 255" },
     { id: "gallery", x: 0.494, y: 0.838, rgb: "255, 223, 158" },
   ],
@@ -138,5 +138,7 @@ export const SUMMIT_SPEC: TableSpec = {
     rampGlass3d: 0xb8e6ff,
     accent: 0xb8e6ff,
     accentDeep: 0x5aa3cc,
+    bumper: 0x8c6bff, // aurora-violet pop caps
+    bumperDeep: 0x4e37a8,
   },
 };

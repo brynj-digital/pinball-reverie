@@ -292,3 +292,28 @@ lit gate actually gets used), **chamber exit rate** (return-pipe rides
 vs chamber drains vs pump auto-ejects), and **time-in-chamber
 distribution** (the pumps timer must fire rarely in real play — it is a
 safety net, not a mechanic).
+
+## Painted playfield (2027-01-01)
+
+A brick vault recedes to a lamplit tunnel mouth. A jade river pours out of
+it, breaks round the water level gauge and spirals down an iron drain
+grating between the upper flippers into the pump room below. The grating
+makes the swirl plainly a street drain: section 0 keeps this table clear of
+any space register. The gauge lamps now rise from 1 at the foot to 5 at the
+top, where they used to run downwards. A red alarm beacon washes the right
+wall.
+
+The orbit is the outflow culvert, the sluice targets spill three jets, and
+the pump house scoop is a brass hatch with an impeller. The return pipe is
+painted along its real route from the chamber to the left inlane, and the
+spill channel shows where a shut gate sends the ball. The chamber has its
+own scene: a lamplit vault round the main pump, with RETURN and VALVES
+signs.
+
+Palette: `--paint-sump-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The floodgate has let go: a jade wave bursts from
+the tunnel with a steel ball on its crest, under a caged red beacon on one
+side and a street grating on the other.

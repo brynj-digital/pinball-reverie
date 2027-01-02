@@ -282,3 +282,25 @@ Terrace idling), **Launch rate vs dribble-off rate** (the upper flipper
 must earn its keep), and **cable-car ride rate** (an unreachable dock
 is a dead table — the Sky Ride taught us the feed matters more than
 the feature).
+
+## Painted playfield (2027-01-01)
+
+One faceted mountain fills the field, its lit face glacier blue and its
+shaded face violet, under curtains of green and violet aurora. A red cable
+car climbs from the valley station to the weather station beneath the
+Terrace. Snow is always tinted blue so the silver ball stays visible.
+
+The Terrace is a blue ice deck with red rails and three instrument dials.
+The cable car dock is built as the valley station, the bothy scoop is its
+firelit doorway, and the cornice curls over its targets. The bumpers stand
+in cairns. The launch lane is a giant thermometer. Below, a tarn mirrors the
+peak, and the Night Mail crosses the viaduct at the drain: the same night,
+seen from above.
+
+Palette: `--paint-summit-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The last car, large and tilted in the foreground
+with snow on its roof, climbing its rope to the lit station on a faceted peak,
+aurora above and the village far below.

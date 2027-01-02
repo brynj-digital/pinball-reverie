@@ -50,7 +50,9 @@ export interface TableSpec {
    * translucent bed between the wires and must match the SVG's
    * art-rails-elevated wash (STYLE-GUIDE §2). `accent`/`accentDeep` are the
    * table's element-lamp pair (STYLE-GUIDE §7, a neon-400/600 token pair) —
-   * sling lamps and drop-target plastic in BOTH renderers draw from them.
+   * sling lamps, drop-target plastic and lane lamps in BOTH renderers draw
+   * from them. `bumper`/`bumperDeep` colour the pop-bumper caps; a table that
+   * leaves them out gets the default cyan pair.
    */
   theme: {
     rail3d: number;
@@ -58,6 +60,8 @@ export interface TableSpec {
     rampGlass3d: number;
     accent: number;
     accentDeep: number;
+    bumper?: number;
+    bumperDeep?: number;
   };
 }
 

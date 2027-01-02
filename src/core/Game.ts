@@ -58,7 +58,7 @@ import gameoverSceneSvg from "../../design/dmd-scenes/gameover.svg?raw";
 import { buildTableFromSvg, type DevTable } from "../table/DevTable";
 import ballSvgRaw from "../../design/ball.svg?raw";
 import type { TableSpec } from "../table/specs";
-import type { TableAssets } from "../table/assets";
+import { loadBackglass, type TableAssets } from "../table/assets";
 import { contactApplies, sensorApplies } from "../table/Surfaces";
 import type { RenderMode, Renderer, View3D, WorldSnapshot } from "../render/Renderer";
 import { Renderer2D } from "../render/Renderer2D";
@@ -288,17 +288,18 @@ export class Game {
     private canvas: HTMLCanvasElement,
     private spec: TableSpec,
     assets: TableAssets,
+    playfieldSvg: string,
   ) {
     const g = spec.geometry;
     this.tuning = loadTuning();
     this.highScores = new HighScores(spec.highScoreKey);
     this.music = new ChipMusic(this.audio, assets.song);
     this.physics = new PhysicsWorld(this.bus, this.tuning);
-    this.table = buildTableFromSvg(this.physics.world, this.tuning, assets.playfieldSvg, g);
-    this.table.renderData.artSvgText = assets.playfieldSvg;
+    this.table = buildTableFromSvg(this.physics.world, this.tuning, playfieldSvg, g);
+    this.table.renderData.artSvgText = playfieldSvg;
     this.table.renderData.theme = spec.theme;
     this.table.renderData.ballSvgText = ballSvgRaw;
-    this.table.renderData.backglassSvgText = assets.backglassSvg;
+    this.table.renderData.loadBackglass = () => loadBackglass(spec.id);
     this.ball = new Ball(this.physics.world, this.tuning, g.table.spawn, this.table.surfaces);
     // M11 height gate: rails only touch a ball at their height. M12: the
     // contact's own ball resolves by its fixture tag (multiball). Parked
@@ -1602,6 +1603,8 @@ export class Game {
           y: fp.y,
           angle: lerp(this.prevFlipAngles[i], f.body.getAngle()),
           side: f.side,
+          // a band opens 4 mm below the deck it serves (STYLE-GUIDE §4)
+          z: f.zBand && f.zBand.min + 0.004,
         };
       }),
       elements: {

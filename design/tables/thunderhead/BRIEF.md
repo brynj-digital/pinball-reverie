@@ -230,3 +230,26 @@ family 109–146 / 43–60 — IN FAMILY; soak seeds 5/9: 44/53 drains, 0
 stuck). G-A-L-E 38 hits, 3 completions. Cells 4 engagements. Nacelle 5,
 keel 6, spine pays, skill fires. Zero bumpers throughout — nothing in
 the engine assumed a nest.
+
+## Painted playfield (2027-01-01)
+
+A riveted copper storm-watch airship of our own design hangs in front of a
+lightning-lit anvil cloud, nose towards the player. The two charge cells
+ride above its back as copper-ringed plasma plates, which gives the lineup's
+only bumperless field a strong centre. Its searchlight falls on a tiny lit
+island town.
+
+The storm route is numbered 1 to 4 on the field: cells, spine, circuit,
+nacelle. The spine is yellow storm glass between copper rails, the nacelle
+is a pod round the scoop, and the ballast targets each have a plain sandbag:
+numbers belong to the storm route alone. Barometer and compass dials sit
+outside the arch, with a barograph strip at the drain.
+
+Palette: `--paint-thunderhead-*` in `design/tokens.css`. Geometry is untouched: every
+collision, sensor, anchor and height profile element is identical to the
+previous master.
+
+**Backglass (2027-01-01):** The airship from below in three-quarter view as a
+forked bolt runs along its lightning rod, its searchlight on the little lit
+town. The master is now upright, 300×360 like the others (it was 560×260,
+which left it small in its panel).

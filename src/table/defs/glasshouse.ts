@@ -76,11 +76,11 @@ const GEOMETRY: TableGeometry = {
     { id: "1", x: 0.23, y: 0.115 },
     { id: "2", x: 0.325, y: 0.115 },
     { id: "3", x: 0.42, y: 0.115 },
-    { id: "4", x: 0.515, y: 0.115 },
+    { id: "4", x: 0.505, y: 0.128 },
   ],
   /** The three roving lamps (rose halos) + the save inserts. */
   lamps: [
-    { id: "lampA", x: 0.27, y: 0.44, rgb: "255, 143, 174" },
+    { id: "lampA", x: 0.255, y: 0.44, rgb: "255, 143, 174" },
     { id: "lampB", x: 0.445, y: 0.395, rgb: "255, 143, 174" },
     { id: "lampC", x: 0.345, y: 0.625, rgb: "255, 143, 174" },
     { id: "mister", x: 0.075, y: 0.868, rgb: "255, 143, 174" },
@@ -133,5 +133,7 @@ export const GLASSHOUSE_SPEC: TableSpec = {
     rampGlass3d: 0xff8fae,
     accent: 0xff8fae,
     accentDeep: 0xc24868,
+    bumper: 0x1cae0d, // leaf-green pop caps
+    bumperDeep: 0x24382b,
   },
 };
