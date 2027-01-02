@@ -5,25 +5,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { Vec2 } from "planck";
-import { EventBus } from "../src/core/EventBus";
-import { PhysicsWorld, FIXED_DT } from "../src/core/PhysicsWorld";
-import { buildTableFromSvg } from "../src/table/DevTable";
+import { FIXED_DT } from "../src/core/PhysicsWorld";
 import { parseTableSvg } from "../src/table/SvgCollision";
-import { contactApplies, sensorApplies } from "../src/table/Surfaces";
-import { Ball } from "../src/entities/Ball";
-import { Flipper } from "../src/entities/Flipper";
-import { Bumper } from "../src/entities/Bumper";
-import { Slingshot } from "../src/entities/Slingshot";
-import { DropTargetBank } from "../src/entities/DropTargetBank";
-import { Spinner } from "../src/entities/Spinner";
-import { Kicker } from "../src/entities/Kicker";
-import { Subway } from "../src/entities/Subway";
-import { Diverter } from "../src/entities/Diverter";
-import { Lift } from "../src/entities/Lift";
-import { Magnet } from "../src/entities/Magnet";
-import { Disc } from "../src/entities/Disc";
-import { Scoring } from "../src/game/Scoring";
-import type { TableLogic } from "../src/game/TableLogic";
+import { sensorApplies } from "../src/table/Surfaces";
 import { MoondialLogic } from "../src/game/moondial";
 import { TidebreakerLogic } from "../src/game/tidebreaker";
 import { MidwayLogic } from "../src/game/midway";
@@ -33,9 +17,9 @@ import { SumpLogic } from "../src/game/sump";
 import { GlasshouseLogic } from "../src/game/glasshouse";
 import { SummitLogic } from "../src/game/summit";
 import { ThunderheadLogic } from "../src/game/thunderhead";
-import { FLIPPER, onPlayfieldSide } from "../src/table/geometry";
+import { FLIPPER } from "../src/table/geometry";
+import { CATALOGUE } from "../src/table/catalogue";
 import { TABLE_SPECS, TABLE_ORDER, type TableId } from "../src/table/specs";
-import { DEFAULT_TUNING } from "../src/tuning";
 import type { SceneBook } from "../src/render/dmd/book";
 import { CUT_S, mixCut, type Cut } from "../src/render/dmd/cuts";
 import { MessageScene, ScoreScene, type DmdScene } from "../src/render/dmd/DmdScene";
@@ -45,6 +29,7 @@ import { AttractScene, BonusScene, ReportScene } from "../src/render/dmd/machine
 import { sharedScenes } from "../src/render/dmd/shared";
 import { parseSheet } from "../src/render/dmd/sheet";
 import moondialRules from "../design/tables/moondial/rules.json";
+import { buildRig as buildTable, playfieldSvg } from "./rig";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -85,70 +70,9 @@ function svgFault(svg: string): string {
   return fault;
 }
 
-/** Builds a full headless table rig, wired the same way Game wires it. */
+/** The shared rig, with a record of what happened and a hand to place the ball. */
 function buildRig(id: TableId) {
-  const spec = TABLE_SPECS[id];
-  const g = spec.geometry;
-  const t = { ...DEFAULT_TUNING };
-  const bus = new EventBus();
-  const pw = new PhysicsWorld(bus, t);
-  const svgText = readFileSync(
-    new URL(`../design/tables/${id}/playfield.svg`, import.meta.url),
-    "utf8",
-  );
-  const table = buildTableFromSvg(pw.world, t, svgText, g);
-  const ball = new Ball(pw.world, t, g.table.spawn, table.surfaces);
-  pw.setZGate((tag, x, y) => contactApplies(tag, table.surfaces, x, y, ball.height.z));
-  const flippers = [
-    new Flipper(pw.world, table.body, "left", t, g.flippers.left),
-    new Flipper(pw.world, table.body, "right", t, g.flippers.right),
-  ];
-  if (g.flippers.upper)
-    flippers.push(new Flipper(pw.world, table.body, g.flippers.upper.side, t, g.flippers.upper, g.flippers.upper.z));
-  if (g.flippers.mini)
-    flippers.push(
-      new Flipper(pw.world, table.body, "left", t, g.flippers.mini.left),
-      new Flipper(pw.world, table.body, "right", t, g.flippers.mini.right),
-    );
-  const bumpers = g.bumpers.map((d) => new Bumper(pw.world, d));
-  const slings = g.slings.map((d) => new Slingshot(pw.world, d));
-  const bank = new DropTargetBank(pw.world, pw, bus, g.dropTargets);
-  const spinner = new Spinner(bus);
-  const kickers = g.kickers.map((d) => new Kicker(d));
-  const subways = g.subways.map(
-    (d) => new Subway(d, table.profiles.find((p) => p.name === d.id)!),
-  );
-  // M12 entities, wired as in Game (dormant on tables without defs)
-  const diverters = (g.diverters ?? []).map(
-    (d) => new Diverter(pw.world, pw, d, table.diverterBlades, t),
-  );
-  const lifts = (g.lifts ?? []).map(
-    (d) => new Lift(d, table.profiles.find((p) => p.name === d.id)!),
-  );
-  const magnets = (g.magnets ?? []).map((d) => new Magnet(d));
-  const discs = (g.discs ?? []).map((d) => new Disc(d));
-  const scoring = new Scoring(bus, spec.scoring);
-  // magnet captures notify logic, as in Game (snag awards + light consume)
-  for (const m of magnets) m.onCapture = () => logic.onCapture?.(m.def.id);
-  // suites toggle this to test saver-gated geometry (Moondial's gnomon)
-  const flags = { saver: false };
-  const logic: TableLogic = spec.createLogic({
-    bus,
-    scoring,
-    sfx: () => {},
-    saverActive: () => flags.saver,
-    shake: () => {},
-    push: () => {},
-    scene: () => ({ update: () => true }),
-    holdScoop: (id, open) => {
-      const k = kickers.find((k) => k.def.id === id);
-      if (open) state.videoModes++;
-      if (open) k?.beginExtendedHold();
-      else k?.release();
-    },
-  });
-
-  // event capture + the same wiring Game does
+  const svgText = playfieldSvg(id);
   const state = {
     drained: false,
     sensors: [] as string[],
@@ -159,60 +83,19 @@ function buildRig(id: TableId) {
     modeEvents: [] as string[],
     videoModes: 0, // times the logic asked for an extended scoop hold
   };
-  // M11: support changes feed logic + resense touching banded sensors
-  ball.height.onChange = (from, to) => {
-    const p = ball.body.getPosition();
-    bus.emit("surface", { from, to, x: p.x, y: p.y, z: ball.height.z });
-    for (const tag of pw.sensorsTouching(ball.body)) {
-      if ((tag.zMin !== undefined || tag.zMax !== undefined) && sensorApplies(tag, ball.height.z))
-        bus.emit("sensor", { kind: tag.kind, id: tag.id, zMin: tag.zMin, zMax: tag.zMax });
-    }
-  };
+  // suites toggle this to test saver-gated geometry (Moondial's gnomon)
+  const flags = { saver: false };
+  const rig = buildTable(TABLE_SPECS[id], {
+    svg: svgText,
+    saverActive: () => flags.saver,
+    onHoldScoop: (_, open) => void (open && state.videoModes++),
+    onDrain: () => (state.drained = true),
+  });
+  const { bus, ball } = rig;
   bus.on("sensor", ({ kind, id: sid, zMin, zMax }) => {
-    if (!sensorApplies({ zMin, zMax }, ball.height.z)) return;
-    state.sensors.push(sid ? `${kind}:${sid}` : kind);
-    // captive balls are exempt, as in Game: saving subways cross the drain zone
-    if (
-      kind === "drain" &&
-      !kickers.some((k) => k.holding) &&
-      !subways.some((s) => s.active) &&
-      !lifts.some((l) => l.active) &&
-      !magnets.some((m) => m.holding)
-    )
-      state.drained = true;
-    if (kind === "spinner") spinner.trip(ball.body.getLinearVelocity().y);
-    if (kind === "kicker" && sid) {
-      // capture only a physically-present ball. Synthetic kicker events in the
-      // rules tests fire with the ball parked on the plunger saddle, so gate on
-      // the ball being in the playfield (not the lane) — robust even for a
-      // kickback whose hold point sits far from its trip sensor (the hatch,
-      // which catches at the outlane bottom but fires from the chute above).
-      const k = kickers.find((k) => k.def.id === sid);
-      const p = ball.body.getPosition();
-      if (k && onPlayfieldSide(g.table, p.x) && logic.kickerLit(sid) && k.capture(ball))
-        logic.onCapture?.(sid);
-    }
-    if (kind === "subway" && sid) {
-      const s = subways.find((s) => s.def.id === sid);
-      if (s && logic.kickerLit(sid) && s.capture(ball)) logic.onCapture?.(sid);
-    }
-    if (kind === "lift" && sid) {
-      const l = lifts.find((l) => l.def.id === sid);
-      if (l && logic.kickerLit(sid) && l.capture(ball)) logic.onCapture?.(sid);
-    }
-    if (kind === "rollover" && sid) logic.onRollover(sid);
-    if (kind === "skill" && sid) {
-      const sv = ball.body.getLinearVelocity();
-      logic.onSkillShot?.(sid, Math.hypot(sv.x, sv.y));
-    }
+    if (sensorApplies({ zMin, zMax }, ball.height.z)) state.sensors.push(sid ? `${kind}:${sid}` : kind);
   });
-  bus.on("hit", ({ kind, id: hid }) => {
-    state.hits.push(`${kind}:${hid}`);
-    if (kind === "bumper") bumpers.find((b) => b.def.id === hid)?.kick(ball, pw, t.bumperKick);
-    if (kind === "sling")
-      slings.find((s) => s.def.id === hid)?.kick(ball, pw, t.slingKick * (logic.slingBoost?.() ?? 1));
-    if (kind === "target") bank.onHit(hid);
-  });
+  bus.on("hit", ({ kind, id: hid }) => state.hits.push(`${kind}:${hid}`));
   bus.on("spinnerTick", () => state.spins++);
   bus.on("bankComplete", () => (state.bankDone = true));
   bus.on("score", ({ label }) => state.labels.push(label));
@@ -221,47 +104,13 @@ function buildRig(id: TableId) {
   function run(seconds: number, each?: () => void): void {
     const steps = Math.round(seconds / FIXED_DT);
     for (let i = 0; i < steps; i++) {
-      pw.update(
-        FIXED_DT,
-        () => {
-          ball.height.applyForces(ball.body);
-          for (const m of magnets) m.applyForces([ball]);
-          for (const d of discs) d.applyForces([ball]);
-        },
-        () => {
-          const p = ball.body.getPosition();
-          const v = ball.body.getLinearVelocity();
-          ball.height.step(FIXED_DT, p.x, p.y, Math.hypot(v.x, v.y));
-        },
-      );
-      bank.update(FIXED_DT);
-      for (const k of kickers) k.update(FIXED_DT, t);
-      for (const s of subways) s.update(FIXED_DT);
-      for (const l of lifts) l.update(FIXED_DT);
-      for (const m of magnets) {
-        m.lit = logic.magnetLit?.(m.def.id) ?? false;
-      m.flingDir = logic.magnetFling?.(m.def.id) ?? null;
-        m.update(FIXED_DT, [ball]);
-      }
-      for (const d of discs) {
-        d.spin = logic.discSpin?.(d.def.id) ?? 0;
-        d.update(FIXED_DT);
-      }
-      for (const dv of diverters) dv.setBlade(logic.diverterBlade?.(dv.def.id) ?? dv.def.initial, [ball]);
-      spinner.update(FIXED_DT);
-      scoring.update(FIXED_DT);
-      logic.update(FIXED_DT);
-      for (const s of slings) s.update(FIXED_DT);
-      for (const b of bumpers) b.update(FIXED_DT);
+      rig.step();
       each?.();
     }
   }
 
   function placeBall(x: number, y: number, vx = 0, vy = 0): void {
-    for (const k of kickers) k.cancel();
-    for (const s of subways) s.cancel();
-    for (const l of lifts) l.cancel();
-    for (const m of magnets) m.cancel();
+    rig.cancelHolds();
     ball.height.reset();
     ball.body.setGravityScale(1);
     ball.body.setTransform(new Vec2(x, y), 0);
@@ -270,7 +119,7 @@ function buildRig(id: TableId) {
   }
 
   const wallR = parseTableSvg(svgText).walls[0].radius;
-  return { spec, g, t, bus, pw, ball, flippers, bumpers, slings, bank, spinner, kickers, subways, diverters, lifts, magnets, discs, scoring, logic, state, flags, run, placeBall, wallR };
+  return { ...rig, state, flags, run, placeBall, wallR };
 }
 
 // ═══════════════════════════ MOONDIAL ═══════════════════════════
@@ -3039,6 +2888,10 @@ for (const id of TABLE_ORDER) {
   if (which && which !== id) continue;
   for (const file of ["playfield", "backglass"]) {
     const url = new URL(`../design/tables/${id}/${file}.svg`, import.meta.url);
+    if (file === "backglass" && CATALOGUE[id].draft && !existsSync(url)) {
+      console.log(`note  ${id}: a draft, with no backglass yet`);
+      continue;
+    }
     const fault = svgFault(readFileSync(url, "utf8"));
     check(`${id}: ${file}.svg is well formed`, fault === "", fault);
   }

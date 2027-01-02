@@ -8,8 +8,9 @@
  *
  * Parts: states, full (main with every layer in), stings, effects, tour, reel
  * (every effect this table can make, one after another, with a list), mix,
- * stress (everything at once, both volumes at the top), or the name of
- * one state (default: all). Needs
+ * stress (everything at once, both volumes at the top), notes (a minute of
+ * shots playing the song's voices, then a tune played back; songs with voices
+ * only), or the name of one state (default: all). Needs
  * Playwright's Chromium (`npx playwright install chromium`, or point
  * CHROMIUM at a browser already installed).
  */
@@ -19,8 +20,9 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { createServer } from "vite";
 import { DEFAULTS, SFX_NAMES, type Palette, type SfxDef, type SfxName } from "../src/audio/sfx";
-import { MUSIC_STATES, STINGERS, type Song } from "../src/audio/notation";
+import { MUSIC_STATES, STINGERS, type NoteCall, type Song, type TuneNote } from "../src/audio/notation";
 import { TABLE_SPECS, type TableId } from "../src/table/specs";
+import { playedTune, randomPlay, scalePlay } from "./band-check";
 
 const RATE = 48000;
 const [table = "moondial", outDir = join(tmpdir(), "pinball-audio"), ...parts] = process.argv.slice(2);
@@ -41,12 +43,14 @@ const LOOP = Math.ceil(
 /** What to do and when; times in seconds. */
 interface Cue {
   at: number;
-  do: "state" | "sting" | "sfx" | "roll" | "intensity";
+  do: "state" | "sting" | "sfx" | "roll" | "intensity" | "note" | "perform";
   name?: string;
   x?: number;
   v?: number;
   id?: string;
   metal?: boolean;
+  note?: NoteCall;
+  tune?: TuneNote[];
 }
 
 // ── measuring ──────────────────────────────────────────────────────────────
@@ -256,7 +260,7 @@ async function play(page: Page, cues: Cue[], secs: number, volumes = [0.5, 0.25]
       engine.open(ctx);
       let state = "";
       let intensity = 0;
-      const logic = { musicState: () => state as never, intensity: () => intensity };
+      const logic = { musicState: () => state as never, intensity: () => intensity, awake: () => intensity > 0 };
       let [speed, metal] = [0, false];
       const queue = [...cues];
       let t = 0;
@@ -267,6 +271,8 @@ async function play(page: Page, cues: Cue[], secs: number, volumes = [0.5, 0.25]
           if (c.do === "state") state = c.name!;
           else if (c.do === "sting") (engine as unknown as { music: { sting(n: string, t: number): void } }).music.sting(c.name!, t);
           else if (c.do === "sfx") engine.sfx(c.name as never, { x: c.x, v: c.v, id: c.id });
+          else if (c.do === "note") engine.note(c.note!);
+          else if (c.do === "perform") engine.perform(c.tune!, c.name!);
           else if (c.do === "roll") [speed, metal] = [c.v ?? 0, c.metal ?? false];
           else intensity = c.v ?? 0;
         }
@@ -378,6 +384,7 @@ try {
     writeFileSync(join(outDir, `${table}-sfx.txt`), list.join("\n") + "\n");
   }
   if (wanted("mix")) await render("mix", playThrough(), 40, true);
+  if (wanted("notes") && song.voices) await render("notes", shots(song.voices), 90, true);
   if (wanted("stress")) {
     const cues: Cue[] = [{ at: 0, do: "state", name: "wizard" }, { at: 0, do: "roll", v: 3 }];
     const loud = ["bumper", "jackpot", "sling", "flipperHit", "superJackpot", "drain", "multiballStart", "tilt"];
@@ -428,6 +435,20 @@ function playThrough(): Cue[] {
   }
   for (let i = 0; i < 14; i++) cues.push(fx(15 + i * (0.06 + i * 0.006), "spinnerTick", 0.12));
   return cues.sort((a, b) => a.at - b.at);
+}
+
+/** A minute of shots that play notes: half of it at random, half up and down
+ * the scale. Then the next state begins, and a tune is played back over it. */
+function shots(voices: NonNullable<Song["voices"]>): Cue[] {
+  const hits = [...randomPlay(song, 30), ...scalePlay(song, 29).map((h) => ({ ...h, at: h.at + 30 }))];
+  const next = (["multiball", "wizard", "mode"] as const).find((s) => song.states[s]) ?? "main";
+  const best = Object.keys(voices).find((v) => voices[v].rests) ?? Object.keys(voices)[0];
+  return [
+    { at: 0, do: "state", name: "main" },
+    ...hits.map(({ at, ...note }): Cue => ({ at, do: "note", note })),
+    { at: 60, do: "perform", name: best, tune: playedTune(song) },
+    { at: 60, do: "state", name: next },
+  ];
 }
 
 /** Every effect the table can make, in the order of SFX_NAMES, each left room

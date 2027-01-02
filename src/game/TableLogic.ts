@@ -1,6 +1,7 @@
 import type { EventBus } from "../core/EventBus";
 import type { Scoring } from "./Scoring";
 import type { SfxName, SfxOpts } from "../audio/sfx";
+import type { NoteCall, TuneNote } from "../audio/notation";
 import type { DmdScene } from "../render/dmd/DmdScene";
 import type { DmdMode, SceneText } from "../render/dmd/book";
 
@@ -62,10 +63,56 @@ export interface TableLogicCtx {
    * provide a stand-in window so saver-gated geometry gets soak coverage.
    */
   saverActive?: () => boolean;
+  /** Balls in play, with those asked for and not yet served; parked ones do
+   * not count. The rules hear nothing when an extra ball drains, so a
+   * multiball ends by asking. Absent: one. */
+  liveBalls?: () => number;
+  /**
+   * Play a note on one of the song's `voices`: `degree` counts up the scale.
+   * It sounds on the next half beat (or what the voice's `grid` says), moved
+   * to a pitch that agrees with the music there, so any shot at any time is in
+   * tune; notes asked for in one frame sound together. Write the voice's name
+   * as a literal after `voice:`, or in an array whose name ends in _VOICES:
+   * songcheck reads both. The sims have none of these three, and a player may
+   * have no sound: rules must never wait for them.
+   */
+  note?: (n: NoteCall) => void;
+  /**
+   * Play a tune back in time over the music, from the next bar, again and
+   * again until the music's state changes. Asked for as a mode begins, it
+   * starts with that mode's music. Steps are sixteenths; at most eight bars.
+   * Asked for again while it plays, the notes change and it keeps its place;
+   * an empty tune stops it.
+   */
+  perform?: (tune: readonly TuneNote[], voice: string) => void;
+  /** Where the music is within the beat, 0 to 1. Undefined without music, so
+   * keep a clock of your own to fall back on. */
+  beat?: () => number | undefined;
+  /** Sixteenths into the tune `perform` is playing. Undefined when none is. */
+  tuneAt?: () => number | undefined;
 }
 
 /** What the music can be asked for during play (src/audio/notation.ts). */
 export type MusicState = "main" | "mode" | "multiball" | "wizard";
+
+/** What a part of the picture is doing (TableGeometry.parts). Anything left
+ * out is as the master draws it. */
+export interface PartState {
+  /** 0 to 1. */
+  alpha?: number;
+  /** Moved by this much (m). */
+  dx?: number;
+  dy?: number;
+  /** Turned about the middle of its box (rad, clockwise as the table is seen). */
+  angle?: number;
+  /** Shows only this fraction of the box, 0 to 1, from the bottom edge up; a
+   * negative one from the top edge down. */
+  level?: number;
+  /** The picture slid along inside its box (m), wrapping round at the edges.
+   * Measured along the box's own sides, so it turns with `angle`. */
+  scrollX?: number;
+  scrollY?: number;
+}
 
 export interface TableLogic {
   update(dt: number): void;
@@ -145,6 +192,33 @@ export interface TableLogic {
   /** A rotating disc's spin rate, signed rad/s (M12; default 0 = parked). */
   discSpin?(id: string): number;
   /**
+   * Which way is down: 1 as built (default), -1 reversed, 0 weightless, and
+   * anything between while it turns: the easing is the table's own. Back at 1
+   * after endBall and resetGame, and on the bus's `ballSpawn` too, because a
+   * ball the saver gives back does not end the ball. The engine serves under
+   * 1 whatever this says, and keeps to 1 until this agrees.
+   */
+  gravity?(): number;
+  /**
+   * The scenery set that should stand (TableGeometry.scenery), "" for the
+   * bare stage. Absent hook: the def's `initial` set stays.
+   */
+  scene?(): string;
+  /** A conveyor belt's surface speed, signed m/s (default 0 = parked). */
+  beltSpeed?(id: string): number;
+  /**
+   * Where a moving part of the picture is now, polled per frame by Game.
+   * Undefined = at rest, as drawn. Return the same object each time, changed
+   * in `update`, rather than a new one per frame. Art only: it must not change
+   * state, and the sims never ask.
+   */
+  part?(id: string): PartState | undefined;
+  /**
+   * How dark the table is, 0 to 1: everything dims but a pool of light round
+   * the ball, lit lamps and the flippers. The logic owns the fade.
+   */
+  darkness?(): number;
+  /**
    * The mood of the moment, polled per frame by Game for the music. Read it
    * from flags the rules already keep: no state, no side effects. Absent
    * hook = always "main".
@@ -152,6 +226,9 @@ export interface TableLogic {
   musicState?(): MusicState;
   /** Progress toward the wizard mode, 0 to 1: layers join the main tune. */
   intensity?(): number;
+  /** Has this part of the band joined in? Asked at every bar of main and of
+   * the wizard mode for the tracks that name a `part` (src/audio/notation.ts). */
+  awake?(part: string): boolean;
   /** Seconds left of a timed mode: the last five tick. 0 when untimed. */
   modeRemaining?(): number;
   /** Detunes the music, in cents (Small Hours' record deck). */

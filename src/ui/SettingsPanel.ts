@@ -1,7 +1,7 @@
 import { saveTuning, type Tuning } from "../tuning";
 import { TuningPanel } from "../debug/TuningPanel";
 import type { RenderMode, View3D } from "../render/Renderer";
-import { CATALOGUE, TABLE_ORDER, saveTableId, type TableId } from "../table/catalogue";
+import { CATALOGUE, OFFERED, saveTableId, type TableId } from "../table/catalogue";
 import type { TouchPref } from "./TouchControls";
 import { hapticsAvailable } from "./Haptics";
 import { motionAvailable } from "./MotionNudge";
@@ -176,7 +176,7 @@ export class SettingsPanel {
     const btn = document.createElement("button");
     btn.textContent = CATALOGUE[this.tableId].name;
     btn.onclick = () => {
-      const next = TABLE_ORDER[(TABLE_ORDER.indexOf(this.tableId) + 1) % TABLE_ORDER.length];
+      const next = OFFERED[(OFFERED.indexOf(this.tableId) + 1) % OFFERED.length];
       saveTableId(next);
       btn.textContent = `${CATALOGUE[next].name}…`;
       location.reload();

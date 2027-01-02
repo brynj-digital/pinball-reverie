@@ -1,4 +1,5 @@
-import type { Compiled, Harmony, MusicState, Note, Song, Stinger, Track } from "./notation";
+import { Band, type Call, type Hand, type Strike } from "./Band";
+import type { Compiled, Harmony, MusicState, Note, Song, Stinger, Track, TuneNote } from "./notation";
 import type { Sampler } from "./Sampler";
 import { planFor } from "./theory";
 
@@ -24,8 +25,14 @@ const VIBRATO_HZ = 5.7;
 /** Drum hits shorter than this share one gain per loudness and ring out. */
 const SHORT = 0.5;
 
-interface Playing {
+export interface Playing {
   src: AudioBufferSourceNode;
+  /** Its pitch, if it has one. */
+  n?: number;
+  /** Who plays it and what for, when it is the band and not the song. */
+  hand?: Hand;
+  call?: Call;
+  passing?: boolean;
   /** Its own gain, if it has one to fade. */
   gain?: GainNode;
   depth?: GainNode;
@@ -38,7 +45,7 @@ interface Playing {
 }
 
 /** One line of the music: where a section has got to. */
-interface Line {
+export interface Line {
   section: Compiled;
   /** Next step to play, and the index of its first note. */
   step: number;
@@ -57,6 +64,8 @@ export interface SequencerOut {
   /** Dips under jackpots; stingers go round it. */
   music: AudioNode;
   sting: AudioNode;
+  /** Something the band could not play: the song goes on without it. */
+  fault?: (what: string, e: unknown) => void;
 }
 
 /** What prepare.ts worked out for the song. */
@@ -69,6 +78,10 @@ export interface Score {
 export class Sequencer {
   /** The table's progress, 0 to 1: brings in the `from` tracks of main. */
   intensity = 0;
+  /** Which `part` tracks of main have joined in. */
+  awake?: (part: string) => boolean;
+  /** Those that had when this bar began. */
+  private joined = new Set<string>();
   state: MusicState | null = null;
   private pending: { state: MusicState | null; on: "beat" | "bar" } | null = null;
   private plan: string[] = [];
@@ -83,6 +96,10 @@ export class Sequencer {
   private resting = false;
   private musicChannels = new Map<string, GainNode>();
   private stingChannels = new Map<string, GainNode>();
+  /** Plays what the ball does (ctx.note, ctx.perform). */
+  private band: Band;
+  /** When the state now coming was asked for. */
+  private asked = 0;
   private echoIn?: GainNode;
   private echoL?: DelayNode;
   private echoR?: DelayNode;
@@ -99,6 +116,10 @@ export class Sequencer {
     private score: Score,
   ) {
     this.buildEffects();
+    const stage = { play: this.playNote.bind(this), letGo };
+    this.band = new Band(song, sampler.bank, stage, {
+      section: score.fill, step: 0, note: 0, time: 0, stepS: 0.1, swing: 0, level: 1, channels: this.musicChannels, voices: [],
+    });
   }
 
   /**
@@ -109,10 +130,13 @@ export class Sequencer {
    */
   setState(state: MusicState | null, now: number, on: "beat" | "bar" = "beat"): void {
     if (state === this.state) {
+      if (this.pending) this.band.awaits(false, now, this.main);
       this.pending = null;
       return;
     }
     if (this.pending?.state === state) return;
+    this.asked = now;
+    this.band.awaits(true, now, this.main);
     if (!this.main || this.leadEnd > now + SOON) {
       this.enter(state, Math.max(now + SOON, this.leadEnd), now + 0.02, false);
       return;
@@ -130,6 +154,7 @@ export class Sequencer {
     this.resting = false;
     this.pending = null;
     this.state = null;
+    this.band.stop(now, fade);
   }
 
   /** New game: main starts from the top again. */
@@ -162,6 +187,7 @@ export class Sequencer {
       voices: this.stinger?.voices ?? [],
     };
     this.restUntil = end;
+    this.band.hush(time, 0.07);
     if (own) {
       this.leadEnd = end;
       this.leave(time);
@@ -204,6 +230,32 @@ export class Sequencer {
     const s = this.stinger;
     if (s && s.step < s.section.steps) this.run(s, now, true);
     else if (s && now > this.restUntil) this.stinger = null;
+    this.band.settle(now, this.main, this.restUntil);
+  }
+
+  // ── the band: what the ball plays over the song (Band.ts) ──
+
+  /**
+   * A note for one of the song's voices, moved into time and in tune. `side`
+   * is -1 left to 1 right. Returns what to strike at once, if anything.
+   */
+  note(voice: string, degree: number, v: number, side: number, now: number): Strike {
+    if (this.main) this.pump(now); // lay the steps it may land on, a change of state included
+    return this.band.note(voice, degree, v, side, now, this.main, this.restUntil, this.harmonyAt(now));
+  }
+
+  /** Play a tune over the music until the state changes. */
+  perform(tune: readonly TuneNote[], voice: string, now: number): void {
+    this.band.perform(tune, voice, now, this.main, this.restUntil, !!this.pending);
+  }
+
+  /** Where the music is within the beat, 0 to 1, if there is any. */
+  beat(now: number): number | undefined {
+    return this.main ? this.band.beat(now) : undefined;
+  }
+
+  tuneAt(now: number): number | undefined {
+    return this.main ? this.band.tuneAt(now) : undefined;
   }
 
   private run(line: Line, now: number, sting: boolean): void {
@@ -215,6 +267,7 @@ export class Sequencer {
         line.time += line.stepS;
         if (!this.advance(line, sting)) return;
       }
+      if (!sting) this.band.skipped();
     }
     while (line.time < now + LOOKAHEAD) {
       if (!sting && this.pending && line.step % (this.pending.on === "bar" ? this.song.steps : this.song.beat) === 0) {
@@ -277,6 +330,7 @@ export class Sequencer {
     line.time -= (line.step - to) * line.stepS;
     this.moveTo(line, to);
     line.voices = line.voices.filter((v) => v.from < line.time - 0.001 || !letGo(v, line.time, 0));
+    this.band.takeBack(line.time);
   }
 
   /** Change state at `time`, letting go of the old music at `cut`. */
@@ -295,6 +349,7 @@ export class Sequencer {
       section: this.score.fill, step: 0, note: 0, time, stepS: 0.1, swing: 0,
       level: 1, channels: this.musicChannels, voices: old?.voices ?? [],
     };
+    this.band.enter(this.asked);
     this.startSection(line, at.step);
     this.main = line;
     if (landing && state !== "ready" && state !== "over" && state !== "attract") this.hitCrash(line, time);
@@ -303,6 +358,7 @@ export class Sequencer {
   /** Let go of the music, and note where main was. */
   private leave(cut: number): void {
     if (!this.main) return;
+    this.band.cut(cut);
     if (this.state === "main") this.resume = this.nextPhrase(this.main, cut);
     this.release(this.main, cut, 0.05);
   }
@@ -327,8 +383,10 @@ export class Sequencer {
     const { steps, beat, tracks } = this.song;
     // the last beat before a change on the bar: drums hand over to the fill
     const intoBar = step % steps;
+    if (!sting && intoBar === 0) this.callRoll();
     const filling = !sting && this.pending?.on === "bar" && intoBar >= steps - beat && this.state !== "ready";
     const time = line.time + (step % 2 === 1 ? line.swing * line.stepS : 0);
+    const tick = sting ? undefined : this.band.lay(line, time);
     if (filling) for (const n of this.score.fill.notes) if (n.at === intoBar) this.playNote(line, n, time);
     const silent = !sting && line.time < this.restUntil - 0.01;
     if (!sting && !silent && this.resting) {
@@ -339,13 +397,32 @@ export class Sequencer {
       const n = section.notes[i];
       if (tracks[n.track].drum ? filling : silent) continue;
       if (!sting && this.waits(n)) continue;
+      if (tick && this.band.rests(n.track, tick)) continue;
       this.playNote(line, n, time);
+    }
+    if (!tick || !this.song.voices) return;
+    try {
+      this.band.play(tick, line, silent);
+    } catch (e) {
+      this.band.stop(line.time, 0.05);
+      this.out.fault?.("notes", e);
+    }
+  }
+
+  /** See who has joined in, a bar at a time. */
+  private callRoll(): void {
+    this.joined.clear();
+    for (const t in this.song.tracks) {
+      const { part } = this.song.tracks[t];
+      if (part !== undefined && this.awake?.(part)) this.joined.add(part);
     }
   }
 
   /** Is this note's track still waiting for the table's progress? */
   private waits(n: Note): boolean {
-    return this.state === "main" && this.intensity < (this.song.tracks[n.track].from ?? 0);
+    const { from, part } = this.song.tracks[n.track];
+    if (this.state === "main" && this.intensity < (from ?? 0)) return true;
+    return part !== undefined && (this.state === "main" || this.state === "wizard") && !this.joined.has(part);
   }
 
   /** A stinger is over: pads and other held notes come back in mid-note. */
@@ -359,15 +436,14 @@ export class Sequencer {
     }
   }
 
-  private playNote(line: Line, note: Note, time: number): void {
-    const track = this.song.tracks[note.track];
+  private playNote(line: Line, note: Note, time: number, track = this.song.tracks[note.track]): Playing | undefined {
     const inst = this.sampler.bank[track.i];
-    if (line.voices.length > MAX_VOICES && note.v < 0.6) return;
+    if (line.voices.length > MAX_VOICES && note.v < 0.6) return undefined;
     // an arpeggio plays from the middle of its chord, so neither end stretches far
     const { arp, glide } = note;
     const from = arp ? note.n + arp[arp.length >> 1] : note.n;
     const voice = this.sampler.get(this.ctx, track.i, from);
-    if (!voice) return;
+    if (!voice) return undefined;
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = voice.buffer;
@@ -380,7 +456,7 @@ export class Sequencer {
       src.start(time);
       const to = time + length / voice.rate;
       line.voices.push({ src, level, drum: true, from: time, off: to, to });
-      return;
+      return undefined;
     }
 
     const ratio = (n: number) => voice.rate * 2 ** ((n - from) / 12);
@@ -440,7 +516,10 @@ export class Sequencer {
         src.stop(end);
       }
     }
-    line.voices.push({ src, gain, depth, level, drum: !!track.drum, from: time, off, to: end });
+    const playing: Playing = { src, gain, depth, level, drum: !!track.drum, from: time, off, to: end };
+    if (!track.drum) playing.n = glide ? glide[glide.length - 1][1] : note.n;
+    line.voices.push(playing);
+    return playing;
   }
 
   /** Let go of everything still sounding at `time`. */

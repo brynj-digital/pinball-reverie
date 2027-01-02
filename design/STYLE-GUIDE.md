@@ -190,7 +190,8 @@ per table: `anchor-flipper-left`, `anchor-flipper-right`, `anchor-spawn`; every 
 gets a numbered anchor (`anchor-bumper-1`) and every kicker one by id
 (`anchor-kicker-<id>`), while the plunger, drop targets and spinner are placed
 by the table's defs alone; placed M12 entities are anchor-checked
-too (`anchor-magnet-<id>` at the core, `anchor-disc-<id>` at the centre).
+too (`anchor-magnet-<id>` at the core, `anchor-disc-<id>` at the centre,
+`anchor-belt-<id>` likewise).
 
 M12 entity conventions (added 2026-07-15, built ahead of table 4 per the
 Night Mail brief §8):
@@ -306,6 +307,35 @@ sensors; entry and exit are geometry.
   the geometry the player touches most, so diverge there first. Eject hand
   is a per-table design choice (`KickerDef.eject` is already per-kicker).
 
+### Gravity, scenery and belts (2027-01-02, for tables 10 to 13)
+
+- **Far end** (gravity that reverses): `anchor-flipper-far-left` and
+  `anchor-flipper-far-right` place a second full pair turned over, and
+  `sensor-drain-far` is its drain. Each drain counts only while gravity pulls
+  towards it. Both ends need the §4 inlane guides, mirrored. The idle end is
+  sealed by a diverter blade whose `DiverterDef.keepClear` box covers
+  everything behind it, or the blade shuts balls in.
+- **`data-set="<name>"`** on a `collision-wall-*`, `collision-loop-*`,
+  `sensor-*` or a `height-profile-*` with a `data-surface` makes it part of a
+  scenery set, one of which stands at a time. A ramp's profiles and its rails
+  must all carry the same set. An element without it always stands; diverter
+  blades cannot carry it. Bumpers and slings say so in their defs (`set`).
+- A piece of scenery waits for a ball on its spot to move on, so keep pieces
+  away from where balls are cradled or held. A closed loop waits for its
+  inside to be empty too; a room drawn as open walls does not, so draw it as
+  a loop.
+- **`anchor-belt-<id>`** marks the centre of a belt: force only, no fixture.
+  Like a disc it is flush with the field and never drawn as raised.
+- The gap rule holds in every state: between what stands in each set, each
+  blade, and both ways up. A ledge that sheds the ball one way up is a pocket
+  the other way.
+- **`npm run gridcheck <table>`** drops a slow ball on every free spot in
+  every one of those states and prints where any come to rest. A new table
+  must pass it, on the usual 15 mm grid and on a 7 mm one
+  (`npm run gridcheck <table> 7`), since each finds narrow pockets the other
+  steps over. Where not every combination can happen, the table lists the
+  ones that can in its defs (`states`).
+
 ## 5. Type
 
 See [previews/typography.html](previews/typography.html).
@@ -380,6 +410,31 @@ See [previews/materials.html](previews/materials.html).
   (`art-rails`, `art-ramp-backs`, `art-vine-ties`, `art-vinebed`, `art-bed`)
   off its floor, because there they are solid. A new group painted for a solid
   part joins that list (`SOLID_IN_3D` in `Renderer3D.ts`).
+- **Moving parts (added 2027-01-02):** a top-level group `art-part-<id>`,
+  drawn in its place at rest and declared with its box (metres) in
+  `TableGeometry.parts`; the table fails to load if either half is missing.
+  The renderers take it out of the field, paint it once to a bitmap cropped
+  to that box, and blit it wherever `TableLogic.part(id)` says: moved, turned
+  about the middle of the box, faded, shown to a level, or scrolled. Groups,
+  transforms and `<defs>` inside it work as anywhere else. What to know when
+  painting one:
+  - It lies on the painted floor and **under** every lamp, bumper, sling,
+    target and ball, so sand may rise round a bumper. It covers the painted
+    rails and their shadows: keep inside them, or paint them again on top.
+  - `over: true` puts it over every ball; `over: "ramp"` treats it like
+    `art-rails-elevated`, over a ball on the field and under one riding.
+  - A picture that scrolls must match at opposite edges of its box. Draw a
+    sloping belt level and turn it with `angle`: it scrolls along itself.
+  - Box it tightly. Empty film is composited every frame like paint.
+  - Anything solid in 3D (the walls of a scenery set) goes in a nested group
+    `art-solid-<name>`, which the 3D renderer leaves out.
+- **Darkness (added 2027-01-02):** `TableLogic.darkness` lays `--ink` over the
+  finished table at 80 % for 1, except in a pool round the ball that is clear
+  to 50 mm and ends at 170 mm. Lit lamps and flashes are added on top at full
+  strength, the bats show through at about half brightness, and every other
+  ball in play has a light of its own, so a table stays playable in full
+  dark. Nothing painted glows by itself: a part that gives light needs a lamp
+  (`TableGeometry.lamps`) on it.
 - **Cast shadows (added 2027-01-01):** every wall and part throws a shadow
   down and to the right on the field. Walls use the `art-shadows` group
   (stacked translucent strokes, offset 5.5, 9 mm); raised ramps use
@@ -594,6 +649,30 @@ shared defaults in `src/audio/sfx.ts` and one palette a table in
   tempo and hand it back, so they set no bpm. `lost`, `bonus` and `start` end
   it and lead into another state, so they set one. Write music only for
   states and stingers the table's rules can reach; `songcheck` refuses the rest.
+- **Notes played by the ball.** A song may declare `voices`: an instrument, a
+  register (`low` to `high`, two octaves is a good size), level, pan and sends,
+  and if need be a `grid` in steps. The rules then call `ctx.note` with a step
+  of the scale and never with a pitch or a moment. The note lands on the next
+  half beat (between two of them while play is busy), on a strong beat as a tone
+  of the chord and elsewhere as one of its scale, and never a semitone from
+  anything sounding, in any octave. After a wait of more than a tenth of a
+  second a quiet strike of the same note answers the ball at once. Ten hits in
+  half a second become a run that is over within half a second of the last.
+- **Leave the voices room.** Put them above or below the song's own tune, level
+  with it or just under. Elements that play notes need effects without a pitch
+  of their own (the defaults for bumpers, slings, targets and rollovers have
+  one), or every hit is heard twice.
+- **A tune played back** (`ctx.perform`) belongs to the state it is asked for
+  with, is heard alone the first time round and with its octave after that. Name
+  the song's own tune in the voice's `rests`, so that only one is playing.
+  Regular rhythms and steps that move in one direction stay recognisable
+  through changes of chord; wide zigzags do not.
+- **Voices are checked by playing them.** `npm run songcheck` sends simulated
+  balls and tunes through every state for a minute each and fails on a note out
+  of time, off the chord on a strong beat, or rubbing for longer than it takes
+  to let go; only a tune may brush past such a tone, between beats. It finds a
+  voice in the rules by its literal name (`voice: "bells"`, `perform(tune,
+  "bells")`, or a list called `..._VOICES`). `npm run render-audio <table> <dir> notes` renders the same play.
 - **IP.** No melody, riff or sound taken or paraphrased from a game, film or
   recording, the classic pinball games above all; section 0 of each BRIEF says
   what its table must not resemble.

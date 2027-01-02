@@ -29,6 +29,9 @@ export default defineConfig(({ command, isPreview }) => ({
   build: { target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"] },
   plugins: [
     slimMasters,
+    // A build with the unfinished tables in it (VITE_DRAFTS=1) is for trying
+    // them out on a page of its own: nothing to install, nothing kept offline.
+    !process.env.VITE_DRAFTS &&
     // Installable PWA: manifest + Workbox service worker, both scoped under
     // the Pages base. `display: fullscreen` is the point — launched from the
     // home screen there is no browser chrome (iOS downgrades to standalone).

@@ -22,8 +22,11 @@ export interface TableEntry {
   tagline: string;
   /** localStorage key: each table keeps its own high-score list. */
   highScoreKey: string;
+  /** Still being built: only on offer where DRAFTS is on. */
+  draft?: boolean;
 }
 
+/** Every table there is. The scripts run them all; players get OFFERED. */
 export const TABLE_ORDER: TableId[] = [
   "moondial",
   "tidebreaker",
@@ -53,6 +56,13 @@ export const CATALOGUE: Record<TableId, TableEntry> = {
   thunderhead: entry("thunderhead", "THUNDERHEAD", "HOLDING STATION"),
 };
 
+/** Drafts are played on the dev server, or in a build made with VITE_DRAFTS=1
+ * (the env is missing in the Node scripts, which do not ask). */
+const DRAFTS = import.meta.env?.DEV || import.meta.env?.VITE_DRAFTS === "1";
+
+/** The tables a player can choose. */
+export const OFFERED: TableId[] = TABLE_ORDER.filter((id) => DRAFTS || !CATALOGUE[id].draft);
+
 const TABLE_KEY = "pinball-table-v1";
 
 /** Persisted outside Tuning, like the render mode: a machine choice, not feel. */
@@ -64,7 +74,7 @@ export function loadTableId(): TableId {
       saveTableId("smallhours");
       return "smallhours";
     }
-    if (raw && raw in CATALOGUE) return raw as TableId;
+    if (OFFERED.includes(raw as TableId)) return raw as TableId;
   } catch {
     // storage unavailable
   }

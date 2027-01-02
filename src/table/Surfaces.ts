@@ -34,6 +34,10 @@ export interface Surface {
   profiles: HeightProfile[];
   /** Footprint half-width around each profile polyline (m). */
   halfWidth: number;
+  /** Scenery set it belongs to, if any. */
+  set?: string;
+  /** Flown out just now: nothing can get onto it (the Scenery entity). */
+  absent?: boolean;
 }
 
 /** Group parsed profiles carrying data-surface into Surface records. */
@@ -42,6 +46,9 @@ export function buildSurfaces(profiles: HeightProfile[]): Surface[] {
   for (const p of profiles) {
     if (!p.surface) continue;
     const s = byName.get(p.surface) ?? { name: p.surface, profiles: [], halfWidth: p.surfaceHalfWidth ?? 0.026 };
+    if (s.profiles.length && s.set !== p.set)
+      throw new Error(`surface "${p.surface}" has profiles in different scenery sets`);
+    s.set = p.set;
     s.profiles.push(p);
     if (p.surfaceHalfWidth) s.halfWidth = p.surfaceHalfWidth;
     byName.set(p.surface, s);
@@ -224,6 +231,7 @@ export class HeightState {
     }
     // on the field: roll onto any surface whose local height meets the ball
     for (const s of this.surfaces) {
+      if (s.absent) continue;
       const h = surfaceHeightAt(s, x, y);
       if (h !== null && h <= this.z + this.attachTol) {
         this.setState(s, false, null, h);
@@ -237,6 +245,7 @@ export class HeightState {
   private bestBelow(x: number, y: number, zMax: number): { s: Surface | null; h: number } | null {
     let best: { s: Surface | null; h: number } = { s: null, h: 0 }; // the field
     for (const s of this.surfaces) {
+      if (s.absent) continue;
       const h = surfaceHeightAt(s, x, y);
       if (h !== null && h <= zMax && h > best.h) best = { s, h };
     }
@@ -288,6 +297,13 @@ export function contactApplies(
     return ballZ < (tag.zMax ?? FIELD_BAND_TOP) && ballTop > (tag.zMin ?? -0.005);
   }
   return ballZ < FIELD_BAND_TOP && ballTop > -0.005;
+}
+
+/** Can two balls touch? Only at about the same height: one on a ramp passes
+ * over one on the field, and a ball in a subway is under everything. */
+export function ballsMeet(a: HeightState, b: HeightState): boolean {
+  if (a.supportName === "subway" || b.supportName === "subway") return false;
+  return Math.abs(a.z - b.z) < 2 * BALL_RADIUS;
 }
 
 /** Does a sensor's optional height band admit a ball at `z`? */

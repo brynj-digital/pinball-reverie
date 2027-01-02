@@ -58,6 +58,45 @@ export interface Track {
   /** In `main` only: silent until the table's progress reaches this (0 to 1).
    * Give it something a player would notice, such as a second tune. */
   from?: number;
+  /** In `main` and `wizard`: silent until the rules say this part is awake
+   * (TableLogic.awake), and then from the next bar. For tracks that join in whatever order the player
+   * brings them in, where `from` has one order only. */
+  part?: string;
+}
+
+/**
+ * A voice that plays what the ball does: table logic calls `ctx.note` with a
+ * step of the scale, and the note lands on the next point of the voice's grid,
+ * moved to a pitch that agrees with the music there (src/audio/voices.ts).
+ */
+export interface Voice extends Pick<Track, "i" | "v" | "pan" | "echo" | "rev" | "ring"> {
+  /** Its register, an octave at least. Step 0 is the first tonic from `low`
+   * up; steps that leave the register come back in an octave away. */
+  low: string;
+  high: string;
+  /** Steps of the song between two points a note can land on (default half a
+   * beat). Busy play may use the points halfway between. */
+  grid?: number;
+  /** Tracks that rest while this voice performs a tune (ctx.perform). */
+  rests?: string[];
+}
+
+/** One note for a voice, from a table's rules. */
+export interface NoteCall {
+  /** A name from the song's `voices`. */
+  voice: string;
+  /** Steps up the scale: 0 the tonic, 7 the tonic above it. */
+  degree: number;
+  /** Where it happened, in metres across the table. */
+  x?: number;
+  /** How hard, 0 to 1. */
+  v?: number;
+}
+
+/** One note of a recorded tune: `step` in sixteenths from its beginning. */
+export interface TuneNote {
+  step: number;
+  degree: number;
 }
 
 export interface Section {
@@ -96,6 +135,8 @@ export interface Song {
   echo: { steps: number; feedback: number; tone: number };
   reverb: { secs: number; tone: number };
   tracks: Record<string, Track>;
+  /** What the player's shots play on, if the table has any (ctx.note). */
+  voices?: Record<string, Voice>;
   sections: Record<string, Section>;
   /** A state left out falls back: wizard, multiball, mode, then main. */
   states: Partial<Record<MusicState, StatePlan>> & { main: StatePlan };

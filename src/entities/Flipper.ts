@@ -10,13 +10,18 @@ import { FLIPPER, flipperVerts, type FlipperSide, type Pt } from "../table/geome
  *
  * Angle convention (y-down world): the left flipper body is created at its
  * rest angle, so joint angle 0 = rest and -sweep = fully up. Mirrored for the
- * right flipper (0 = rest, +sweep = up).
+ * right flipper (0 = rest, +sweep = up). A `far` flipper is the same bat
+ * turned over (the Sandglass): it rests pointing up the table and strokes
+ * down it, so every sign is the other way round. The bat's outline is
+ * symmetric about its own axis and needs no turning.
  */
 export class Flipper {
   readonly body: Body;
   readonly joint: RevoluteJoint;
   /** True once the up-stroke has reached the stop; motor switches to hold mode. */
   private holding = false;
+  /** Which way the stroke turns the joint. */
+  private readonly stroke: 1 | -1;
 
   constructor(
     world: World,
@@ -30,8 +35,10 @@ export class Flipper {
      * banded wall. Ground flippers omit it (always solid at ball height).
      */
     readonly zBand?: { min: number; max: number },
+    readonly far = false,
   ) {
-    const restAngle = side === "left" ? FLIPPER.restAngle : -FLIPPER.restAngle;
+    this.stroke = (side === "left") === far ? 1 : -1;
+    const restAngle = -this.stroke * FLIPPER.restAngle;
 
     this.body = world.createBody({
       type: "dynamic",
@@ -61,8 +68,8 @@ export class Flipper {
       new RevoluteJoint(
         {
           enableLimit: true,
-          lowerAngle: side === "left" ? -FLIPPER.sweep : 0,
-          upperAngle: side === "left" ? 0 : FLIPPER.sweep,
+          lowerAngle: Math.min(0, this.stroke * FLIPPER.sweep),
+          upperAngle: Math.max(0, this.stroke * FLIPPER.sweep),
           enableMotor: true,
           motorSpeed: 0,
           maxMotorTorque: tuning.flipperMaxTorque,
@@ -84,7 +91,7 @@ export class Flipper {
    * rather than being slapped away by the recovery slam.
    */
   update(pressed: boolean, t: Tuning): void {
-    const up = this.side === "left" ? -1 : 1;
+    const up = this.stroke;
     if (!pressed) {
       this.holding = false;
     } else if (Math.abs(this.joint.getJointAngle() - up * FLIPPER.sweep) < 0.03) {

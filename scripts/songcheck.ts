@@ -2,7 +2,9 @@
  * Checks every song and sound palette without a browser: bars add up, notes
  * are in the range of their instrument, every state has music, every effect
  * can sound, nothing is written that no game could reach, no sample clicks,
- * and the preparation stays small.
+ * and the preparation stays small. A song with voices for the player's shots
+ * is played by simulated balls, and has to stay in time and in tune
+ * (scripts/band-check.ts).
  * `npm run songcheck [table]` prints the musical report as well when a table
  * is named; scripts/render-audio.ts measures how it all sounds.
  */
@@ -10,11 +12,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { AudioEngine } from "../src/audio/AudioEngine";
 import { BANK, type InstrumentName } from "../src/audio/bank";
 import { compile, MUSIC_STATES, STINGERS, type Compiled, type Note, type Song } from "../src/audio/notation";
-import { prepare } from "../src/audio/prepare";
+import { prepare, type Product } from "../src/audio/prepare";
 import { DEFAULTS, SFX_NAMES, type Palette, type SfxDef } from "../src/audio/sfx";
 import type { Sample } from "../src/audio/synth";
 import { planFor } from "../src/audio/theory";
 import { TABLE_ORDER } from "../src/table/catalogue";
+import { checkBand, checkVoices } from "./band-check";
 
 const only = process.argv[2];
 let failures = 0;
@@ -28,6 +31,8 @@ const ids = TABLE_ORDER;
 for (const kind of ["music", "palettes"])
   for (const id of ids)
     if (!readdirSync(new URL(kind, dir)).includes(`${id}.ts`)) fail(id, `no src/audio/${kind}/${id}.ts`);
+
+const rulesOf = (id: string): string => readFileSync(new URL(`../src/game/${id}.ts`, import.meta.url), "utf8");
 
 function checkNotes(where: string, song: Song, c: Compiled): void {
   for (const n of c.notes) {
@@ -65,11 +70,13 @@ function checkSong(id: string, song: Song): number {
       fail(id, `stinger ${s} ${song.sections[key].bpm ? "plays over the music and takes its tempo: leave bpm out" : "leads into another state: give it a bpm"}`);
   }
   // music the rules never ask for is a download and a render for nothing
-  const logic = readFileSync(new URL(`../src/game/${id}.ts`, import.meta.url), "utf8");
+  const logic = rulesOf(id);
   const heard = new Set([...MUSIC_STATES.flatMap((s) => song.states[s]?.play ?? []), ...Object.values(song.stings)]);
   for (const name of Object.keys(song.sections)) if (!heard.has(name)) fail(id, `section ${name} is in no state and no stinger`);
   for (const s of ["mode", "multiball", "wizard"] as const)
     if (song.states[s] && !logic.includes(`"${s}"`)) fail(id, `has ${s} music, which src/game/${id}.ts never asks for`);
+  for (const [name, { part }] of Object.entries(song.tracks))
+    if (part && !(/\bawake\b/.test(logic) && logic.includes(`"${part}"`))) fail(id, `track ${name} waits for part ${part}, which its rules never wake`);
   if (song.stings.super && !logic.includes("superJackpot")) fail(id, "has a super jackpot phrase, which its rules never pay");
   for (const [track, text] of Object.entries(song.fill))
     if (!song.tracks[track]?.drum || text.replace(/\s/g, "").length !== song.beat) fail(id, `fill for ${track} is not one beat of drums`);
@@ -98,10 +105,12 @@ const MAX_MB = 20;
 
 function checkSamples(id: string, song: Song, palette: Palette): string {
   const samples = new Map<string, Sample>();
+  const made: Product[] = [];
   let t0 = performance.now();
   let ms = 0;
   for (const p of prepare(new AudioEngine().use({ song, palette }))) {
     ms += performance.now() - t0;
+    made.push(p);
     if (p.kind === "sample") samples.set(p.key, p.sample);
     t0 = performance.now();
   }
@@ -126,7 +135,10 @@ function checkSamples(id: string, song: Song, palette: Palette): string {
     }
   }
   if (bytes > MAX_MB * 1e6) fail(id, `samples take ${(bytes / 1e6).toFixed(1)} MB`);
-  return `${samples.size} samples, ${(bytes / 1e6).toFixed(1)} MB, ${ms.toFixed(0)} ms in the worker`;
+  const voices = checkVoices(song, palette, made, rulesOf(id));
+  for (const f of voices.faults.slice(0, 12)) fail(id, f);
+  if (voices.faults.length > 12) fail(id, `and ${voices.faults.length - 12} more like these`);
+  return `${samples.size} samples, ${(bytes / 1e6).toFixed(1)} MB, ${ms.toFixed(0)} ms in the worker${voices.report && `, ${voices.report}`}`;
 }
 
 // ── the musical report ─────────────────────────────────────────────────────
@@ -215,6 +227,14 @@ async function main(): Promise<void> {
       `${failures === before ? "ok  " : "FAIL"} ${id.padEnd(12)} "${song.title}": ${bars} bars of main music, ${Object.keys(palette).length} effects of its own, ${samples}`,
     );
     if (only && failures === before) report(song);
+  }
+  // the band's manners do not depend on the song, so one without voices will do
+  if (!only && !failures) {
+    const { default: song } = await import("../src/audio/music/moondial");
+    const { default: palette } = await import("../src/audio/palettes/moondial");
+    const faults = checkBand(song, palette, (s) => [...prepare(new AudioEngine().use({ song: s, palette }))]);
+    for (const f of faults) fail("moondial", f);
+    if (!faults.length) console.log("ok   notes played by the ball: between states, under stingers, tilted, flooded and with the music off");
   }
   if (failures) {
     console.log(`\n${failures} problem(s)`);

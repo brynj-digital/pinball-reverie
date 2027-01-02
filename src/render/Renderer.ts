@@ -3,7 +3,7 @@
  * Renderer2D can be swapped for Renderer3D without touching game logic.
  * Pure types — no planck, no DOM imports.
  */
-import type { FlipperSide } from "../table/geometry";
+import type { FlipperSide, PartDef } from "../table/geometry";
 import type { Camera } from "../core/Camera";
 
 export interface TableRenderData {
@@ -21,6 +21,8 @@ export interface TableRenderData {
   /** Fetches the backglass SVG text (drawn in the side panel under the DMD).
    * Called only once there is room to show it: phones never need it in play. */
   loadBackglass?: () => Promise<string>;
+  /** The moving parts to take out of that art (TableGeometry.parts). */
+  parts?: readonly PartDef[];
   /** Plunger assembly placement (per-table; drawn by the renderer). */
   plunger: { x: number; saddleY: number; tipRestY: number; pull: number; baseY: number };
   /** Per-table material tints (wall art colors live in the SVG). The
@@ -62,14 +64,36 @@ export interface FlipperSnapshot {
   z?: number;
 }
 
+/** A moving part's state with every default filled in (TableLogic.part). */
+export interface PartSnapshot {
+  id: string;
+  alpha: number;
+  dx: number;
+  dy: number;
+  angle: number;
+  level: number;
+  scrollX: number;
+  scrollY: number;
+}
+
+/** Scenery that comes and goes (src/entities/Scenery.ts). */
+export interface ScenerySnapshot {
+  /** By set name: 0 flown out, rising to 1 as it lands. */
+  presence: Readonly<Record<string, number>>;
+  /** What the ball cannot touch just now: the ids of walls as in
+   * ParsedTable.walls[].name, and the names of ramp surfaces. */
+  absent: ReadonlySet<string>;
+}
+
 export type DebugShape =
   | { type: "circle"; x: number; y: number; r: number; sensor: boolean; layer?: number }
   | { type: "poly"; pts: { x: number; y: number }[]; closed: boolean; sensor: boolean; layer?: number };
 
 export interface ElementsSnapshot {
-  /** flash: 1 → 0 after a hit. */
-  bumpers: { x: number; y: number; r: number; flash: number }[];
-  slings: { verts: { x: number; y: number }[]; flash: number }[];
+  /** flash: 1 → 0 after a hit. `set`: shown only as far as that scenery set
+   * is present (WorldSnapshot.scenery). */
+  bumpers: { x: number; y: number; r: number; flash: number; set?: string }[];
+  slings: { verts: { x: number; y: number }[]; flash: number; set?: string }[];
   targets: { x: number; y: number; hw: number; hh: number; up: boolean }[];
   /** lit: 1 → 0 after the ball rolls over. */
   rollovers: { x: number; y: number; lit: number }[];
@@ -85,12 +109,27 @@ export interface ElementsSnapshot {
   discs: { x: number; y: number; r: number; angle: number; spinning: boolean }[];
 }
 
+/** Scenery that comes and goes (src/entities/Scenery.ts). */
+export interface ScenerySnapshot {
+  /** By set name: 0 flown out, rising to 1 as it lands. */
+  presence: Readonly<Record<string, number>>;
+  /** What the ball cannot touch just now: the ids of walls as in
+   * ParsedTable.walls[].name, and the names of ramp surfaces. */
+  absent: ReadonlySet<string>;
+}
+
 export interface WorldSnapshot {
   ball: BallSnapshot;
   /** M12 multiball extras; empty outside multiball. */
   extraBalls: BallSnapshot[];
   flippers: FlipperSnapshot[];
   elements: ElementsSnapshot;
+  /** One per TableRenderData.parts, in that order; absent without any. */
+  parts?: readonly PartSnapshot[];
+  /** 0 to 1 (TableLogic.darkness); absent on a table that is never dark. */
+  darkness?: number;
+  /** Present only on a table with scenery sets. */
+  scenery?: ScenerySnapshot;
   score: number;
   /** Last scoring label + seconds since it happened (HUD flash; DMD in M4). */
   scoreLabel: string;

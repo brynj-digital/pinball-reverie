@@ -1,6 +1,6 @@
 import type { TableId } from "../table/catalogue";
 import type { AudioEngine, MusicSource, TableSound } from "./AudioEngine";
-import type { Song } from "./notation";
+import type { NoteCall, Song, TuneNote } from "./notation";
 import type { Product } from "./prepare";
 import Preparer from "./prepare.worker?worker";
 import type { Palette, SfxName, SfxOpts } from "./sfx";
@@ -63,6 +63,22 @@ export class Sound {
 
   sfx(name: SfxName, o?: SfxOpts): void {
     this.engine?.sfx(name, o);
+  }
+
+  note(n: NoteCall): void {
+    this.engine?.note(n);
+  }
+
+  perform(tune: readonly TuneNote[], voice: string): void {
+    this.engine?.perform(tune, voice);
+  }
+
+  beat(): number | undefined {
+    return this.engine?.beat();
+  }
+
+  tuneAt(): number | undefined {
+    return this.engine?.tuneAt();
   }
 
   update(phase: string, launched: boolean, tilted: boolean, paused: boolean, logic: MusicSource): void {
