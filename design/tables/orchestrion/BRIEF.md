@@ -1,10 +1,9 @@
 # The Orchestrion: Table 13 design brief (M20)
 
-**Status: DESIGNED, not built (2027-01-02).** Table id `orchestrion`. The
-geometry below was drawn to scale and played in the repository's own physics
-in a scratch rig before this was written. Numbers quoted as measured are
-measured on that rig; §8 says plainly what was not proven. It was then run again on
-the new engine's own classes. Nothing is painted
+**Status: GREY VERSION BUILT (2027-01-02), waiting for the player.** Table id
+`orchestrion`. The geometry was first drawn to scale and played in the repository's own
+physics in a scratch rig. Where the finished table disagreed, this page has been
+corrected, and §9 says what changed and why. Nothing is painted
 until the player has passed the grey version.
 
 **Premise:** the Winter Pavilion at Merrow Sands shut at the end of the
@@ -134,11 +133,11 @@ place; add a line for this table as was done for Glasshouse.
 | `collision-loop-shell` (z all, closed) | 12 | (0,1050), then arc centre (180,180) r 180 from 180 to 270 degrees in 10 steps, arc centre (395,180) r 180 from 270 to 360 degrees in 10 steps, (575,1050) |
 | `collision-wall-lane` (z all) | 12 | (520,1050), then arc centre (395,180) r 125 from 360 to 305 degrees in 7 steps, ending (466.7,77.6) |
 | `collision-wall-pipe-1` | 12 | (56,145) (56,510) |
-| `collision-wall-pipe-2` | 10 | (108,82) (108,116) (108,258) |
-| `collision-wall-pipe-3` | 10 | (163,86) (160,120) (160,240) |
-| `collision-wall-pipe-4` | 10 | (215,62) (212,96) (212,218) |
-| `collision-wall-pipe-5` | 10 | (267,72) (264,106) (264,196) |
-| `collision-wall-pipe-6` | 10 | (319,85) (316,119) (316,150) |
+| `collision-wall-pipe-2` | 10 | (105,92) (108,126) (108,258) |
+| `collision-wall-pipe-3` | 10 | (157,93) (160,127) (160,240) |
+| `collision-wall-pipe-4` | 10 | (221,64) (212,98) (212,218) |
+| `collision-wall-pipe-5` | 10 | (268,75) (264,109) (264,196) |
+| `collision-wall-pipe-6` | 10 | (316,93) (316,127) (316,150) |
 | `collision-wall-bellows-roof` | 12 | (56,300) (100,322) |
 | `collision-wall-case-roof` | 12 | (200,430) (200,362) (156,384) (200,362) (276,322) (414,385) (414,430) |
 | `collision-wall-case-rib-1` | 10 | (251,338) (251,420) |
@@ -150,8 +149,8 @@ place; add a line for this table as was done for Glasshouse.
 | `collision-wall-keybank-b` | 12 | (158,911.4) (216.2,938.4) |
 | `collision-wall-plunger-saddle` | 12 | (526,1000) (569,1000) |
 
-The pipe tops are not decoration. Their heights and the 3 mm lean were
-searched for until a stronger plunge reliably reaches a pipe further left.
+The pipe tops are not decoration. Their heights and their lean were
+searched for until a stronger plunge reaches a pipe further left.
 **Do not tidy them.**
 
 The case roof doubles back at (156,384) to make one eave over the bellows' right rib.
@@ -187,7 +186,7 @@ and drops it in. Measured: no rest place in either state.
 | Kettles (bumpers) | `1` (362,222) r 33; `2` (446,285) r 27; `3` (454,178) r 20 |
 | Bellows, left rib (sling `ribl`) | (62,314) (105,333) (62,505), kick (0.97, 0.24) |
 | Bellows, right rib (sling `ribr`) | (151,394) (194,374) (194,505), kick (-0.935, 0.355) |
-| Snare (sling `snare`) | (426,704) (426,798) (384,798), kick (-0.8, -0.6) |
+| Snare (sling `snare`) | (426,704) (426,798) (384,798), kick (-0.45, -0.89): flatter, it feeds the drain |
 | Bells (one drop bank, hw 4, hh 16) | `1` (468,436), `2` (475,473), `3` (482,510), `4` (489,547), `5` (496,584) |
 | Governor (spinner) | (121,392), halfW 29 |
 
@@ -233,6 +232,7 @@ their berths. Their door shuts.
 | `sensor-rollover-1` to `-5` (M, U, S, I, C) | x 67, 119, 171, 223, 275; y 130; 30 × 16 |
 | `sensor-lane-over1` to `-over6` (the glissando) | x 79, 131, 183, 235, 287, 339; y 14; 6 × 12 |
 | `sensor-ramp-entry` (up the loop) | 8,430,40,14 |
+| `sensor-lane-home` (a ball in the launch lane, for DA CAPO) | 526,240,43,10 |
 | `sensor-spinner` | 92,386,58,12 |
 | `sensor-lane-key1` to `-key8` | 6 × 10, centred on (30,821.5) (52,839) (74,850.5) (97,861) (121,872) (145,883) (169,894.5) (193,905.5) |
 
@@ -271,10 +271,11 @@ inlane feeds the right bat.
 beside a 39 mm inlane) behind the snare, when a late left bat shot is knocked
 about by the bells; and the whole left side when the wind is under 20.
 
-**Plunge** (sketch, 0.5 per cent steps of the spring): under 61 per cent it
-comes back; 61 to 66.5 kettles; 67 to 72 C; 74 to 82 I; 82.5 to 84 S; 84.5 to 86
-U; 86.5 to 91.5 down the loop; 92 to 94 U; 94.5 to 100 M, with a stray here and
-there. S is the narrow one.
+**Plunge** (the finished table, from rest on the saddle, 0.25 per cent steps of the
+spring): under 60 per cent it comes back; 60 to 66.5 kettles; 66.7 to 71 C; 71.5 to 72.3
+S; 72.5 to 81 I, with strays of U and S; 81 to 84 mostly U; 84.2 to 89 mostly down the
+loop; 89.2 to 91.5 U; 91.7 to 93.5 M; 94 to 100 down the loop. I is the wide one, S the
+narrow one, and full strength is never the answer.
 
 ## 3. Rules
 
@@ -320,15 +321,18 @@ the whole lesson, and the player gets it without being told.
 - Each pinning hit puts its degree in the next slot, pays 250 and adds 250
   bonus units. **From the fourth pin the barrel plays them back**, over the
   music, as the comb passes. Empty slots are silent, so the tune is heard to
-  grow.
-- **When all 16 are in, a new pin pushes the oldest out.** The tune stays the
-  player's to shape until he performs it.
+  grow. Only slot 16 is never silent: the machine puts its own home note there
+  until the player has one, so that a turn is always four bars long.
+- **Before the plunge and after the game** the tune is heard whole, filled up from
+  its own finished bars: that is when the player has time to listen.
+- **When all 16 are in, a new pin takes the place of the oldest.** The tune stays
+  the player's to shape until it is performed.
 - **The last stop drawn is the voice it is played in:** bay 1 pipes, bay 2
   reeds, bay 3 bells. Before any stop: `box`.
 - Pins, voice and sections last the whole game.
 
 **The arranger.** What is played is `arrange(pins)`, a pure function (no clock,
-no random numbers), in `src/game/orchestrion.ts` or beside it. In order, per
+no random numbers), in `src/game/arrange.ts`. In order, per
 slot, counting in steps of the five note scale:
 
 1. A leap of more than four steps moves by an octave towards the note before
@@ -343,7 +347,7 @@ slot, counting in steps of the five note scale:
 Tried on 20,000 random barrels: no leap wider than an octave, no note three
 times running except on the final tonic, always ends at home, and it changes
 0.7 of the player's 16 notes on average. **It never throws a note away.** The
-working prototype and its check are kept with the sketch (§8).
+check is in `scripts/suites/orchestrion.ts`.
 
 THE PERFORMANCE plays it as eight bars: the four with slot 16 left on the 5th,
 then the four again ending at home.
@@ -431,7 +435,8 @@ ball. It ends on the timer; spare balls play on for nothing extra.
 lost the beat. Four beats are counted in, then tap either flipper on the next
 eight. Judged against `ctx.beat()` if there is one, else against the mode's own
 clock at the same tempo, within 0.17 s. Each good beat 3,000. Six of eight
-fills the wind to 100. All eight: 25,000 more.
+fills the wind to 100. All eight: 25,000 more. It is left out of `modeRemaining`, whose
+ticking last seconds would fight the beat.
 
 **DA CAPO.** A loop that goes all the way round and comes down in the launch
 lane pays 10,000 and the lit pipe skill shot is live again. About once in 90 s
@@ -452,8 +457,8 @@ barrel, two RECITALS and one TUTTI played. Lights the console white.
 
 ### 3.7 Skill shot: THE FIRST NOTE
 
-One of the five pipes is lit at the start of each ball. **The flippers move the
-lamp while the ball waits and while it flies;** the plunger has to match it.
+One of the five pipes is lit at the start of each ball, the widest (I) first in a game.
+**The flippers move the lamp while the ball waits and while it flies;** the plunger has to match it.
 First pipe entered is the lit one: 15,000, and the note is pinned and played
 loud. Any other first hit ends it. Once per ball, plus once for each DA CAPO.
 
@@ -479,7 +484,7 @@ Block for `design/tables/orchestrion/rules.json`.
 {
   "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100, "target": 500, "bankComplete": 5000, "orbit": 2500 },
   "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
-  "notes": { "pipes": [0, 1, 2, 4, 5], "bells": [7, 8, 9, 11, 12], "stops": [0, 2, 4], "kettles": [0, 4, 7], "crown": [0, 1, 2, 4, 5, 7] },
+  "notes": { "pipes": [0, 1, 2, 4, 5], "bells": [7, 8, 9, 11, 12], "stops": [0, 2, 4], "kettles": [0, 4, 7], "crown": [0, 1, 2, 4, 5, 7], "stopChords": [[0, 2, 4], [2, 4, 7], [4, 7, 9]], "ribs": [0, 4], "governor": [4, 7] },
   "barrel": { "pins": 16, "playFrom": 4, "points": 250, "bonusUnit": 250, "slots": [0, 4, 6, 8, 16, 22, 24, 28, 32, 36, 38, 40, 48, 50, 52, 56], "turnS": 8.889 },
   "wind": { "start": 70, "leakPerS": 3, "kick": 8, "console": 20, "forteOn": 60, "forteOff": 50, "sprungAt": 20, "relatchAt": 30, "sagCents": 35 },
   "keys": { "points": 25, "bonusUnit": 10, "run": 500, "runGapS": 1.2, "soundGapS": 0.1 },
@@ -500,29 +505,27 @@ Block for `design/tables/orchestrion/rules.json`.
 loop. All points go through `Scoring.award`. `loop.windowS` is the longest gap
 between two crown sensors.
 
-**How hard is it?** Simulated three ball games with these rules on the
-sketch, one ball only, no video mode. The first player has good timing, aims at nothing and
-hardly ever loses a ball (60 games). The other two decide once each time the ball comes to
-a bat, and are too late one time in twenty (100 games) or one in seven (200 games):
+**How hard is it?** Simulated three ball games on the finished table with its real
+rules, one ball only, nobody tapping in KEEP TIME. All three players aim at nothing. They
+decide once each time the ball comes to a bat, and are never too late (40 games), too late
+one time in twenty (100 games), or one in seven (200 games):
 
 | | never late | late 1 in 20 | late 1 in 7 |
 |---|---|---|---|
-| length of a game, median | 313 s | 133 s | 71 s |
-| score, median | 760,000 | 240,000 | 84,000 |
-| first section awake, median | 30 s | 30 s | 30 s |
-| RECITAL reached | 93% of games | 75% | 38% |
-| barrel full | 97% | 80% | 35% |
-| TUTTI reached | 75% | 48% | 13% |
-| all five awake | 85% | 21% | 3% |
-| THE PERFORMANCE reached | 32% | 3% | 0 |
+| length of a game, median | 358 s | 146 s | 83 s |
+| score, median | 1,300,000 | 343,000 | 154,000 |
+| first section awake, median | 20 s | 24 s | 27 s |
+| RECITAL reached | 100% of games | 77% | 55% |
+| barrel full | 98% | 79% | 49% |
+| TUTTI reached | 95% | 74% | 45% |
+| all five awake | 60% | 15% | 2% |
+| THE PERFORMANCE reached | 43% | 5% | 0 |
 | THE LAST CHORD | 15% | 1% | 0 |
 
-The scores leave out the multiplier, which `Scoring.award` applies to every
-award and not only to the bonus, so real ones will run higher. With the first
-version of the rules (a full barrel for the RECITAL, 3 stops, 8 runs, one RECITAL before
-the wizard) the first player reached THE PERFORMANCE in 48 per cent of games and the
-last one hardly ever heard a RECITAL. Levers, if real play disagrees: `minPins` for the beginner,
-`recitals` for the expert, `stops` for TUTTI.
+The same beginner (late 1 in 7) lasts 92 to 100 s on Moondial, The Night Mail and
+Thunderhead, and scores 167,000 to 201,000 there. Levers, if real play disagrees: `minPins` for the beginner,
+`recitals` for the expert, `stops` for TUTTI. PIPES is the section these players wake least
+(11, 25 and 63 per cent), because none of them steers the letters with the flippers.
 
 ### 3.10 With no sound, and with one ball
 
@@ -536,7 +539,7 @@ Everything heard is also seen. This table is the one that most needs it.
 | A section joining | its figure moves, from then on, in time | its name and its figure's scene |
 | Wind | the bellows part rises and falls; a water column beside it, with marks at 20 and 60 | a bar on the status line |
 | Flat and sagging | the figures droop, the column blinks red | OUT OF BREATH |
-| Which pin THE RECITAL wants | the shot's lamp, and a 6 s ring draining round it | the pin, large, with the name of its shot |
+| Which pin THE RECITAL wants | the shot's lamp (and, when painted, a 6 s ring draining round it) | the name of its shot (and, in the book, the pin, large) |
 | The beat in KEEP TIME | the barrel's comb lamp and both inlane lamps blink on the beat | the baton falls on a line |
 | The last chord | every lamp and every figure | the bow |
 
@@ -587,10 +590,11 @@ starting sizes.
 
 | id | box x, y, w, h (mm) | moved by |
 |---|---|---|
-| `barrel` | 130,560,250,150 | `scrollY`, one turn in 8.889 s |
-| `pin-1` to `pin-16` | 8 × 8 each, x = 148 + 18 × degree | `dy` and `alpha` round the barrel; flare as it passes the comb at y 635 |
+| `barrel` | 130,560,250,150 | `scrollY`: a flat strip, 4.6875 mm a sixteenth, so two bars show at a time |
+| `pin-1` to `pin-16` | 10 × 10 each, x = 148 + 18 × degree | `dy` along the strip, seen for 15 sixteenths either side of the comb at y 635; flares as it passes |
 | `bellows` | 62,314,132,191 | `level` by wind |
-| `column` | 200,436,10,110 | `level` by wind |
+| `column` | 200,443,12,110 | `level` by wind; marks at 20 and 60 |
+| `loosekey` | 100,856,74,58 | keys 5 and 6: gone when the key is sprung, so that the hole is seen |
 | `swell-1`, `-2`, `-3` | 206, 256, 306; y 340; 40 × 90 | louvres, `alpha` between shut and open |
 | `player-pipes` | 112,262,46,46 | rocks ±6 degrees on the beat when awake |
 | `player-bells` | 424,360,40,46 | same |
@@ -654,36 +658,37 @@ what THE PERFORMANCE still needs. Attract tips: `LEFT IS LOW. RIGHT IS HIGH.`,
 
 **Song: "Merrow Sands".** Original. E flat major, 108 BPM, 4/4, `steps` 16,
 `beat` 4, no swing. No song in the lineup is in this key. Warm, upright, a
-little pompous, dance band tune for people in coats. Chords are E flat, C
-minor, A flat and B flat, with fourths and sixths in place of leading notes
-(`Ebadd9`, `Cm7`, `Ab6`, `Bbsus4`), because over those all five of the
-player's pitches are at home and the barrel never has to be corrected.
+little pompous, dance band tune for people in coats. **Every chord holds all five of the
+player's pitches** (`Eb69`, `Cm11`, `Abmaj13`, `Bb13sus`, `Eb69/G`, `F11`, and once `Db69`), so the
+barrel never has to be corrected; only the bass travels. Nothing held may be a D, and A flat
+belongs to the bass: both rub against the tune.
 
 **The song leaves a hole where the tune goes.** Nothing in `main` plays a
-melody between B flat 3 and E flat 6. The written music is bass, pulse and
+melody between E flat 4 and E flat 6. The written music is bass, pulse and
 answering figures in the gaps of the barrel's rhythm (the long note that ends
-each bar). Give the four tracks that would crowd it `rests` under each voice.
+each bar). The one exception is the machine's own old tune (`old`, on the musical box), which never
+finds its last note and rests as soon as the barrel has something to play.
 
 | state | music |
 |---|---|
-| attract | 8 bars, almost nothing: wind in the trunk, a clock in the hall, the written tune of four bars on `box`, unfinished, always stopping before the last note |
-| ready | pulse and bass alone, soft, waiting |
-| main | 16 bars. Always: `upright` or `pizzBass`, soft brushes. Then the five section tracks, each joining when its figure wakes |
+| attract | 8 bars, once: wind in the trunk, a clock in the hall, the old tune, unfinished |
+| ready | 4 bars, pulse and bass alone, soft, waiting |
+| main | 64 bars, eight sections of eight. Always: bass, pizzicato, harp, soft brushes. Then the five section tracks, each joining when its figure wakes |
 | mode (THE RECITAL, KEEP TIME) | 8 bars, thinner than main, a clear beat, room for the tune on top |
-| multiball (TUTTI) | 8 bars, everyone, bass drum on every beat, harmony moving twice as fast |
-| wizard | 20 bars: four of near silence under the solo, then 16 of full orchestra (36 s). Loops from the fifth bar |
-| over | the last chord, then four quiet bars that carry the player's tune |
-| initials | the ready music with `box` |
+| multiball (TUTTI) | 16 bars, everyone, bass drum on every beat, harmony moving twice as fast |
+| wizard | 20 bars: four of near silence under the solo, then 16 of full orchestra. Loops from the fifth bar |
+| over | 8 quiet bars that carry the player's tune |
+| initials | the ready music with the musical box |
 
 Stingers `start`, `lost` (a slide down, then one polite drum stroke), `saved`
 (the pedal: a low pipe and a swell), `jackpot`, `super`, `bonus` as on every
 table.
 
-**Section tracks**: PIPES a held counter line on `pipe`; BELLS off beat thirds
+**Section tracks**: PIPES a held counter line on `alphorn`; BELLS off beat thirds
 on `bell`; DRUMS timpani and snare replace the brushes; KEYS a running inner
 part on the new wooden bars; REEDS a pumping chord on the beat.
 
-**Voices** (`voices`): `pipes` (`pipe`, Eb4 to Eb6, grid 2), `bells` (`bell`,
+**Voices** (`voices`): `pipes` (`flute`, Eb4 to Eb6, grid 2; the bank's `pipe` is a struck iron one), `bells` (`bell`,
 Eb4 to Eb6, grid 2), `reeds` (`reedBox`, Eb3 to Eb5, grid 2), `keys`
 (`woodBar`, Eb4 to Eb6, grid 1, so that a run keeps up with the ball; see
 §3.1), `drums` (`timpani`, Eb2 to Eb3, grid 2), `box`
@@ -706,7 +711,7 @@ their best), `baton` (two taps).
 
 **Getters.** `musicState`: wizard for THE PERFORMANCE, multiball for TUTTI,
 mode for THE RECITAL and KEEP TIME, else main. `intensity`: awake / 5.
-`modeRemaining` for the four timed modes. `musicBend`: 0 to -35 cents while OUT
+`modeRemaining` for the timed modes but KEEP TIME. `musicBend`: 0 to -35 cents while OUT
 OF BREATH, eased in the update and only read by the getter. Notes must bend with
 it. **Playing the barrel:** see §7.
 
@@ -809,9 +814,10 @@ the wind, the key, the shutters, the trunk and the pedal as in §3:
 
 **Not proven**
 
-- Real parking (`lockBall` in a cell, its door shut) was not simulated, nor the video mode.
+- Parking with real balls, and the video mode, were tried by hand in the browser and not in
+  long random play: the simulations have one ball and no `lockBall`.
 - **Nobody has heard it.** That notes, barrel and song add up to music is
-  argued and checked by rule, not by ear.
+  checked by rule and by measurement (§9), not by ear.
 - Difficulty figures come from simulated players. See the table in §3.9.
 
 **Watch**
@@ -819,7 +825,8 @@ the wind, the key, the shutters, the trunk and the pedal as in §3:
 - The snare is hit about 200 times in 600 s by the simulated player, whose late
   left bat shots all go there. Lowering its top from
   y 704 to 716 was tried and made no clear difference (62.5 drains for 64.3, 40 runs each), so
-  it stays. The next lever is the eject of stop bay 3, which drops straight on the right bat.
+  it stays. Turning its kick up the table did (§9), and it is still the most common way to lose
+  a ball. The next lever is the eject of stop bay 3, which drops straight on the right bat.
 - PIPES letters: S is the narrow plunge and pipe 1 is rarely reached from
   below. The flippers' lane shift is what makes the set fair; check it.
 - The pedal's path is a fixed shot that passes very close to the bells. Half a
@@ -841,11 +848,56 @@ the wind, the key, the shutters, the trunk and the pedal as in §3:
 Never cut: pitch by place, the barrel playing back what was hit, sections
 audibly joining, the solo before THE PERFORMANCE.
 
-**The sketch** is in the session's scratch folder,
-`new4/orchestrion/`: `layout.ts` (the one source of the numbers above),
-`build.ts` (writes them in the SVG contract; `collision.svg` is its output),
-`draw.ts` and `shot.mjs` (`sketch.svg`, `sketch.png`; `sketch-fan.png` has the
-shots drawn in), `gaps.ts`, `grid.ts`, `soak.ts`, `fan.ts`, `plungefine.ts`,
-`ejects.ts`, `games.ts` (the rules above, for the difficulty table) and
-`arrange.ts` (the arranger and its check). That folder does not outlive the
-session; this page does.
+**The sketch** was in a scratch folder that does not outlive the session; this page does.
+
+## 9. Build record
+
+Grey version, 2027-01-02. What differs from the design, and why.
+
+**Shape**
+
+- *Pipe tops.* The sketch let the ball go in the air and the game starts it from rest on
+  the saddle. From there the old tops left S one strength in two hundred and mixed M with U.
+  Tops 2 to 6 were searched again on the finished table: every pipe now has its strength, and the
+  best plunge for M is 92 to 93 per cent, not all of it. Measured in §2.8. S is still narrow,
+  and there are strays; the flippers moving the lamp are what makes it fair.
+- *Snare.* The kick was (-0.8, -0.6), 37 degrees above level, and fed the gap between the
+  bats. At 63 degrees the beginner's median game goes from 80 to 83 s and his score from 101,000
+  to 156,000, and a quarter fewer balls are lost after the snare (134 and 100 in 120 games).
+  50 and 76 degrees are close behind.
+- *`sensor-lane-home`.* DA CAPO needs to know that the ball is in the lane; nothing else there
+  could tell.
+- *Keys 5 and 6* are a moving part. With the key sprung the painted keys still lay over the
+  hole, and the trap could not be seen.
+
+**Rules**
+
+- *A turn is always four bars.* A tune of five notes would otherwise be a one bar loop, and
+  the music repeats the smallest span that holds the last note. The machine's own home note
+  in slot 16 stretches it.
+- *The ring.* The seventeenth pin takes slot 1 where it stands. Shifting all of them, as
+  first written, moved every note to another beat.
+- *Whole in the lane, as it stands in play.* A tune does not outlive a change of music, and a
+  launch is one, so each serve is a chance to hear it filled up, and so is the end of the game.
+- *KEEP TIME* counts in on the music's next beat. Its seconds are not ticked.
+- *The first pipe* of a game is I, the widest.
+- *`rules.json`* has three more keys under `notes`: `stopChords`, `ribs`, `governor`.
+
+**Sound**, rendered through the real engine and measured
+
+- Main is -23.3 LUFS with nobody awake and -20.5 with all five; with a player's notes and tune
+  it comes to -21.0 at the start of a game and -19.3 later. Mode -24.2, multiball -20.4,
+  wizard -22.2, ready -26.3, over -28.4. No peak above -2.0 dB in the stress test.
+- In a minute of simulated play the barrel's tune is as loud as the band early in a game
+  (-23.9 to -23.6) and 3 dB under it later, and the notes of the hits are 3 to 6 dB under it. Every one of the 236 notes is in the chord's
+  scale and within 32 ms of a sixteenth, in all four states. 8,576 notes of 32 barrel tunes came
+  out exactly as written, at the step they were written for.
+
+**Checks** on the finished table: nothing trapped in `gridcheck` at 15 mm (25,764 balls) and
+7 mm (115,400), in 16 states. 60 soaks of 600 s: none stuck, none out of bounds, 64.0 drains a run
+(55 to 71). That is above the lineup's 43 to 60 and as the sketch had it: the key bank feeds
+a bat that random play does not hold ready. For players who do, see §3.9. `crowd`: 10 runs with
+3 balls and 4 with 5, no jam.
+
+**Left for the art step:** backglass, scene book, sprite sheet, the 6 s ring of THE RECITAL, the
+strip on the display, the gull on the case, the mauve and lacquer tokens.

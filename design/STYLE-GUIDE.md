@@ -142,7 +142,9 @@ translucent bed ribbon riding each layer-1 height profile.
   the extra 200 mm below the lineup's usual floor. The invariant is the
   1 unit = 1 mm scale. The 0..520 / 520..575 playfield/lane split and the
   x = 260 centring below hold for every table except Glasshouse (table 7):
-  `660 × 1050`, left-hand lane at 0..55, flippers centred on x = 357.5.)*
+  `660 × 1050`, left-hand lane at 0..55, flippers centred on x = 357.5;
+  and The Orchestrion (table 13), whose key bank needs the room: same
+  envelope, flippers and drain centred on x = 302.)*
 - **The launch lane lives outside the playfield** (Pinball Fantasies
   convention): the playfield proper is `0..520`; the plunger lane occupies
   `520..575` and meets the playfield only through the orbit at the top.
@@ -297,7 +299,9 @@ sensors; entry and exit are geometry.
   through fast, and the qualifying threshold lives in the table's rules
   (`skill.maxSpeed`, 0.75 m/s on all nine tables; probe per table). One skill sensor
   per table, named for its fiction (`firstlight`, `sounding`, `signal`, …).
-  Pure SVG + rules — every table should carry one.
+  Pure SVG + rules — every table should carry one. *(The Orchestrion, table
+  13, has a lit pipe instead: strength picks the pipe, the flippers move the
+  lamp, and the rollovers judge it, with no sensor in the lane.)*
 - **No copy-paste kit.** New tables must NOT inherit another table's sling
   vertex set, scoop position, scoop eject hand, or spinner placement
   verbatim unless their brief argues the reuse (the proven outlane-throat
