@@ -301,7 +301,7 @@ sensors; entry and exit are geometry.
   then rolls back to the plunger, and the ball saver counts anew from each
   launch until the ball has come down the field. One skill sensor
   per table, named for its fiction (`firstlight`, `sounding`, `signal`, …).
-  Pure SVG + rules — every table should carry one. *(The Orchestrion, table
+  Pure SVG + rules: every table should carry one. *(The Orchestrion, table
   13, has a lit pipe instead: strength picks the pipe, the flippers move the
   lamp, and the rollovers judge it, with no sensor in the lane.)*
 - **No copy-paste kit.** New tables must NOT inherit another table's sling

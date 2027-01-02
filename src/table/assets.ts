@@ -12,7 +12,7 @@
  * scenes in code and its SVG sprite sheet (`loadDmdBook`), baked to dots once
  * (plan §5c) and never drawn as live SVG on the grid.
  */
-import type { TableId } from "./catalogue";
+import { CATALOGUE, type TableId } from "./catalogue";
 import type { TableSpec } from "./specs";
 import type { SceneBook } from "../render/dmd/book";
 import type { BookLoad } from "../render/dmd/SceneLibrary";
@@ -52,7 +52,12 @@ const BACKGLASSES = import.meta.glob<string>("../../design/tables/*/backglass.sv
   import: "default",
 });
 
-/** Fetch one table's backglass master (its own chunk, kept once loaded). */
+const BARE_GLASS = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360" width="300" height="360"/>';
+
+/** Fetch one table's backglass master (its own chunk, kept once loaded). A
+ * draft whose backglass is still to be painted shows bare glass. */
 export function loadBackglass(id: TableId): Promise<string> {
-  return fetched(BACKGLASSES, `../../design/tables/${id}/backglass.svg`);
+  const path = `../../design/tables/${id}/backglass.svg`;
+  if (CATALOGUE[id].draft && !BACKGLASSES[path]) return Promise.resolve(BARE_GLASS);
+  return fetched(BACKGLASSES, path);
 }

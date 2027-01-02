@@ -26,7 +26,8 @@ built, its `BRIEF.md` is the truth about it and this file is history.
 
 New tables stay out of the live table chooser until step 5 is done. They are
 listed in `CATALOGUE` with `draft: true`; drafts are offered only by a build
-made with `VITE_DRAFTS=1` or by the dev server.
+made with `VITE_DRAFTS=1` or by the dev server. `VITE_DRAFTS=only` leaves the finished
+tables out, for the copy the player tries at the gate.
 
 ## Engine contract
 

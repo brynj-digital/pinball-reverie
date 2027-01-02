@@ -68,12 +68,13 @@ export const CATALOGUE: Record<TableId, TableEntry> = {
   orchestrion: { ...entry("orchestrion", "THE ORCHESTRION", "IT NEEDS A TUNE. YOURS WILL DO."), draft: true },
 };
 
-/** Drafts are played on the dev server, or in a build made with VITE_DRAFTS=1
- * (the env is missing in the Node scripts, which do not ask). */
-const DRAFTS = import.meta.env?.DEV || import.meta.env?.VITE_DRAFTS === "1";
+/** Drafts are played on the dev server, or in a build made with VITE_DRAFTS=1;
+ * VITE_DRAFTS=only offers nothing else, to have them tried (the env is missing
+ * in the Node scripts, which do not ask). */
+const DRAFTS = import.meta.env?.VITE_DRAFTS ?? (import.meta.env?.DEV ? "1" : undefined);
 
-/** The tables a player can choose. */
-export const OFFERED: TableId[] = TABLE_ORDER.filter((id) => DRAFTS || !CATALOGUE[id].draft);
+/** The tables a player can choose, the first one to begin with. */
+export const OFFERED: TableId[] = TABLE_ORDER.filter((id) => (CATALOGUE[id].draft ? DRAFTS : DRAFTS !== "only"));
 
 const TABLE_KEY = "pinball-table-v1";
 
@@ -90,7 +91,7 @@ export function loadTableId(): TableId {
   } catch {
     // storage unavailable
   }
-  return "moondial";
+  return OFFERED[0];
 }
 
 export function saveTableId(id: TableId): void {
