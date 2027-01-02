@@ -179,6 +179,7 @@ between y 510 and 930.
 | `sensor-ramp-entry` | 512.5, 440, 60, 16 | far side wing |
 | `sensor-ramp-exit` | 61, 226, 52, 60 | desk side wing |
 | `sensor-spinner` | 61, 246, 52, 14 | the wind machine, bar at (89,252), `halfW` 30, `tilt` -0.885 |
+| `sensor-lane-over` | 308, 8, 14, 54 | the top of the crossover |
 | `sensor-lane-stagedoor` | 6, 560, 43, 30 | opens the stage door |
 | `sensor-skill-signin` | 6, 440, 43, 60 | skill shot |
 
@@ -229,7 +230,8 @@ bumper at (283,400), r 20, `set: "bare"`.
   solid capsule. Drawn as a loop it would have had an inside for a ball to
   lie in.
 - The channel between is 53.9 wide. `sensor-lane-waltz-l` 197, 440, 44, 14 and
-  `sensor-lane-waltz-r` 359, 440, 44, 14.
+  `sensor-lane-waltz-r` 359, 440, 44, 14, with `sensor-lane-waltz-top`
+  293, 284, 14, 56 behind the bandstand.
 
 **Spike marks.** Real crews tape the floor where scenery lands. Every wall of
 every set is drawn on the stage floor as a thin dashed line in that set's
@@ -279,10 +281,10 @@ states):
 | Launch speed, m/s | Where the ball goes |
 |---|---|
 | under about 1.08 | short of the sign-in book, back to the plunger |
-| 1.10 to 1.28 | **SIGN IN** at 0.13 to 0.52 m/s, back to the plunger for another go |
-| 1.34 to 1.52 | over the shut stage door and down the desk side through the wind machine |
-| 1.58 | into the C-U-E lanes |
-| 1.64 and up | over the top and down the far side wing **to the third bat**, x 493 to 497 at 1.1 to 1.3 m/s; holding right catches it dead (7 speeds out of 7) |
+| 1.10 to 1.30 | **SIGN IN** at 0.30 to 0.73 m/s, back to the plunger for another go |
+| 1.35 to 1.50 | over the shut stage door and down the desk side through the wind machine |
+| 1.55 to 1.60 | into the C-U-E lanes |
+| 1.65 and up | over the top and down the far side wing **to the third bat**, x 493 to 497 at 1.1 to 1.3 m/s; holding right catches it dead (7 speeds out of 7) |
 
 ### 2.6 Gaps
 
@@ -325,7 +327,7 @@ move before being asked to earn it.
 4. **The act.** Make the main shots to play the scene.
 5. **CURTAIN:** the red lamp again, the desk again, the act bonus, and the set
    flies out. Hitting the desk within 8 s of STANDBY is **ON CUE** and doubles
-   the act bonus.
+   the act bonus; the display counts the seconds down, `DESK PAYS ×2: 7`.
 
 **Nothing in the show is lost with a ball.** Act, set, lines, shots made and
 letters persist; the next ball is launched into whatever is standing. Only
@@ -355,8 +357,11 @@ of 12%. So a beginner sees two rooms, and the whole play has to be earned.
 
 **How a shot is recognised.** Stairs: `surface` event from `stair` to none
 with y under 350 and x over 375, guarded by boarded-at-the-mouth. Hollow:
-`onCapture("hollow")`. Waltz: one lane sensor and then the other within 1.5 s.
-Crossover lap: one wing sensor and then the other within 3.5 s, either order.
+`onCapture("hollow")`. Waltz: one lane sensor, `waltz-top` behind the bandstand,
+then the other lane sensor. Crossover lap: one wing sensor, `over` at the top of
+the arch, then the other wing, either way round; a ball that falls into the
+C-U-E lanes has left the crossover. Each ball is followed by itself, and none of
+it is timed (§9).
 
 ### 3.2 The bare stage
 
@@ -409,7 +414,7 @@ the side of the word that rhymes gives the prompt. A 1.8 s opening, then four
 prompts of 3.2 s, each with 0.7 s for the answer: 17 s at the most. 10,000 each, and 20,000 more for all four. No
 answer counts as a miss. The prompts come in a fixed rotating order, never at
 random. The ball is held with `holdScoop("desk", true)` from `onCapture`, and
-let go by a timer.
+let go by a timer. A tilt ends it at once.
 
 Twelve prompts, right answer first, side by the fixed pattern L R R L R L L R
 R L L R:
@@ -432,10 +437,13 @@ R L L R:
 ### 3.7 DOUBLE ACT (multiball)
 
 The understudy turns out to have an understudy. Each crossover lap brings it a step
-nearer the stage (three lamps). Three light DOUBLE ACT at the desk. It starts on the next
+nearer the stage (three lamps). Three light DOUBLE ACT at the desk; a new game
+starts with one of them made. It starts on the next
 capture when no cue is waiting: **one** more ball comes up through the star
 trap (`addBalls(1, {x:0.385,y:0.680}, {x:0,y:-0.6})`).
 
+- **It lights the ghost light**, which for the first 15 s does not go out,
+  however often it catches a ball. After that it saves once, as always.
 - **Two balls, and no clock.** It lasts as long as both are in play, 60 s at the
   most. It is the only multiball of the four new tables that is about keeping
   two balls alive and not about beating a timer.
@@ -448,8 +456,9 @@ trap (`addBalls(1, {x:0.385,y:0.680}, {x:0,y:-0.6})`).
   starts again.
 
 Main shots made during it pay as jackpots and do not move the act on, and no
-cue is taken until it ends, so the scenery never changes with
-two balls about by the rules' own doing. It ends when `ctx.liveBalls()` says one.
+cue is called or taken until it ends, so the scenery never changes with
+two balls about by the rules' own doing. Lines worked in the meantime count, and
+STANDBY comes as soon as it is over. It ends when `ctx.liveBalls()` says one.
 **With one ball** (the simulators, where that call is missing) it is a 25 s
 double-scoring spell on a timer, and every part of it still works.
 
@@ -509,8 +518,7 @@ Lamps: `standby` (78,905) red, `go` (78,935) green, both in the apron under
 the rake; `ghost` (315,880); `iron` (497,690); `line-1` (431,350), `line-2`
 (431,480), `line-3` (134,440); `desk` (105,612); `lap-l` (92,290), `lap-r`
 (542,420); `double-1` (357,706), `double-2` (385,717), `double-3` (413,706)
-under the star trap; `stage` (360,470), one lamp shared by the main shots of
-the three sets; `tier-2` to `tier-6` in a row at y 984, x 422 to 510.
+under the star trap; `tier-2` to `tier-6` in a row at y 984, x 422 to 510.
 
 An arrow on the floor points at every shot that is wanted now: red for the
 desk, green for everything else. STANDBY, HIT THE PROMPT DESK is written large
@@ -528,21 +536,22 @@ lamp for the save. Sound only ever repeats it.
   "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100,
               "target": 500, "bankComplete": 5000, "orbit": 2500 },
   "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
-  "crossover": { "lapS": 3.5, "windowS": 10, "maxStep": 3, "intervalS": 20, "intervalFactor": 2 },
+  "crossover": { "windowS": 10, "maxStep": 3, "intervalS": 20, "intervalFactor": 2 },
   "cue": { "points": 5000, "maxMultiplier": 6 },
   "show": { "changeS": 1.6, "cueHoldS": 3.2, "onCueS": 8, "onCueFactor": 2,
             "linesNeeded": [0, 1, 2], "linesNeededAgain": [1, 2, 3],
             "shotsNeeded": [1, 2, 3], "shotsNeededAgain": [2, 3, 4],
             "goPoints": 5000, "shotPoints": [10000, 7500, 5000], "actBonus": [25000, 35000, 50000],
             "knockPoints": 1000, "knocksPerGuest": 3, "watchingPoints": 5000,
-            "waltzS": 1.5, "changePartners": 10000, "shotUnits": 500 },
+            "changePartners": 10000, "shotUnits": 500 },
   "ghostLight": { "relightHits": 5 },
   "iron": { "ballStartS": 12, "goS": 12, "cueS": 12, "warnS": 3 },
   "desk": { "holdS": 2.0, "bonusUnit": 500,
             "rungs": [ { "name": "THE HALF", "points": 5000 }, { "name": "THE QUARTER", "points": 10000 },
                        { "name": "THE FIVE", "points": 15000 }, { "name": "BEGINNERS", "points": 25000 } ] },
   "dry": { "introS": 1.8, "prompts": 4, "promptS": 3.2, "answerS": 0.7, "promptValue": 10000, "perfect": 20000 },
-  "doubleAct": { "lapsNeeded": 3, "capS": 60, "oneBallS": 25, "balls": 1, "scoreFactor": 2,
+  "doubleAct": { "lapsNeeded": 3, "lapsAtStart": 1, "capS": 60, "oneBallS": 25, "balls": 1,
+                 "lampS": 15, "scoreFactor": 2,
                  "jackpot": 15000, "jackpotStep": 5000, "maxJackpot": 50000,
                  "jackpotsForCall": 3, "curtainCall": 50000 },
   "getOut": { "startS": 45, "strikeS": 10, "maxS": 60, "scoreFactor": 2, "knocksToStrike": 2,
@@ -791,12 +800,14 @@ the desk, spike marks, the third bat, and the lamp as the last shot.
 ## 9. Build record
 
 Grey version, 2027-01-02. The physics is this brief's drawing, to the
-millimetre: no wall, sensor or piece of scenery had to move.
+millimetre: no wall, sensor or piece of scenery had to move. Two sensors were
+added, `over` and `waltz-top`.
 
 **Measured with the real rules**
 
-- `soak`, 60 seeds of 600 s: 0 stuck, 0 off the table, 37 to 50 drains, 43.8 on
-  average. The low end of the family; 18 of the 60 are under 43.
+- `soak`, 60 seeds of 600 s: 0 stuck, 0 off the table, 34 to 50 drains, 43.0 on
+  average. The low end of the family; 25 of the 60 are under 43. It was 43.8
+  before DOUBLE ACT lit the lamp.
 - `gridcheck`: 20 states, 33,246 balls at 15 mm and 151,220 at 7 mm, nothing
   trapped.
 - `crowd`, ten runs of 75 s each: two balls and three balls, no jam, none off
@@ -809,7 +820,7 @@ millimetre: no wall, sensor or piece of scenery had to move.
   third, right and left 23, 10 and 5. The desk from the right bat makes 13 to 15
   in every set.
 
-Three-ball games on the real rules, 15 runs of 600 s for each robot:
+Three-ball games on the first rules, 15 runs of 600 s for each robot:
 
 | | Random bats | Flips when a ball is near, with imperfect timing |
 |---|---|---|
@@ -849,9 +860,10 @@ aim, and the window for each shot is 25 to 80 ms.
   the desk, and a second ball would run loose while the player reads.
 - **GO pays 5,000.** Without it a first ball that did the one thing asked of it
   could end on a score of 0.
-- **Five lamps became one.** Lamps cannot belong to a set, so those of the
-  absent sets stood about as dead lenses on every other. `stage` is where all
-  three rooms can use it, and the arrows say which shot is meant.
+- **The five lamps of the sets went.** Lamps cannot belong to a set, so those of
+  the absent sets stood about as dead lenses on every other. One shared by all
+  three was tried: it did nothing on the bare stage and lay on the words FRONT
+  DOOR. The arrows say which shot is meant.
 - **Arrows, STANDBY and GO on the floor** are new. Lamps alone did not tell a
   stranger what to shoot.
 - **Darkness** came down (§4).
@@ -859,6 +871,48 @@ aim, and the window for each shot is 25 to 80 ms.
 - **The display** shows words through the shared scenes `award`, `jackpot`,
   `skill` and `saved`. The keys of §5 come with its book. Where an award has a
   value and a second line, they are two screens.
+
+**Played again, and corrected**
+
+Each of these has a test that failed first.
+
+- **Laps and turns go by the way taken, not by time.** In 5,000 s of play in the
+  ballroom, the time rule let through 537 turns, and 99 of them had never been
+  round the bandstand: a ball came out of one side and was flipped up the other
+  within 1.5 s. It missed 32 true ones that took longer. On the bare stage 118
+  of its 360 laps had not gone over the top, and 23 that had were too slow.
+  Hence the two new sensors.
+- **Two balls no longer spoil each other's** laps and climbs.
+- **Ropes.** One that fell while the table was tilted, or was still down when a
+  new game began, was asked for though it was not there. All three together
+  paid 5,000 and did not say so.
+- **A tilt in DRY** left the ball in the desk for up to 17 s with dead bats.
+- **STANDBY could come on in DOUBLE ACT,** when the desk would not take it. And
+  after its 60 s, with two balls still out, the desk offered what it would not
+  start.
+- **DOUBLE ACT was too short and too rare:** 6.3 s at the median for a robot that
+  aims, and in 15% of the games of one that does not. The lamp it lights and the
+  lap a game starts with made that 15 s, and 33%.
+- **ON CUE** could be earned, but nothing showed that time was running.
+
+Three-ball games on the rules as they are, with a real second ball in DOUBLE
+ACT. All three flip only when a ball is near. The first does not aim and misses
+one ball in four; the others aim at what is lit, and miss one in five and one
+in twenty:
+
+| | No aim, 60 games | Fair, 40 games | Good, 20 games |
+|---|---|---|---|
+| Seconds a ball | 27 | 30 | 74 |
+| Saw a set fly in | 100%, after 12 s | 98%, after 13 s | 100% |
+| One curtain / two / three | 62% / 12% / 0 | 65% / 13% / 0 | 100% / 70% / 35% |
+| DOUBLE ACT | 33% | 40% | 75% |
+| Locked up | 0 | 0 | 30% |
+| Median score | 98,670 | 135,340 | 423,270 |
+| Best | 452,130 | 812,740 | 5,329,340 |
+| Most of the score from | ON CUE 19%, JACKPOT 10% | JACKPOT 20%, ON CUE 11% | STRUCK 16%, LOCK UP 14% |
+
+So nothing outweighs the rest. They know nothing of catching a ball, so a
+person who does should see more.
 
 **Engine:** one line. The attract show pulsed the bumpers of sets that were not
 standing (`Game`).
