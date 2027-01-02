@@ -496,6 +496,7 @@ export class GhostlightLogic implements TableLogic {
     this.hold(rules.show.cueHoldS);
     this.fly(set);
     this.iron(rules.iron.goS);
+    this.ctx.scoring.award(rules.show.goPoints, "GO");
     this.ctx.sfx("modeStart");
     this.ctx.bus.emit("mode", { kind: "go" });
     this.show(

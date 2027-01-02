@@ -20,6 +20,7 @@
     "linesNeededAgain": [1, 2, 3],
     "shotsNeeded": [1, 2, 3],
     "shotsNeededAgain": [2, 3, 4],
+    "goPoints": 5000,
     "shotPoints": [10000, 7500, 5000],
     "actBonus": [25000, 35000, 50000],
     "knockPoints": 1000,
