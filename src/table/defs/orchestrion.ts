@@ -128,7 +128,7 @@ const GEOMETRY: TableGeometry = {
         { x: 0.426, y: 0.798 },
         { x: 0.384, y: 0.798 },
       ],
-      kick: { x: -0.8, y: -0.6 },
+      kick: { x: -0.45, y: -0.89 }, // up the table: flatter, it feeds the drain
     },
   ],
   /** The five bells, a ladder down the right wall. */

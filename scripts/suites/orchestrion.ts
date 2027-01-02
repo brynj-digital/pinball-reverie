@@ -226,7 +226,7 @@ function barrelSuite(): void {
     two.length === 32 && two[15].degree % 7 === 4 && two[31].degree % 7 === 0 && two[16].step === 64);
 
   let seed = 7;
-  const draw = (): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8;
+  const draw = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) >> 8;
   const all = [...rules.notes.pipes, ...rules.notes.bells];
   const faults = new Set<string>();
   for (let k = 0; k < 3000; k++) {
