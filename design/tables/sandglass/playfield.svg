@@ -66,8 +66,8 @@
 <g id="art-part-gauge"><rect x="455" y="560" width="40" height="220" fill="#e0a558"/><path d="M 455 596.667 H 495 M 455 633.3340000000001 H 495 M 455 670.0010000000001 H 495 M 455 706.6680000000001 H 495 M 455 743.3350000000002 H 495" stroke="#b87c3c" stroke-width="2"/></g>
 <g id="art-part-price"><path d="M 436 769 L 454 780 L 436 791 Z" fill="#3ff0c0"/></g>
 <g id="art-part-gear"><circle cx="547" cy="140" r="23" fill="#7a3f22" stroke="#e09a62" stroke-width="3"/><path d="M 547 159 L 560 141 H 552 V 121 H 542 V 141 H 534 Z" fill="#3ff0c0"/></g>
-<g id="art-part-bats-night" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="170" y="164" width="210" height="34" rx="6" fill="#12806a"/><text x="275" y="188" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
-<g id="art-part-bats-noon" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="140" y="1052" width="210" height="34" rx="6" fill="#12806a"/><text x="245" y="1076" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
+<g id="art-part-bats-night" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="170" y="184" width="210" height="34" rx="6" fill="#12806a"/><text x="275" y="208" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
+<g id="art-part-bats-noon" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="140" y="1010" width="210" height="34" rx="6" fill="#12806a"/><text x="245" y="1034" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
 <g id="collision-paths" fill="none" stroke="#e09a62" stroke-linecap="round" stroke-linejoin="round" stroke-width="12">
 <path id="collision-loop-shell" data-width="12" data-z="all" d="M 0 1250 L 0 0 L 520 0 L 520 287 L 530.5 292.2 L 539.8 299.4 L 548 308.7 L 555.2 320 L 561.3 333.3 L 566.2 348.6 L 570 365.9 L 572.8 385.2 L 574.5 406.6 L 575 430 L 575 1250 Z"/>
 <path id="collision-wall-lane" data-width="12" data-z="all" d="M 520 372 L 520 1250"/>

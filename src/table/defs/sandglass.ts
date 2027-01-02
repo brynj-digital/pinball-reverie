@@ -134,8 +134,8 @@ const GEOMETRY: TableGeometry = {
     { id: "gauge", x: 0.455, y: 0.56, w: 0.04, h: 0.22 },
     { id: "price", x: 0.436, y: 0.769, w: 0.018, h: 0.022 },
     { id: "gear", x: 0.522, y: 0.115, w: 0.05, h: 0.05 },
-    { id: "bats-night", x: 0.17, y: 0.164, w: 0.21, h: 0.034 },
-    { id: "bats-noon", x: 0.14, y: 1.052, w: 0.21, h: 0.034 },
+    { id: "bats-night", x: 0.17, y: 0.184, w: 0.21, h: 0.034 },
+    { id: "bats-noon", x: 0.14, y: 1.01, w: 0.21, h: 0.034 },
   ],
 };
 
