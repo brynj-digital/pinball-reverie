@@ -806,9 +806,8 @@ added, `over` and `waltz-top`.
 
 **Measured with the real rules**
 
-- `soak`, 60 seeds of 600 s: 0 stuck, 0 off the table, 34 to 50 drains, 43.0 on
-  average. The low end of the family; 25 of the 60 are under 43. It was 43.8
-  before DOUBLE ACT lit the lamp.
+- `soak`, 60 seeds of 600 s: 0 stuck, 0 off the table, 34 to 50 drains, 43.5 on
+  average. The low end of the family; 22 of the 60 are under 43.
 - `gridcheck`: 20 states, 33,246 balls at 15 mm and 151,220 at 7 mm, nothing
   trapped.
 - `crowd`, ten runs of 75 s each: two balls and three balls, no jam, none off
