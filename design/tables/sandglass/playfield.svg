@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 575 1250" width="575" height="1250">
+<!-- The Sandglass, plain version: flat shapes and words, to be painted once the player has passed the shape and the rules. 1 unit is 1 mm. Design truth: BRIEF.md. -->
+<g id="art-floor">
+<rect width="575" height="1250" fill="#15121f"/>
+<rect width="520" height="625" fill="#2a2148"/>
+<rect y="625" width="520" height="625" fill="#8f6338"/>
+<path d="M 520 287 L 530.5 292.2 L 539.8 299.4 L 548 308.7 L 555.2 320 L 561.3 333.3 L 566.2 348.6 L 570 365.9 L 572.8 385.2 L 575 430 L 575 1250 L 520 1250 Z" fill="#3a2c24"/>
+<rect y="1230" width="520" height="20" fill="#15121f"/><rect width="520" height="20" fill="#15121f"/>
+<path d="M 0 10 L 177 78 L 189 101.6 L 0 180 Z" fill="#1a1430"/><path d="M 520 1240 L 343 1172 L 331 1148.4 L 520 1070 Z" fill="#6f4826"/>
+</g>
+<g id="art-glass" fill="#14503f">
+<path d="M 62 475 L 200 576 L 219 613 L 229.5 664.2 L 130 715 L 62 780 Z"/><path d="M 520 372 L 430 420 L 430 514.7 L 290.5 585.8 L 301 637 L 320 674 L 430 726 L 430 860 L 520 905 Z"/>
+</g>
+<g id="art-gauge">
+<rect x="453" y="558" width="44" height="224" rx="4" fill="#0c0a14" stroke="#1c7a5a" stroke-width="3"/>
+</g>
+<g id="art-shots">
+<path d="M 0 -24 L 15 -4 H 6 V 20 H -6 V -4 H -15 Z" transform="translate(31 800) rotate(0) scale(0.9)" fill="#12806a"/><path d="M 0 -24 L 15 -4 H 6 V 20 H -6 V -4 H -15 Z" transform="translate(31 452) rotate(180) scale(0.9)" fill="#12806a"/>
+<circle cx="260" cy="617" r="20" fill="none" stroke="#ffb04a" stroke-width="3"/>
+<path d="M 150 1210 L 180 1226 H 310 L 340 1210" fill="none" stroke="#c8693a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M 370 40 L 340 24 H 210 L 180 40" fill="none" stroke="#c8693a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 529 560 V 620 H 566 V 560" fill="none" stroke="#f6e6c8" stroke-width="2"/><path d="M 529 590 H 566" stroke="#3ff0c0" stroke-width="2.5"/>
+</g>
+<g id="art-words" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle">
+<text x="36" y="715" font-size="13" fill="#f6e6c8" transform="rotate(-90 36 715)">ROAD: COPPER</text><text x="31" y="626" font-size="14" fill="#f6e6c8">N</text>
+<text x="36" y="555" font-size="13" fill="#f6e6c8" transform="rotate(-90 36 555)">BELL: COPPER</text>
+<text x="31" y="1045" font-size="11" fill="#f6e6c8" transform="rotate(-90 31 1045)">AWNING</text><text x="77" y="1020" font-size="14" fill="#f6e6c8">O</text><text x="454" y="1050" font-size="14" fill="#f6e6c8">O</text>
+<text x="245" y="1062" font-size="11" fill="#f6e6c8">FREE PAN</text>
+<text x="442.5" y="236" font-size="14" fill="#f6e6c8">O</text><text x="92" y="184" font-size="14" fill="#f6e6c8">O</text>
+<text x="275" y="148" font-size="11" fill="#f6e6c8">PAN: 15 SAND</text>
+<text x="145" y="604" font-size="17" fill="#f6e6c8">MIDNIGHT</text><text x="130" y="664" font-size="17" fill="#f6e6c8">NOON</text><path d="M 120 622 H 170" stroke="#f6e6c8" stroke-width="2"/>
+<text x="508" y="784" font-size="12" fill="#f6e6c8">0</text>
+<text x="508" y="710.6666666666666" font-size="12" fill="#f6e6c8">20</text>
+<text x="508" y="637.3333333333334" font-size="12" fill="#f6e6c8">40</text>
+<text x="508" y="564" font-size="12" fill="#f6e6c8">60</text>
+<text x="475" y="546" font-size="14" fill="#f6e6c8">SAND</text><text x="475" y="802" font-size="11" fill="#f6e6c8">SECONDS</text>
+<text x="547.5" y="552" font-size="12" fill="#f6e6c8">JAR</text><text x="547.5" y="640" font-size="11" fill="#f6e6c8">SOFT</text><text x="547.5" y="653" font-size="11" fill="#f6e6c8">PUSH</text>
+<text x="547" y="105" font-size="11" fill="#f6e6c8">DOWN</text>
+</g>
+<g id="art-part-sand-noon"><path d="M 12 950 L 12 802 L 67 786 L 133 722 L 176 700 L 358.7 700 L 423 732 L 423 864 L 513 909 L 513 950 Z" fill="#e0a558" fill-opacity="0.72"/></g>
+<g id="art-part-sand-night"><path d="M 12 290 L 12 452 L 66 469 L 149 530 L 385 530 L 423 510 L 423 416 L 513 367 L 513 290 Z" fill="#e0a558" fill-opacity="0.6"/></g>
+<g id="art-part-signs-noon" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle">
+<path d="M 0 -24 L 15 -4 H 6 V 20 H -6 V -4 H -15 Z" transform="translate(285 735) rotate(-7) scale(1.25)" fill="#12806a"/><circle cx="150" cy="775" r="24" fill="#3a2412" stroke="#2c4f8f" stroke-width="5"/>
+<text x="240" y="705" font-size="14" fill="#f6e6c8">N</text><text x="262" y="790" font-size="15" fill="#f6e6c8">TURN THE GLASS</text><text x="150" y="743" font-size="14" fill="#f6e6c8">WELL</text><text x="150" y="838" font-size="11" fill="#f6e6c8">WATER</text>
+<text x="396" y="752" font-size="15" fill="#f6e6c8" transform="rotate(-90 396 752)">KILN</text><text x="397" y="826" font-size="11" fill="#f6e6c8" transform="rotate(-90 397 826)">GLASS</text>
+<text x="240" y="872" font-size="11" fill="#f6e6c8">YOU CARRY</text>
+<text x="170" y="911" font-size="11" fill="#f6e6c8">GLASS</text>
+<text x="240" y="911" font-size="11" fill="#f6e6c8">WATER</text>
+<text x="310" y="911" font-size="11" fill="#f6e6c8">COPPER</text>
+<text x="100" y="934" font-size="12" fill="#f6e6c8">DAYS</text>
+<text x="150" y="953" font-size="11" fill="#f6e6c8">×2</text>
+<text x="195" y="953" font-size="11" fill="#f6e6c8">×3</text>
+<text x="240" y="953" font-size="11" fill="#f6e6c8">×4</text>
+<text x="285" y="953" font-size="11" fill="#f6e6c8">×5</text>
+<text x="330" y="953" font-size="11" fill="#f6e6c8">×6</text>
+</g>
+<g id="art-part-signs-night" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle">
+<path d="M 0 -24 L 15 -4 H 6 V 20 H -6 V -4 H -15 Z" transform="translate(235 515) rotate(173) scale(1.25)" fill="#12806a"/><circle cx="150" cy="470" r="24" fill="#1a1430" stroke="#c8693a" stroke-width="5"/>
+<rect x="412" y="428" width="12" height="80" rx="2" fill="#ffb04a"/><path d="M 412 454 H 424 M 412 482 H 424" stroke="#1a1430" stroke-width="3"/>
+<text x="235" y="482" font-size="15" fill="#f6e6c8">HOME</text><text x="150" y="512" font-size="14" fill="#f6e6c8">URN</text><text x="150" y="415" font-size="11" fill="#f6e6c8">WATER</text><text x="390" y="500" font-size="11" fill="#f6e6c8">LAMPS</text>
+<text x="150" y="372" font-size="11" fill="#f6e6c8">YOU CARRY</text>
+<text x="90" y="331" font-size="11" fill="#f6e6c8">GLASS</text>
+<text x="150" y="331" font-size="11" fill="#f6e6c8">WATER</text>
+<text x="210" y="331" font-size="11" fill="#f6e6c8">COPPER</text>
+</g>
+<g id="art-part-stream"><path d="M 253 570 V 680 M 260 570 V 680 M 267 570 V 680" stroke="#e0a558" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" fill="none"/></g>
+<g id="art-part-gauge"><rect x="455" y="560" width="40" height="220" fill="#e0a558"/><path d="M 455 596.667 H 495 M 455 633.3340000000001 H 495 M 455 670.0010000000001 H 495 M 455 706.6680000000001 H 495 M 455 743.3350000000002 H 495" stroke="#b87c3c" stroke-width="2"/></g>
+<g id="art-part-price"><path d="M 436 769 L 454 780 L 436 791 Z" fill="#3ff0c0"/></g>
+<g id="art-part-gear"><circle cx="547" cy="140" r="23" fill="#7a3f22" stroke="#e09a62" stroke-width="3"/><path d="M 547 159 L 560 141 H 552 V 121 H 542 V 141 H 534 Z" fill="#3ff0c0"/></g>
+<g id="art-part-bats-night" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="170" y="164" width="210" height="34" rx="6" fill="#12806a"/><text x="275" y="188" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
+<g id="art-part-bats-noon" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle"><rect x="140" y="1052" width="210" height="34" rx="6" fill="#12806a"/><text x="245" y="1076" font-size="16" fill="#f6e6c8">THESE ARE YOUR BATS</text></g>
+<g id="collision-paths" fill="none" stroke="#e09a62" stroke-linecap="round" stroke-linejoin="round" stroke-width="12">
+<path id="collision-loop-shell" data-width="12" data-z="all" d="M 0 1250 L 0 0 L 520 0 L 520 287 L 530.5 292.2 L 539.8 299.4 L 548 308.7 L 555.2 320 L 561.3 333.3 L 566.2 348.6 L 570 365.9 L 572.8 385.2 L 574.5 406.6 L 575 430 L 575 1250 Z"/>
+<path id="collision-wall-lane" data-width="12" data-z="all" d="M 520 372 L 520 1250"/>
+<path id="collision-loop-glass-left" data-width="12" d="M 62 475 L 200 576 L 219 613 L 229.5 664.2 L 130 715 L 62 780 Z"/>
+<path id="collision-wall-glass-right" data-width="12" d="M 520 372 L 430 420 L 430 514.7 L 290.5 585.8 L 301 637 L 320 674 L 430 726 L 430 860 L 520 905"/>
+<path id="collision-wall-noon-guide" data-width="12" d="M 52 1015 L 52 1117 L 159 1148.4"/>
+<path id="collision-wall-noon-dune" data-width="12" d="M 520 1070 L 331 1148.4 L 343 1172 L 520 1240"/>
+<path id="collision-wall-plunger-saddle" data-width="12" d="M 526 1150 L 569 1150"/>
+<path id="collision-wall-night-guide" data-width="12" d="M 468 267 L 468 133 L 361 101.59999999999991"/>
+<path id="collision-wall-night-dune" data-width="12" d="M 0 180 L 189 101.59999999999991 L 177 78 L 0 10"/>
+</g>
+<g id="diverter-paths" fill="none">
+<path id="collision-diverter-nightcap-noon" data-width="10" d="M 520 287 L 468 268 L 423 253 L 370 238 L 300 222 L 230 209 L 160 200 L 100 199 L 56 210 L 26 232 L 8 262 L 0 300"/>
+<path id="collision-diverter-nightcap-night" data-width="10" d="M 520 287 L 486 330 L 520 372"/>
+<path id="collision-diverter-nooncap-noon" data-width="10" d="M 0 891 L 34 912 L 0 963"/>
+<path id="collision-diverter-nooncap-night" data-width="10" d="M 0 948 L 52 991 L 97 995 L 160 1011 L 230 1026 L 300 1036 L 370 1038 L 430 1032 L 475 1018 L 505 996 L 520 965"/>
+</g>
+<g id="machine" fill="none">
+<path id="height-profile-catchnoon" data-layer="-1" data-height-from="-8" data-height-to="-8" d="M 235 1212 L 245 1232 L 400 1222 L 492 1150 L 500 1050 L 470 1060"/>
+<path id="height-profile-catchnight" data-layer="-1" data-height-from="-8" data-height-to="-8" d="M 285 38 L 275 18 L 120 28 L 28 100 L 20 200 L 50 190"/>
+<rect id="sensor-drain" x="0" y="1234" width="520" height="16"/>
+<rect id="sensor-drain-far" x="0" y="0" width="520" height="16"/>
+<rect id="sensor-subway-catchnoon" x="6" y="1198" width="508" height="18"/>
+<rect id="sensor-subway-catchnight" x="6" y="34" width="508" height="18"/>
+<rect id="sensor-kicker-pivotup" x="246" y="606" width="28" height="22"/>
+<rect id="sensor-kicker-pivotdown" x="246" y="606" width="28" height="22"/>
+<rect id="sensor-lane-lipnoon" x="240" y="674" width="60" height="10"/>
+<rect id="sensor-lane-lipnight" x="220" y="566" width="60" height="10"/>
+<rect id="sensor-spinner" x="236" y="644" width="62" height="12"/>
+<rect id="sensor-kicker-well" x="137" y="762" width="26" height="26"/>
+<rect id="sensor-kicker-urn" x="137" y="457" width="26" height="26"/>
+<rect id="sensor-rollover-1" x="10" y="635" width="42" height="20"/>
+<rect id="sensor-rollover-2" x="59" y="1035" width="37" height="14"/>
+<rect id="sensor-rollover-3" x="436" y="1062" width="36" height="20"/>
+<rect id="sensor-rollover-5" x="424" y="201" width="37" height="14"/>
+<rect id="sensor-rollover-6" x="48" y="168" width="36" height="20"/>
+<rect id="sensor-kicker-awning" x="8" y="1130" width="36" height="26"/>
+<rect id="sensor-target-lamp1" x="412" y="428" width="12" height="24"/>
+<rect id="sensor-target-lamp2" x="412" y="456" width="12" height="24"/>
+<rect id="sensor-target-lamp3" x="412" y="484" width="12" height="24"/>
+<rect id="sensor-skill-measure" x="526" y="560" width="43" height="60"/>
+<rect id="sensor-lane-roadnoon" x="10" y="740" width="42" height="10"/>
+<rect id="sensor-lane-roadnight" x="10" y="500" width="42" height="10"/>
+<circle id="anchor-flipper-left" cx="156" cy="1160" r="5"/>
+<circle id="anchor-flipper-right" cx="334" cy="1160" r="5"/>
+<circle id="anchor-flipper-far-left" cx="186" cy="90" r="5"/>
+<circle id="anchor-flipper-far-right" cx="364" cy="90" r="5"/>
+<circle id="anchor-spawn" cx="547.5" cy="1130" r="5"/>
+<circle id="anchor-bumper-1" cx="318" cy="318" r="5"/>
+<circle id="anchor-bumper-2" cx="408" cy="348" r="5"/>
+<circle id="anchor-bumper-3" cx="352" cy="425" r="5"/>
+<circle id="anchor-kicker-pivotup" cx="260" cy="617" r="5"/>
+<circle id="anchor-kicker-pivotdown" cx="260" cy="617" r="5"/>
+<circle id="anchor-kicker-well" cx="150" cy="775" r="5"/>
+<circle id="anchor-kicker-urn" cx="150" cy="470" r="5"/>
+<circle id="anchor-kicker-awning" cx="26" cy="1143" r="5"/>
+</g>
+</svg>

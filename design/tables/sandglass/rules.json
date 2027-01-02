@@ -1,0 +1,40 @@
+{
+  "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100, "target": 500, "bankComplete": 5000, "orbit": 2500 },
+  "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
+  "sand": { "cap": 60, "start": 10, "carryMax": 15, "ticksPerGrain": 4, "bumper": 1, "target": 2, "bank": 8, "road": 5, "well": 6, "noon": 10, "sale": 8 },
+  "turn": { "price": [20, 25, 30, 35], "holdS": 2.4, "easeS": 1.6, "nightGravity": 0.7, "byHand": 10000, "byFall": 5000, "freeFromBall": 2, "freeGrains": 20 },
+  "home": { "litBelow": 20, "points": 10000, "perSecond": 1000 },
+  "pan": { "freeS": 6, "cost": 15 },
+  "days": { "maxMultiplier": 6 },
+  "noon": { "points": 5000 },
+  "well": {
+    "holdS": 1.6,
+    "refillS": 15,
+    "bonusUnit": 500,
+    "rungs": [
+      { "name": "BUCKET", "points": 5000 },
+      { "name": "JAR", "points": 10000 },
+      { "name": "CISTERN", "points": 15000 },
+      { "name": "SPRING", "points": 25000 }
+    ]
+  },
+  "urn": { "holdS": 1.6, "refillS": 15, "points": 2500 },
+  "sales": { "ladder": [15000, 30000, 60000] },
+  "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 10, "sandAfter": 10 },
+  "cups": {
+    "roundValue": 15000,
+    "saleS": 1.4,
+    "introS": 1.2,
+    "resultS": 0.7,
+    "rounds": [
+      { "showS": 1, "swaps": 1, "swapS": 1, "pickS": 1.5 },
+      { "showS": 0.8, "swaps": 2, "swapS": 0.8, "pickS": 1.3 },
+      { "showS": 0.7, "swaps": 3, "swapS": 0.65, "pickS": 1.2 }
+    ]
+  },
+  "longDay": {
+    "days": 3, "durationS": 40, "addS": 6, "maxS": 90, "easeS": 0.5, "selfTurnS": 12, "selfEaseS": 1.2, "warnS": 2,
+    "jackpot": 25000, "jackpotStep": 5000, "fullDayAt": 6, "fullDay": 150000, "scoreFactor": 2
+  },
+  "skill": { "maxSpeed": 0.75, "points": 15000, "grains": 10, "bonusUnit": 500 }
+}
