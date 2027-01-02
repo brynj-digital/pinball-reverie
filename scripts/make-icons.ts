@@ -4,9 +4,9 @@
  * master through as an SVG icon. Run via `npm run icons` after any edit to a
  * master; outputs are checked in.
  *
- * Two masters, one mark: design/app-icon.svg is the full-bleed maskable
- * install icon; design/favicon.svg is the same ball-and-flippers redrawn
- * bolder, because the install icon's detail turns to mush at 16 px.
+ * Two masters, one mark: design/app-icon.svg is the painted, full-bleed
+ * maskable install icon; design/favicon.svg is the same ball and flippers
+ * redrawn bolder, because the install icon's detail turns to mush at 16 px.
  */
 import { chromium } from "playwright";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,7 +38,10 @@ for (const { name, size, master } of targets) {
   await page.setContent(
     `<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${readFileSync(master, "utf8")}`,
   );
-  writeFileSync(resolve(outDir, name), await page.screenshot());
+  // The favicon has round corners: without this they come out white, which
+  // shows on a dark tab. The app icon is painted to its edges, so stays opaque.
+  const omitBackground = master === favicon;
+  writeFileSync(resolve(outDir, name), await page.screenshot({ omitBackground }));
   await page.close();
   console.log(`icons: wrote ${name} (${size}×${size})`);
 }

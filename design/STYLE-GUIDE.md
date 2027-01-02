@@ -525,22 +525,26 @@ Before any asset ships into the game:
    verified against the in-game debug overlay.
 5. DMD scenes: 128×32, 16 levels, bitmap type only, panel filled (§6).
 6. Original IP — evokes the era, copies nothing.
-7. App icon: the master is `design/app-icon.svg` (512, full-bleed void
-   field, subject inside the central 80% maskable-safe circle — one master
-   serves the manifest's "any" and "maskable" purposes plus iOS). Edit the
-   SVG, then `npm run icons` regenerates the checked-in PNGs in
+7. App icon (repainted 2027-01-02): the master is `design/app-icon.svg`, a
+   pinball table painted as a poster. A chrome ball above two brass flippers,
+   a violet floor, an arch of bulbs, and a burst of light among dusk clouds.
+   It follows the painted style of §7 and its ban on filters, masks and text.
+   512 square, opaque and painted right into the corners, because phones cut
+   it to a circle or a rounded square; the ball and both flippers stay inside
+   the central 80% safe circle, so one master serves the manifest's "any" and
+   "maskable" purposes plus iOS. Keep the hot light close round the ball and
+   let the corners fall to violet: that contrast is what reads at 48 px.
+   Edit the SVG, then `npm run icons` regenerates the checked-in PNGs in
    `public/icons/`; never edit the PNGs directly.
-8. Favicon: the master is `design/favicon.svg` — the SAME mark as the app
-   icon (chrome ball above the brass flipper pair, the game's silhouette),
-   redrawn for the tab: nothing masks a favicon, so the subject runs larger
-   and the corners round, and the ball's mirrored environment collapses to
-   one horizon band and one specular. **Judge a tab icon at 16 px, never at
-   master scale** — the icon this replaced was a legible ball-on-a-flipper
-   at 512 that read as a featureless grey blob in the tab. Detail below
-   ~2 px of stroke, and any gradient inside it, is wasted. `npm run icons`
-   emits `favicon-{16,32}.png` from this master and copies it through as
-   `public/icons/favicon.svg` (linked from `index.html` ahead of the PNG
-   fallbacks).
+8. Favicon: the master is `design/favicon.svg`, the SAME mark as the app icon
+   redrawn for the tab. Nothing masks a favicon, so the subject runs larger
+   and the corners round. One pixel at 16 px is 32 units here, so the ink
+   outlines are 32 wide, the bats lose their rubber and screws, and the ball
+   keeps one horizon and one highlight. The orange sky is what shows on a
+   dark tab and the violet floor on a light one. **Judge a tab icon at 16 px,
+   never at master scale.** `npm run icons` emits `favicon-{16,32}.png` from
+   this master and copies it through as `public/icons/favicon.svg` (linked
+   from `index.html` ahead of the PNG fallbacks).
 
 ## 10. Audio (added 2027-01-02)
 
