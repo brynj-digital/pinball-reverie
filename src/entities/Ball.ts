@@ -59,9 +59,11 @@ export class Ball {
     return this.height.elevated ? 1 : 0;
   }
 
-  reset(): void {
+  /** Back to rest at `at`. A multiball extra that became the primary was born
+   * on the field, so the game says where the plunger is. */
+  reset(at: Pt = this.spawn): void {
     this.height.reset();
-    this.body.setTransform(new Vec2(this.spawn.x, this.spawn.y), 0);
+    this.body.setTransform(new Vec2(at.x, at.y), 0);
     this.body.setLinearVelocity(new Vec2(0, 0));
     this.body.setAngularVelocity(0);
     this.body.setGravityScale(1);

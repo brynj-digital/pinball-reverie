@@ -4,7 +4,8 @@
  *
  *  - `bakeField` paints the parts that never move (bumper bodies, sling
  *    plastics, insert lenses, target slots, magnet caps, their shadows) onto
- *    the playfield raster, so they cost nothing per frame;
+ *    the playfield raster, so they cost nothing per frame. On a table with
+ *    moving art beneath them `bakeFixtures` puts them on clear film instead;
  *  - `buildSprites` pre-renders the parts that do move or light up, so a
  *    frame is a handful of bitmap blits with no gradients or path fills.
  *
@@ -43,6 +44,10 @@ export interface PartSprites {
   flipperShadow: Record<FlipperSide, Sprite>;
   bumperLit: Sprite[];
   slingLit: Sprite[];
+  /** Bodies of the bumpers and slings that belong to scenery: they come and
+   * go, so they are not baked. Gaps for the ones that always stand. */
+  bumperBody: (Sprite | undefined)[];
+  slingBody: (Sprite | undefined)[];
   targetUp: Sprite[];
   spinner: Sprite;
   disc: Sprite[];
@@ -79,6 +84,13 @@ function trace(c: Ctx, pts: readonly Pt[], close = true): void {
   c.beginPath();
   pts.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
   if (close) c.closePath();
+}
+
+function centroid(pts: readonly Pt[]): Pt {
+  return {
+    x: pts.reduce((a, v) => a + v.x, 0) / pts.length,
+    y: pts.reduce((a, v) => a + v.y, 0) / pts.length,
+  };
 }
 
 function disc(c: Ctx, x: number, y: number, r: number): void {
@@ -450,6 +462,30 @@ function pool(c: Ctx, x: number, y: number, r: number, rgb: string, alpha: numbe
   c.restore();
 }
 
+/** A sling with the light and the shadow it casts on the field. */
+function standSling(c: Ctx, verts: readonly Pt[], p: PartPalette): void {
+  const mid = centroid(verts);
+  pool(c, mid.x, mid.y, 0.085, p.accentRgb, 0.22);
+  shadowOnly(c, 0.005, 0.009, 0.004, 0.6, () => {
+    trace(c, roundCorners(verts, SLING_ROUND));
+    c.fill();
+  });
+  bakeSling(c, verts, p);
+}
+
+/** A bumper with the light and the shadow it casts on the field. */
+function standBumper(c: Ctx, b: { x: number; y: number; r: number }, p: PartPalette): void {
+  pool(c, b.x, b.y, b.r * 2.5, p.bumperRgb, 0.24);
+  shadowOnly(c, 0.006, 0.011, 0.005, 0.65, () => {
+    disc(c, b.x, b.y, b.r);
+    c.fill();
+  });
+  c.save();
+  c.translate(b.x, b.y);
+  bakeBumper(c, b.r, p);
+  c.restore();
+}
+
 /**
  * Paint every immovable part onto a playfield raster. `c` is in pixels and
  * comes back that way.
@@ -474,28 +510,9 @@ export function bakeField(c: Ctx, pxPerM: number, el: ElementsSnapshot, p: PartP
     c.stroke();
   }
 
-  for (const s of el.slings) {
-    const cx = s.verts.reduce((a, v) => a + v.x, 0) / s.verts.length;
-    const cy = s.verts.reduce((a, v) => a + v.y, 0) / s.verts.length;
-    pool(c, cx, cy, 0.085, p.accentRgb, 0.22);
-    shadowOnly(c, 0.005, 0.009, 0.004, 0.6, () => {
-      trace(c, roundCorners(s.verts, SLING_ROUND));
-      c.fill();
-    });
-    bakeSling(c, s.verts, p);
-  }
-
-  for (const b of el.bumpers) {
-    pool(c, b.x, b.y, b.r * 2.5, p.bumperRgb, 0.24);
-    shadowOnly(c, 0.006, 0.011, 0.005, 0.65, () => {
-      disc(c, b.x, b.y, b.r);
-      c.fill();
-    });
-    c.save();
-    c.translate(b.x, b.y);
-    bakeBumper(c, b.r, p);
-    c.restore();
-  }
+  // scenery comes and goes: its slings and bumpers are sprites instead
+  for (const s of el.slings) if (!s.set) standSling(c, s.verts, p);
+  for (const b of el.bumpers) if (!b.set) standBumper(c, b, p);
 
   for (const m of el.magnets) {
     disc(c, m.x, m.y, 0.0085);
@@ -533,6 +550,25 @@ export function bakeField(c: Ctx, pxPerM: number, el: ElementsSnapshot, p: PartP
   c.restore();
 }
 
+/**
+ * The same parts on clear film rather than on the field, for a table whose
+ * moving art slides about beneath them. Cut into the few pieces that carry
+ * paint, so that a frame does not composite a table of empty film.
+ */
+export function bakeFixtures(w: number, h: number, pxPerM: number, el: ElementsSnapshot, p: PartPalette): Sprite[] {
+  const film = document.createElement("canvas");
+  film.width = w;
+  film.height = h;
+  bakeField(film.getContext("2d")!, pxPerM, el, p);
+  return paintedBoxes(film).map((b) => {
+    const img = document.createElement("canvas");
+    img.width = b.w;
+    img.height = b.h;
+    img.getContext("2d")!.drawImage(film, -b.x, -b.y);
+    return { img, x: b.x / pxPerM, y: b.y / pxPerM, w: b.w / pxPerM, h: b.h / pxPerM };
+  });
+}
+
 /** Pre-render every part that moves or lights at the current display scale. */
 export function buildSprites(pxPerM: number, el: ElementsSnapshot, p: PartPalette): PartSprites {
   const bat = (side: FlipperSide): Sprite => flipperSprite(side, pxPerM, (c) => paintFlipper(c, p));
@@ -549,6 +585,15 @@ export function buildSprites(pxPerM: number, el: ElementsSnapshot, p: PartPalett
   for (const rgb of [p.accentRgb, ...el.lamps.map((l) => l.rgb)]) {
     if (!lens.has(rgb)) lens.set(rgb, litLens(pxPerM, rgb));
   }
+
+  // something that stands on the field, painted where it stands
+  const body = (at: Pt, reach: number, paint: (c: Ctx) => void): Sprite => {
+    const s = sprite(reach, reach, pxPerM, (c) => {
+      c.translate(-at.x, -at.y);
+      paint(c);
+    });
+    return { ...s, x: s.x + at.x, y: s.y + at.y };
+  };
 
   const halfW = Math.max(0.004, el.spinner.halfW - 0.005);
   return {
@@ -568,6 +613,15 @@ export function buildSprites(pxPerM: number, el: ElementsSnapshot, p: PartPalett
         slingPlastic(c, local, "#ffffff", p.accent, "rgba(255, 255, 255, 0.85)"),
       );
       return { ...sp, x: sp.x + cx, y: sp.y + cy };
+    }),
+    bumperBody: el.bumpers.map((b) =>
+      b.set ? body(b, Math.max(b.r * 2.5, b.r + 0.03), (c) => standBumper(c, b, p)) : undefined,
+    ),
+    slingBody: el.slings.map(({ verts, set }) => {
+      if (!set) return undefined;
+      const mid = centroid(verts);
+      const reach = Math.max(...verts.map((v) => Math.hypot(v.x - mid.x, v.y - mid.y)));
+      return body(mid, Math.max(0.085, reach + 0.03), (c) => standSling(c, verts, p));
     }),
     targetUp: el.targets.map((t) =>
       sprite(t.hw + 0.007, t.hh + 0.009, pxPerM, (c) => {
@@ -711,43 +765,133 @@ export function partPalette(theme?: TableRenderData["theme"]): PartPalette {
   };
 }
 
+/** What the dark looks like (STYLE-GUIDE §7): `ink` laid over the table at
+ * `veil` strength, except for a pool round the ball that is quite clear out to
+ * `clear` m and as dark as the rest at `reach` m. */
+export const DARK = { ink: "7, 8, 13", veil: 0.8, clear: 0.05, reach: 0.17 } as const;
+
+/**
+ * The veil with the pool of light cut out of it, `reach` m either way. Its
+ * rim is solid ink, to match whatever plain fill carries on from there.
+ */
+export function darkPool(px = 256): HTMLCanvasElement {
+  return sprite(DARK.reach, DARK.reach, px / (DARK.reach * 2), (c) => {
+    const g = c.createRadialGradient(0, 0, DARK.clear, 0, 0, DARK.reach);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      g.addColorStop(t, `rgba(${DARK.ink}, ${t * t * (3 - 2 * t)})`);
+    }
+    c.fillStyle = g;
+    c.fillRect(-1, -1, 2, 2);
+  }).img;
+}
+
+/**
+ * A picture laid out twice along each way it scrolls. Any window on it is then
+ * one plain blit, with no seam where it wraps round.
+ */
+export function layTwice(img: HTMLCanvasElement, w: number, h: number, across: boolean, down: boolean): HTMLCanvasElement {
+  const out = document.createElement("canvas");
+  out.width = across ? w * 2 : w;
+  out.height = down ? h * 2 : h;
+  const c = out.getContext("2d")!;
+  for (let y = 0; y < out.height; y += h)
+    for (let x = 0; x < out.width; x += w) c.drawImage(img, 0, 0, w, h, x, y, w, h);
+  return out;
+}
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Pixels per cell when looking for the art on a mostly empty raster. */
+const CELL = 8;
+
+/** Which cells of a raster carry any art, row by row. */
+function paintedCells(img: CanvasImageSource, w: number, h: number): { cols: number; rows: number; on: boolean[] } {
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(w / CELL);
+  c.height = Math.ceil(h / CELL);
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, w / CELL, h / CELL);
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  return {
+    cols: c.width,
+    rows: c.height,
+    on: Array.from({ length: c.width * c.height }, (_, i) => px[i * 4 + 3] > 0),
+  };
+}
+
+/** Pixel box of a run of cells, with one cell of slack each way: downscaling
+ * can round a thin edge to zero. */
+function cellBox(x0: number, y0: number, x1: number, y1: number, w: number, h: number): Box {
+  const x = Math.max(0, (x0 - 1) * CELL);
+  const y = Math.max(0, (y0 - 1) * CELL);
+  return { x, y, w: Math.min(w, (x1 + 2) * CELL) - x, h: Math.min(h, (y1 + 2) * CELL) - y };
+}
+
 /**
  * Trim a transparent full-table raster to the pixels that carry art, so the
  * per-frame blit never composites empty glass. Returns the covered rectangle
  * in source pixels, or undefined for a blank raster.
  */
-export function opaqueBounds(
-  img: CanvasImageSource,
-  w: number,
-  h: number,
-): { x: number; y: number; w: number; h: number } | undefined {
-  const step = 8;
-  const c = document.createElement("canvas");
-  c.width = Math.ceil(w / step);
-  c.height = Math.ceil(h / step);
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0, w / step, h / step);
-  const px = g.getImageData(0, 0, c.width, c.height).data;
-  let x0 = c.width;
-  let y0 = c.height;
+export function opaqueBounds(img: CanvasImageSource, w: number, h: number): Box | undefined {
+  const { cols, on } = paintedCells(img, w, h);
+  let x0 = cols;
+  let y0 = Infinity;
   let x1 = -1;
   let y1 = -1;
-  for (let y = 0; y < c.height; y++)
-    for (let x = 0; x < c.width; x++)
-      if (px[(y * c.width + x) * 4 + 3] > 0) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
-      }
-  if (x1 < 0) return undefined;
-  // one cell of slack each way: downscaling can round a thin edge to zero
-  const left = Math.max(0, (x0 - 1) * step);
-  const top = Math.max(0, (y0 - 1) * step);
-  return {
-    x: left,
-    y: top,
-    w: Math.min(w, (x1 + 2) * step) - left,
-    h: Math.min(h, (y1 + 2) * step) - top,
-  };
+  on.forEach((lit, i) => {
+    if (!lit) return;
+    x0 = Math.min(x0, i % cols);
+    x1 = Math.max(x1, i % cols);
+    y0 = Math.min(y0, Math.floor(i / cols));
+    y1 = Math.max(y1, Math.floor(i / cols));
+  });
+  return x1 < 0 ? undefined : cellBox(x0, y0, x1, y1, w, h);
+}
+
+/** The separate pieces of art on a raster, as boxes that never overlap: two
+ * that did would lay a translucent shadow down twice. */
+function paintedBoxes(img: HTMLCanvasElement): Box[] {
+  const { cols, rows, on } = paintedCells(img, img.width, img.height);
+  const boxes: Box[] = [];
+  for (let i = 0; i < on.length; i++) {
+    if (!on[i]) continue;
+    let x0 = cols;
+    let y0 = rows;
+    let x1 = 0;
+    let y1 = 0;
+    // flood the piece, putting its cells out on the way
+    const todo = [i];
+    for (let k = todo.pop(); k !== undefined; k = todo.pop()) {
+      if (!on[k]) continue;
+      on[k] = false;
+      const x = k % cols;
+      const y = Math.floor(k / cols);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      if (x > 0) todo.push(k - 1);
+      if (x < cols - 1) todo.push(k + 1);
+      if (y > 0) todo.push(k - cols);
+      if (y < rows - 1) todo.push(k + cols);
+    }
+    let box = cellBox(x0, y0, x1, y1, img.width, img.height);
+    for (let j = 0; j < boxes.length; j++) {
+      const b = boxes[j];
+      if (b.x >= box.x + box.w || box.x >= b.x + b.w || b.y >= box.y + box.h || box.y >= b.y + b.h) continue;
+      const x = Math.min(b.x, box.x);
+      const y = Math.min(b.y, box.y);
+      box = { x, y, w: Math.max(b.x + b.w, box.x + box.w) - x, h: Math.max(b.y + b.h, box.y + box.h) - y };
+      boxes.splice(j, 1);
+      j = -1; // it has grown: look at the rest again
+    }
+    boxes.push(box);
+  }
+  return boxes;
 }

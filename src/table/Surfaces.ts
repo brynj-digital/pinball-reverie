@@ -299,6 +299,13 @@ export function contactApplies(
   return ballZ < FIELD_BAND_TOP && ballTop > -0.005;
 }
 
+/** Can two balls touch? Only at about the same height: one on a ramp passes
+ * over one on the field, and a ball in a subway is under everything. */
+export function ballsMeet(a: HeightState, b: HeightState): boolean {
+  if (a.supportName === "subway" || b.supportName === "subway") return false;
+  return Math.abs(a.z - b.z) < 2 * BALL_RADIUS;
+}
+
 /** Does a sensor's optional height band admit a ball at `z`? */
 export function sensorApplies(
   band: { zMin?: number; zMax?: number },

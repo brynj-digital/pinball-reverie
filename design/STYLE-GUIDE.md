@@ -410,6 +410,31 @@ See [previews/materials.html](previews/materials.html).
   (`art-rails`, `art-ramp-backs`, `art-vine-ties`, `art-vinebed`, `art-bed`)
   off its floor, because there they are solid. A new group painted for a solid
   part joins that list (`SOLID_IN_3D` in `Renderer3D.ts`).
+- **Moving parts (added 2027-01-02):** a top-level group `art-part-<id>`,
+  drawn in its place at rest and declared with its box (metres) in
+  `TableGeometry.parts`; the table fails to load if either half is missing.
+  The renderers take it out of the field, paint it once to a bitmap cropped
+  to that box, and blit it wherever `TableLogic.part(id)` says: moved, turned
+  about the middle of the box, faded, shown to a level, or scrolled. Groups,
+  transforms and `<defs>` inside it work as anywhere else. What to know when
+  painting one:
+  - It lies on the painted floor and **under** every lamp, bumper, sling,
+    target and ball, so sand may rise round a bumper. It covers the painted
+    rails and their shadows: keep inside them, or paint them again on top.
+  - `over: true` puts it over every ball; `over: "ramp"` treats it like
+    `art-rails-elevated`, over a ball on the field and under one riding.
+  - A picture that scrolls must match at opposite edges of its box. Draw a
+    sloping belt level and turn it with `angle`: it scrolls along itself.
+  - Box it tightly. Empty film is composited every frame like paint.
+  - Anything solid in 3D (the walls of a scenery set) goes in a nested group
+    `art-solid-<name>`, which the 3D renderer leaves out.
+- **Darkness (added 2027-01-02):** `TableLogic.darkness` lays `--ink` over the
+  finished table at 80 % for 1, except in a pool round the ball that is clear
+  to 50 mm and ends at 170 mm. Lit lamps and flashes are added on top at full
+  strength, the bats show through at about half brightness, and every other
+  ball in play has a light of its own, so a table stays playable in full
+  dark. Nothing painted glows by itself: a part that gives light needs a lamp
+  (`TableGeometry.lamps`) on it.
 - **Cast shadows (added 2027-01-01):** every wall and part throws a shadow
   down and to the right on the field. Walls use the `art-shadows` group
   (stacked translucent strokes, offset 5.5, 9 mm); raised ramps use
