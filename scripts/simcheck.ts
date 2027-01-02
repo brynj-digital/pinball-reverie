@@ -2725,7 +2725,9 @@ async function displaySuite(id: TableId): Promise<void> {
   for (const [, list] of rules.matchAll(/_SCENES\b[^=]*=\s*\[([^\]]*)\]/g)) asked.push(...[...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
   for (const [key] of book.attract ?? []) asked.push(key);
   const missing = [...new Set(asked)].filter((key) => !(book.scenes[key] ?? sharedScenes[key]));
-  check(`${id}: every display scene asked for exists`, missing.length === 0, missing.join(" ") || `${new Set(asked).size} scenes`);
+  const bare = !converted && CATALOGUE[id].draft;
+  if (bare) console.log(`note  ${id}: a draft, with no display scenes yet: ${missing.length} show their words alone`);
+  else check(`${id}: every display scene asked for exists`, missing.length === 0, missing.join(" ") || `${new Set(asked).size} scenes`);
 
   const faults: string[] = [];
   for (const [key, def] of Object.entries({ ...sharedScenes, ...book.scenes })) {
@@ -2757,10 +2759,11 @@ async function displaySuite(id: TableId): Promise<void> {
   for (const call of calls) {
     const key = /^"([^"]+)"/.exec(call)![1];
     const def = book.scenes[key] ?? sharedScenes[key];
-    if (!def || !converted) continue;
+    if (!bare && (!def || !converted)) continue;
     const words = (name: string) => new RegExp(`^[^;]*?\\b${name}: "([^"]*)"`).exec(call.slice(0, 400))?.[1] ?? "";
     const [caption, sub] = [words("caption"), words("sub")];
     small.push(...[caption, sub].filter((line) => widthOf(line, STYLE.small) > 126));
+    if (!def) continue;
     const shot = {
       t: 0, dur: def.durS, caption, sub, points: /^[^;]*?\bvalue:/.test(call) ? "1,234,560" : "", value: 1234560,
       marks: [true, false, true], live: undefined, art: (name: string) => art.get(name) ?? { w: 0, h: 0, frames: [new Uint8Array(0)] },
