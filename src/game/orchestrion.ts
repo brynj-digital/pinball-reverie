@@ -145,6 +145,9 @@ export class OrchestrionLogic implements TableLogic {
   private streak = 1;
   // tutti
   private owing = new Set<Section>();
+  /** Until then a multiball is kept at its full number of balls. */
+  private fullUntil = -Infinity;
+  private fullAt = 0;
   // keep time
   private beatZero = 0;
   private taps: (boolean | null)[] = [];
@@ -323,6 +326,7 @@ export class OrchestrionLogic implements TableLogic {
   }
 
   private updateMode(): void {
+    if (this.now < this.fullUntil) this.topUp();
     if (this.mode === "recital" && this.now >= this.wantUntil) this.wantNext();
     if (this.mode === "keepTime") this.updateKeepTime();
     if (this.mode === "performance") this.updatePerformance();
@@ -687,7 +691,7 @@ export class OrchestrionLogic implements TableLogic {
     const { mode } = this;
     if (!mode) return;
     this.mode = null;
-    this.modeUntil = this.soloUntil = this.bowUntil = -Infinity;
+    this.modeUntil = this.soloUntil = this.bowUntil = this.fullUntil = -Infinity;
     this.soloTune = false;
     this.owing.clear();
     this.sheet = [];
@@ -755,18 +759,25 @@ export class OrchestrionLogic implements TableLogic {
     this.begin("tutti", rules.tutti.durationS);
     this.tuttis++;
     this.owing = new Set(SECTION_VOICES);
-    this.openBays(rules.tutti.balls);
+    this.openBays(rules.tutti);
     this.ctx.sfx("multiballStart");
     this.say(this.ctx.scene("tutti", { caption: "TUTTI", sub: "ONE OF EACH SHOT" }));
   }
 
-  /** Let the parked balls go and serve what is missing. */
-  private openBays(balls: number): void {
+  /** Let the parked balls go, which fall straight at the bats, and for the
+   * first seconds serve whatever is missing. */
+  private openBays({ balls, saveS }: { balls: number; saveS: number }): void {
     this.parked = [];
     this.berthed.clear();
     this.ctx.releaseLocks?.();
-    const missing = balls - (this.ctx.liveBalls?.() ?? balls);
-    if (missing > 0) this.ctx.addBalls?.(missing);
+    this.fullAt = balls;
+    this.fullUntil = this.now + saveS;
+    this.topUp();
+  }
+
+  private topUp(): void {
+    const missing = this.fullAt - (this.ctx.liveBalls?.() ?? this.fullAt);
+    if (missing > 0 && !this.ctx.scoring.muted) this.ctx.addBalls?.(missing);
   }
 
   private tuttiHit(section: Section): void {
@@ -866,7 +877,7 @@ export class OrchestrionLogic implements TableLogic {
     this.wind = 100;
     if (this.holding && this.now >= this.soloUntil) {
       this.release();
-      this.openBays(rules.performance.balls);
+      this.openBays(rules.performance);
       this.push(this.ctx.scene("performance", { caption: "EVERYBODY NOW", sub: "ANY SHOT PLAYS IT" }), 3);
     }
     if (this.soloTune && (this.ctx.tuneAt?.() ?? 0) >= 2 * TURN - 1) {

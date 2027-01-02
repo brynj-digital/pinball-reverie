@@ -571,6 +571,13 @@ function tuttiSuite(): void {
   p.hole("swell2", 0.1);
   check("orchestrion: the third stop opens every door and TUTTI has three balls",
     p.logic.mode === "tutti" && p.asked.openedWith.join() === "open,open" && p.asked.live === 3 && p.asked.added === 0, `${p.asked.live} balls`);
+  p.asked.live = 1; // two are lost at once
+  p.run(0.1);
+  const again = p.asked.live;
+  p.run(rules.tutti.saveS);
+  p.asked.live = 2;
+  p.run(0.1);
+  check("orchestrion: a ball lost in the first seconds of TUTTI comes back, and later not", again === 3 && p.asked.live === 2);
   p.labels.length = 0;
   for (const s of SECTIONS) { p.shot(s); p.shot(s); }
   const jackpots = p.labels.filter((l) => l.endsWith("JACKPOT"));

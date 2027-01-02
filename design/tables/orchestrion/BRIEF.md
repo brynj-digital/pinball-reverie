@@ -429,7 +429,8 @@ third bay or the console lets everything go: three balls, scores × 2. Each of
 the five sections has one 10,000 jackpot lit (pipe, bell, kettle, full run,
 stop). All five: FULL ORCHESTRA 30,000, and all five light again. In the
 simulators parking is a virtual clunk and release, and the 30 s run on one
-ball. It ends on the timer; spare balls play on for nothing extra.
+ball. It ends on the timer; spare balls play on for nothing extra. For the first 8 s a
+ball that is lost is served again, in THE PERFORMANCE too.
 
 **KEEP TIME** (display video mode, 8 s, in the console). The conductor has
 lost the beat. Four beats are counted in, then tap either flipper on the next
@@ -494,9 +495,9 @@ Block for `design/tables/orchestrion/rules.json`.
   "stop": { "points": 3000, "holdS": 1.2 },
   "console": { "holdS": 2, "ladder": [5000, 10000, 15000] },
   "recital": { "durationS": 30, "minPins": 8, "freshPins": 8, "pinS": 6, "step": 10000, "maxStep": 5 },
-  "tutti": { "parked": 2, "balls": 3, "durationS": 30, "jackpot": 10000, "fullOrchestra": 30000, "scoreFactor": 2 },
+  "tutti": { "parked": 2, "balls": 3, "durationS": 30, "jackpot": 10000, "fullOrchestra": 30000, "scoreFactor": 2, "saveS": 8 },
   "keepTime": { "countIn": 4, "beats": 8, "windowS": 0.17, "points": 3000, "fillAt": 6, "allPoints": 25000, "durationS": 8 },
-  "performance": { "recitals": 2, "tuttis": 1, "soloS": 8.9, "durationS": 36, "balls": 3, "pin": 8000, "pinStep": 500, "lastChord": 100000, "lastChordS": 4, "scoreFactor": 2 },
+  "performance": { "recitals": 2, "tuttis": 1, "soloS": 8.9, "durationS": 36, "balls": 3, "pin": 8000, "pinStep": 500, "lastChord": 100000, "lastChordS": 4, "scoreFactor": 2, "saveS": 8 },
   "skill": { "points": 15000, "bonusUnit": 500 }
 }
 ```
@@ -881,7 +882,11 @@ Grey version, 2027-01-02. What differs from the design, and why.
   launch is one, so each serve is a chance to hear it filled up, and so is the end of the game.
 - *KEEP TIME* counts in on the music's next beat. Its seconds are not ticked.
 - *The first pipe* of a game is I, the widest.
-- *`rules.json`* has three more keys under `notes`: `stopChords`, `ribs`, `governor`.
+- *Eight seconds of grace* when the balls are let go. Two parked balls fall straight at the
+  bats side by side and reach them together after 1.9 s; pressing both bats at once saved
+  both in 10 of 36 tries and lost one in most of the others.
+- *`rules.json`* has three more keys under `notes`: `stopChords`, `ribs`, `governor`, and `saveS`
+  in `tutti` and `performance`.
 
 **Sound**, rendered through the real engine and measured
 
