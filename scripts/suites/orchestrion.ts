@@ -563,7 +563,6 @@ function gettersTouch(logic: Insides): string {
 function tuttiSuite(): void {
   const p = onPaper({ band: true });
   p.launch();
-  p.hole("swell1");
   p.hole("swell2");
   const before = p.asked.locked.length;
   p.hole("swell1", 0.1);
@@ -571,7 +570,7 @@ function tuttiSuite(): void {
   p.launch();
   p.hole("swell3", 0.1);
   const where = p.asked.locked.map(({ id, x }) => `${id} ${x}`).join(", ");
-  check("orchestrion: once the reeds are awake a stop keeps the ball, behind its own shutter", before === 0 && first && where === "swell1 0.226, swell3 0.326", where);
+  check("orchestrion: the stop that wakes the reeds keeps the ball behind its shutter, and so does the next", before === 0 && first && p.logic.awake("reeds") && where === "swell1 0.226, swell3 0.326", where);
   p.launch();
   p.hole("swell2", 0.1);
   const one = p.logic.mode === "tutti" && p.asked.openedWith.join() === "open" && p.asked.live === 2 && p.logic.diverterBlade("swell3") === "shut" && !p.logic.kickerLit("swell3");
@@ -581,10 +580,14 @@ function tuttiSuite(): void {
   p.asked.live = 1; // two are lost at once
   p.run(0.1);
   const again = p.asked.live;
-  p.run(rules.multiball.saveS);
+  p.run(rules.multiball.saveS - 0.3);
   p.asked.live = 2;
   p.run(0.1);
-  check("orchestrion: a ball lost in the first seconds of TUTTI comes back, and later not", again === 3 && p.asked.live === 2);
+  const late = p.asked.live;
+  p.run(0.2);
+  p.asked.live = 2;
+  p.run(0.1);
+  check("orchestrion: a ball lost within seconds of the last shutter comes back, and later not", again === 3 && late === 3 && p.asked.live === 2, `${again}, ${late}, ${p.asked.live}`);
   p.labels.length = 0;
   for (const s of SECTIONS) { p.shot(s); p.shot(s); }
   const jackpots = p.labels.filter((l) => l.endsWith("JACKPOT"));
@@ -1074,6 +1077,81 @@ function momentSuite(): void {
   check("orchestrion: a tilt ends every mode, lets go of the ball and puts out the pedal", held.length === 0, held.join());
 }
 
+/** Hours of anything at any time: three balls, tilts, drains and new games in
+ * the middle of whatever is going on. */
+function chaosSuite(): void {
+  const p = onPaper();
+  const { logic, asked, bus } = p;
+  let seed = 7;
+  const rand = (n: number): number => ((seed = (seed * 16807) % 2147483647), seed % n);
+  const faults = new Map<string, number>();
+  const wrong = (what: string): void => void faults.set(what, (faults.get(what) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  bus.on("mode", ({ kind }) => seen.set(kind, (seen.get(kind) ?? 0) + 1));
+  const longest: Record<string, number> = { recital: 32, tutti: 30, keepTime: 8, performance: 44.9 + rules.performance.lastChordS };
+  let mode: string | null = null;
+  let since = 0;
+  let consoleUntil = 0;
+  const down = new Set<number>();
+  const loose = (): number => asked.live - (asked.held || logic.now < consoleUntil ? 1 : 0);
+  const watch = (): void => {
+    if (logic.mode !== mode) [mode, since] = [logic.mode, logic.now];
+    if (mode && logic.now - since > longest[mode] + 0.1) wrong(`${mode} goes on and on`);
+    if (asked.held !== logic.holding) wrong("a ball is held and the rules do not know");
+    if (asked.held && mode !== "keepTime" && mode !== "performance") wrong("a ball is held for nothing");
+    if (asked.locked.length !== logic.berthed.size) wrong("parked balls and shut doors differ");
+    if (logic.berthed.size > rules.tutti.parked) wrong("too many parked");
+    if (asked.live > rules.multiball.balls) wrong(`${asked.live} balls`);
+    if (!(logic.wind >= 0 && logic.wind <= 100) || logic.pins.length > 16) wrong("wind or pins out of range");
+    const lines = [logic.dmdStatus?.() ?? "", ...logic.statusReport!().flat(), logic.dmdMode?.()?.label ?? ""];
+    if (lines.some((l) => / 0 MORE|-\d|undefined|NaN/.test(` ${l}`))) wrong(lines.find((l) => / 0 MORE|-\d|undefined|NaN/.test(` ${l}`))!);
+    if (mode === "recital" && !logic.sheet[logic.sheetAt]) wrong("no note is asked for");
+    if (mode === "tutti" && !logic.owing.size) wrong("no jackpot is lit");
+  };
+  p.launch();
+  for (let i = 0; i < 5000; i++) {
+    const ballId = rand(3);
+    const dice = rand(100);
+    if (dice < 14) p.pipe(rand(5) + 1);
+    else if (dice < 26) {
+      const bell = rand(5) + 1;
+      if (!down.has(bell)) p.bell(bell);
+      if (down.add(bell).size === 5) (down.clear(), bus.emit("bankComplete", {}));
+    }
+    else if (dice < 36) p.kettle(rand(3) + 1);
+    else if (dice < 44) for (let n = 1; n <= 8; n++) (p.key(n, ballId), p.run(0.05, watch));
+    else if (dice < 48) p.rib();
+    else if (dice < 52) bus.emit("sensor", { kind: "ramp-entry", ballId });
+    else if (dice < 56) for (let n = 1; n <= 6; n++) bus.emit("sensor", { kind: "lane", id: `over${n}`, ballId });
+    else if (dice < 58) bus.emit("sensor", { kind: "lane", id: "home", ballId });
+    else if (dice < 70) {
+      const bay = `swell${rand(3) + 1}`;
+      if (loose() > 0 && logic.kickerLit(bay) && logic.diverterBlade(bay) === "open") (logic.onCapture(bay), p.run(FIXED_DT, watch));
+    } else if (dice < 80) {
+      if (loose() > 0 && !asked.held && logic.now > consoleUntil) (consoleUntil = logic.now + rules.console.holdS, logic.onCapture("console"));
+    } else if (dice < 82) { if (logic.kickerLit("pedal")) logic.onCapture("pedal"); }
+    else if (dice < 90) logic.onFlipper(rand(2) ? "left" : "right");
+    else if (dice === 90) makeReady(p);
+    else if (dice === 91 && !rand(4)) p.scoring.muted = true;
+    else if (dice < 97 && loose() > 0) {
+      // one drains; the last of them ends the ball, and every third ball the game
+      if (asked.live > 1) asked.live--;
+      else {
+        logic.endBall();
+        p.scoring.muted = false;
+        if (!rand(3)) (logic.resetGame(), (asked.locked.length = 0));
+        p.serve();
+        p.run(0.2, watch);
+        p.launch();
+      }
+    }
+    p.run([0, 0, 0.1, 0.4, 1.5, 4][rand(6)], watch);
+  }
+  const played = ["recital", "tutti", "keepTime", "performance"].map((m) => `${m} ${seen.get(m) ?? 0}`).join(", ");
+  check("orchestrion: whatever comes together, no ball is forgotten and no mode hangs", faults.size === 0 && ["recital", "tutti", "keepTime", "performance"].every((m) => seen.has(m)),
+    [...faults].map(([what, n]) => `${what} ×${n}`).join("; ") || played);
+}
+
 export default function orchestrionSuite(): void {
   notesSuite();
   barrelSuite();
@@ -1087,6 +1165,7 @@ export default function orchestrionSuite(): void {
   performanceSuite();
   trafficSuite();
   momentSuite();
+  chaosSuite();
   newGameSuite();
   wordSuite();
   shotSuite();

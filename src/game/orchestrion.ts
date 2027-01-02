@@ -634,11 +634,10 @@ export class OrchestrionLogic implements TableLogic {
     this.trunkUntil = at + rules.console.trunkS;
   }
 
-  /** A stop is drawn: its chord, its pin, its voice for the tune. Once the
-   * reeds are awake the bay keeps the ball, for TUTTI. */
+  /** A stop is drawn: its chord, its pin, its voice for the tune. From the one
+   * that wakes the reeds on, the bay keeps the ball, for TUTTI. */
   private onStop(bay: number): void {
     const id = BAYS[bay];
-    const wasAwake = this.awakeNow.has("reeds");
     this.stops++;
     this.hop.reeds = 1;
     const value = this.ctx.scoring.award(rules.stop.points * this.worth("reeds"), `STOP ${bay + 1}`);
@@ -652,9 +651,9 @@ export class OrchestrionLogic implements TableLogic {
       this.tuneDue = true;
       this.say(this.ctx.scene("stop", { caption: `STOP ${bay + 1}`, sub: `TUNE ON ${NAME[this.voice as Section]}`, value }));
     }
-    if (!wasAwake) {
-      if (this.stops >= rules.sections.stops) this.wake("reeds");
-    } else if (this.tuttiReady) this.startTutti();
+    if (this.stops >= rules.sections.stops) this.wake("reeds");
+    if (!this.awakeNow.has("reeds")) return;
+    if (this.tuttiReady) this.startTutti();
     else if (!this.mode) this.park(id, bay);
   }
 
@@ -770,23 +769,24 @@ export class OrchestrionLogic implements TableLogic {
     this.begin("tutti", rules.tutti.durationS);
     this.tuttis++;
     this.owing = new Set(SECTION_VOICES);
-    this.openBays(rules.multiball.saveS);
+    this.openBays();
     this.ctx.sfx("multiballStart");
     this.say(this.ctx.scene("tutti", { caption: "TUTTI", sub: "ONE OF EACH SHOT" }));
   }
 
   /** From now on the bays let their balls go. */
-  private openBays(saveS: number): void {
+  private openBays(): void {
     this.nextOutAt = this.now;
-    this.fullUntil = this.now + saveS;
+    this.fullUntil = this.now + rules.multiball.saveS;
   }
 
-  /** One at a time, as they fall straight at the bats; and for these first
-   * seconds a ball that is missing is served. */
+  /** One at a time, as they fall straight at the bats; and until some seconds
+   * after the last of them a ball that is missing is served. */
   private letOut(): void {
-    const { balls, doorS } = rules.multiball;
+    const { balls, doorS, saveS } = rules.multiball;
     if (this.parked.length && this.now >= this.nextOutAt) {
       this.nextOutAt = this.now + doorS;
+      this.fullUntil = this.now + saveS;
       this.berthed.delete(this.parked.shift()!);
       this.ctx.releaseLocks?.(1);
     }
@@ -899,7 +899,7 @@ export class OrchestrionLogic implements TableLogic {
     this.wind = 100;
     if (this.holding && this.now >= this.soloUntil) {
       this.release();
-      this.openBays(rules.multiball.saveS);
+      this.openBays();
       this.push(this.ctx.scene("performance", { caption: "EVERYBODY NOW", sub: "ANY SHOT PLAYS IT" }), 3);
     }
     if (this.soloTune && (this.ctx.tuneAt?.() ?? 0) >= 2 * TURN - 1) {
