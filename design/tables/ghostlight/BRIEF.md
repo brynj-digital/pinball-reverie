@@ -1,9 +1,10 @@
 # Ghost Light: Table 11 design brief (M18)
 
-**Status: DESIGNED, not built (2027-01-02).** Table id `ghostlight`. The
-geometry below was drawn to scale and run through the repository's real
+**Status: BUILT IN GREY (2027-01-02), waiting for the player.** Table id
+`ghostlight`. What the real thing changed is in §9, and the body says what was
+built. The geometry below was drawn to scale and run through the repository's real
 physics in a scratch rig before this was written; the numbers quoted are
-measured, and §8 says plainly what was not proven. Nothing is painted until
+measured, and §8 says what was not proven before the build. Nothing is painted until
 the player has passed the grey version. Edited the same day: the whole table was
 turned into its mirror image, so that its plunger is on the **left**, and run
 again on the new engine's own classes.
@@ -320,7 +321,7 @@ move before being asked to earn it.
 2. **STANDBY:** the red cue lamp at the desk comes on and stays on.
 3. **GO:** the desk takes the ball and the lamp turns green. The scene changes
    **while the ball is safe in the desk**: `cueHoldS` 3.2 against the engine's
-   `changeS` 1.6. The ball comes out to a finished room.
+   `changeS` 1.6. The ball comes out to a finished room. GO pays 5,000.
 4. **The act.** Make the main shots to play the scene.
 5. **CURTAIN:** the red lamp again, the desk again, the act bonus, and the set
    flies out. Hitting the desk within 8 s of STANDBY is **ON CUE** and doubles
@@ -369,12 +370,13 @@ Crossover lap: one wing sensor and then the other within 3.5 s, either order.
 
 - **THE GHOST LIGHT BURNING is the pit save.** While it burns, a ball lost
   between the bats is caught and thrown back up through the star trap to the
-  right bat. Catching a ball blows the lamp out. It is lit at the start of every
-  ball and relit at every curtain, or by 5 touches of the lamp on the bare
-  stage. Lamp `ghost` shows it in every state. `kickerLit("pit")` is exactly
+  right bat. Catching a ball blows the lamp out. Every ball from the plunger has
+  it lit, one the ball saver gives back included. It is relit at every curtain,
+  or by 5 touches of the lamp on the bare stage. Lamp `ghost` shows it in every
+  state, and so does the PIT SAVE sign between the bats. `kickerLit("pit")` is exactly
   this flag.
-- **THE IRON**, the safety curtain, closes the outlane for 12 s at the start of
-  each ball, at every GO and for each C-U-E completed, and throughout THE GET
+- **THE IRON**, the safety curtain, closes the outlane for 12 s from the
+  moment a plunged ball goes through the stage door, at every GO and for each C-U-E completed, and throughout THE GET
   OUT. It blinks for its last 3 s.
 - The usual ball saver runs on top of both.
 
@@ -393,7 +395,8 @@ call 500, main shot 500).
 ### 3.5 The prompt desk
 
 One award per capture, in this order: GO, CURTAIN, THE GET OUT, DOUBLE ACT,
-DRY, otherwise the next **call**, which wraps:
+DRY, otherwise the next **call**, which wraps. DOUBLE ACT and DRY wait while
+two balls are in play.
 
 THE HALF 5,000 → THE QUARTER 10,000 → THE FIVE 15,000 → BEGINNERS 25,000, which
 also lights DRY.
@@ -402,8 +405,8 @@ also lights DRY.
 
 An actor has dried and the ball is the prompter. The play is in rhyme: the
 display shows a line and a half, and two words, left and right. The flipper on
-the side of the word that rhymes gives the prompt. Four prompts of 2.8 s after
-a 0.8 s opening, so 12 s in all. 10,000 each, and 20,000 more for all four. No
+the side of the word that rhymes gives the prompt. A 1.8 s opening, then four
+prompts of 3.2 s, each with 0.7 s for the answer: 17 s at the most. 10,000 each, and 20,000 more for all four. No
 answer counts as a miss. The prompts come in a fixed rotating order, never at
 random. The ball is held with `holdScoop("desk", true)` from `onCapture`, and
 let go by a timer.
@@ -486,9 +489,9 @@ numbers.
   the 1.6 s a change takes: the ball had fallen to y 890 or lower in every one,
   below the lowest piece of any set (y 678), and no piece would have had to
   wait.
-- **Otherwise** the engine holds that one piece up until the ball has gone. It
-  hangs visibly above its spike marks, swaying, which is honest and rather
-  funny.
+- **Otherwise** the engine holds that one piece up until the ball has gone. In
+  3D it appears when it lands. In 2D a set is one picture, so the piece is
+  drawn as landed for that moment (§9).
 - A rider on the stairs keeps the surface until it leaves. A ball caught in
   the hollow tree goes on to the star trap even if the wood has gone.
 - Free the old set first, land the new one after: the bare stage between them
@@ -502,13 +505,17 @@ TURNS 2/3`. `dmdMode` carries DOUBLE ACT (label JACKPOT), THE GET OUT (label
 STRIKE) and DRY. `statusReport` pages: the show, the house, the company, the
 desk.
 
-Lamps: `standby` (89,880) red, `go` (119,908) green, both in the apron under
-the rake; `ghost` (315,880); `iron` (497,690); `line-1` (471,350), `line-2`
-(471,480), `line-3` (95,440); `desk` (105,612); `lap-l` (135,300), `lap-r`
-(543,420); `double-1` (415,640), `double-2` (385,625), `double-3` (355,640);
-`stair` (253,700), `door` (342,490), `hollow` (360,520), `waltz-l` (219,520),
-`waltz-r` (381,520); `tier-2` to `tier-6` (505,975) (483,981) (461,987) (439,993)
-(417,999). Lamps of a set that is not standing return 0.
+Lamps: `standby` (78,905) red, `go` (78,935) green, both in the apron under
+the rake; `ghost` (315,880); `iron` (497,690); `line-1` (431,350), `line-2`
+(431,480), `line-3` (134,440); `desk` (105,612); `lap-l` (92,290), `lap-r`
+(542,420); `double-1` (357,706), `double-2` (385,717), `double-3` (413,706)
+under the star trap; `stage` (360,470), one lamp shared by the main shots of
+the three sets; `tier-2` to `tier-6` in a row at y 984, x 422 to 510.
+
+An arrow on the floor points at every shot that is wanted now: red for the
+desk, green for everything else. STANDBY, HIT THE PROMPT DESK is written large
+across the stage while the red lamp is lit, and GO in green while the set
+comes in.
 
 **With no sound** everything above is still told twice: cue lamps and the
 display for every cue, spike marks for every change, blinking for the iron, a
@@ -526,7 +533,7 @@ lamp for the save. Sound only ever repeats it.
   "show": { "changeS": 1.6, "cueHoldS": 3.2, "onCueS": 8, "onCueFactor": 2,
             "linesNeeded": [0, 1, 2], "linesNeededAgain": [1, 2, 3],
             "shotsNeeded": [1, 2, 3], "shotsNeededAgain": [2, 3, 4],
-            "shotPoints": [10000, 7500, 5000], "actBonus": [25000, 35000, 50000],
+            "goPoints": 5000, "shotPoints": [10000, 7500, 5000], "actBonus": [25000, 35000, 50000],
             "knockPoints": 1000, "knocksPerGuest": 3, "watchingPoints": 5000,
             "waltzS": 1.5, "changePartners": 10000, "shotUnits": 500 },
   "ghostLight": { "relightHits": 5 },
@@ -534,7 +541,7 @@ lamp for the save. Sound only ever repeats it.
   "desk": { "holdS": 2.0, "bonusUnit": 500,
             "rungs": [ { "name": "THE HALF", "points": 5000 }, { "name": "THE QUARTER", "points": 10000 },
                        { "name": "THE FIVE", "points": 15000 }, { "name": "BEGINNERS", "points": 25000 } ] },
-  "dry": { "introS": 0.8, "prompts": 4, "promptS": 2.8, "promptValue": 10000, "perfect": 20000 },
+  "dry": { "introS": 1.8, "prompts": 4, "promptS": 3.2, "answerS": 0.7, "promptValue": 10000, "perfect": 20000 },
   "doubleAct": { "lapsNeeded": 3, "capS": 60, "oneBallS": 25, "balls": 1, "scoreFactor": 2,
                  "jackpot": 15000, "jackpotStep": 5000, "maxJackpot": 50000,
                  "jackpotsForCall": 3, "curtainCall": 50000 },
@@ -578,15 +585,17 @@ plainly plywood from the side. The beauty is in the light on it.
 **Parts** (`art-part-*`): `set-bare`, `set-hall`, `set-wood`, `set-ballroom`,
 which follow the scenery; `hall-stairs` (`set: "hall"`, `over: "ramp"`); `spikes-hall`, `-wood`, `-ballroom` (`alpha` 0.12 at
 rest, 1 in a change); `line-1` to `-3`, a counterweight that runs up its rail
-(`dy`) as its line is worked; `trap`, the star trap's lid (`angle`); `pit`, its
-cover, shut when the lamp is out; `house`, rows of seats that tip down
-(`level` = tier / 6); `curtain` (`level`, negative, from the top), for the one
-second of CURTAIN only.
+(`dy`) as its line is worked; `trap`, the star trap's lid (`angle`); `pit`, the
+PIT SAVE sign, there while the lamp burns; `house`, rows of seats that tip down
+(`level` from 0 at ×1 to 1 at ×6); `sign-standby` and `sign-go`; `aim-*`, the
+arrows; `ghost-lamp` and `lamp-out`, `wood-eyes`, which lie on top of the
+bumpers. A `curtain` part was left out: it would hide the set that is flying.
 
 **Light** (`darkness`, eased over 0.6 s in `update`): bare 0.35, hall 0.15,
-wood 0.7, ballroom 0, during a change 0.85, THE GET OUT 0.5. The pool round
-the ball is the follow spot: whoever is up there never loses it. Bumper eyes,
-lamps and targets must stay readable at 0.7.
+wood 0.4, ballroom 0, during a change 0.55, THE GET OUT 0.5. The pool round
+the ball is the follow spot: whoever is up there never loses it. Flat grey art
+could not be read at the 0.7 and 0.85 first written here; the painted wood may
+go darker if its eyes, arrows and labels still read.
 
 **Backglass:** the back of the actor's view: an empty auditorium, rows going up
 into the dark, one small lamp in the foreground and one seat already down.
@@ -624,8 +633,8 @@ figure runs through it: **the understudy**, a round head and a suitcase.
 
 `lockup` is the picture the table is for. Give it six seconds.
 
-Attract tips: ANY ROPE READIES ACT ONE / RED LAMP LIT? HIT THE PROMPT DESK /
-HOLD RIGHT TO CATCH A FULL PLUNGE / THE LAMP SAVES ONE BALL. KEEP IT LIT.
+Attract tips: RED LAMP LIT? HIT THE PROMPT DESK / HOLD RIGHT TO CATCH A FULL
+PLUNGE / THE LAMP SAVES ONE LOST BALL / LAP THE CROSSOVER FOR TWO BALLS.
 
 ## 6. Sound
 
@@ -749,16 +758,11 @@ standing at all was run on one grid only, and was clean.
 - A robot with fair timing loses 21 to 23 balls in 600 s of play in every state.
   The existing nine lose it 20 to 44. So this is one of the kinder tables.
 
-**Measure again in the real game:** `soak` over 60
-seeds with the real rules; drains 43 to 60; each main shot from its own
-bat; the desk from the right bat in every state; a full plunge to the third bat
-in every state; the pit to the right bat.
+**Measured again in the real game:** §9.
 
-**Not proven.** The rules were only run in the rough form of §3.1, without the
-display, DRY, THE GET OUT or the plunge as a choice. Nobody has played it: whether one
-button for two bats feels clever or clumsy is the first question for the
-player. The pace of the show (an act in one to two minutes of fair play) is a
-guess. Rates at 0.7 darkness are for a player who can see.
+**Not proven.** No person has played it: whether one button for two bats feels
+clever or clumsy is the first question for the player. The pace of the show is
+known only for robots.
 
 **Watch**
 
@@ -770,17 +774,99 @@ guess. Rates at 0.7 darkness are for a player who can see.
   catch before lowering what a tier needs.
 - The stairs are the hardest main shot and only the right bat has them. One is
   enough for the act, and three knocks stand in for it. Leave the stair's width alone.
-- Line 3 is a third bat or luck shot, 3 flips in 64. C-U-E covers for it.
+- Line 3 is a third bat or luck shot, 10 flips in 64. C-U-E covers for it.
 - In the hall 20 of the left bat's 64 flips pass to the third bat and 14 hit
   nothing that scores. Fine if the pass is understood, dull if not: the display
   tip matters.
-- An extra ball could follow the plunged one into the shooter lane in the 0.7 s
-  the stage door is open, if the saver serves a ball during DOUBLE ACT. The
-  plunger only drives the first ball. Look for it; if it happens, keep the door
-  shut while extras are alive and serve through the star trap.
+- An extra ball cannot follow a plunged one through the stage door: while an
+  extra is in play a lost first ball is never served again from the plunger, the
+  extra takes its place.
 
 **Cut line**, first to go first: the two-part draw order (let the stairs draw
 under everything); `curtain` and `house` parts; six of the twelve prompts;
 CURTAIN CALL; CHANGE PARTNERS and ALL THREE WATCHING; darkness, except in the
 wood. **Never cut:** three sets and the bare stage, the change with the ball in
 the desk, spike marks, the third bat, and the lamp as the last shot.
+
+## 9. Build record
+
+Grey version, 2027-01-02. The physics is this brief's drawing, to the
+millimetre: no wall, sensor or piece of scenery had to move.
+
+**Measured with the real rules**
+
+- `soak`, 60 seeds of 600 s: 0 stuck, 0 off the table, 37 to 50 drains, 43.8 on
+  average. The low end of the family; 18 of the 60 are under 43.
+- `gridcheck`: 20 states, 33,246 balls at 15 mm and 151,220 at 7 mm, nothing
+  trapped.
+- `crowd`, ten runs of 75 s each: two balls and three balls, no jam, none off
+  the table, never pressed more than 0.8 mm into each other.
+- Every main shot from the bats of §2.5, out of 64 flips a bat. Bare: desk from
+  the right 13; crossover from right, third and left 11, 9 and 3; line 1 and 2
+  from the left 12 and 6; line 3 from the third 10, C-U-E 12, the lamp 20. Hall:
+  stairs from the right 6, the door from left and third 16 and 12. Wood: the
+  tree from third, left and right 15, 5 and 3. Ballroom: a full turn from
+  third, right and left 23, 10 and 5. The desk from the right bat makes 13 to 15
+  in every set.
+
+Three-ball games on the real rules, 15 runs of 600 s for each robot:
+
+| | Random bats | Flips when a ball is near, with imperfect timing |
+|---|---|---|
+| Seconds a ball | 13.2 | 52.6 |
+| Games that saw a set fly in | 27% | 92% |
+| One curtain or more | 1 game of 220 | 82% |
+| Two / three or more | none | 41% / 14% |
+| Median score | 17,980 | 212,070 |
+| Best | 84,080 | 2,487,840 |
+
+The second robot loses 11 to 12 balls in 600 s here, and 10 on Moondial, 16 on
+The Night Mail, 17 on Thunderhead, 24 on Midnight Midway and 26 on
+Glasshouse: one of the kind tables, as §8 expected.
+
+**The plunge**, the same on the bare stage and in the ballroom, which were the
+two swept: under 1.10 m/s it falls short of the book; 1.10 to 1.30 signs it
+(0.30 to 0.73 m/s there) and comes back; 1.35 to 1.50 falls through the door
+down the desk side; 1.55 to 1.60 reaches C-U-E; 1.65 and more lands on the
+third bat. In every set a full plunge lies still on the third bat while right
+is held.
+
+**From a ball caught there,** let go and flipped again: after 0.50 to 0.55 s
+C-U-E, 0.57 to 0.65 the lamp, 0.66 to 0.69 the crossover, and in the
+ballroom eight of 23 timings are a full turn. So the catch is a real way to
+aim, and the window for each shot is 25 to 80 ms.
+
+**What changed, and why**
+
+- **The lamp is relit whenever a ball is served**, not when the last one ends.
+  With the second, a ball given back by the saver had no pit save, and the
+  simulator, which never ends a ball, drained 66 to 84 times in 600 s.
+- **The iron's first 12 s run from the stage door.** From the serve they were
+  spent while the ball lay on the plunger.
+- **DRY is slower** (3.2 s a prompt, not 2.8, and a longer opening). Without a
+  picture each rhyme takes two screens of words.
+- **DOUBLE ACT and DRY only start with one ball in play.** DRY holds the ball in
+  the desk, and a second ball would run loose while the player reads.
+- **GO pays 5,000.** Without it a first ball that did the one thing asked of it
+  could end on a score of 0.
+- **Five lamps became one.** Lamps cannot belong to a set, so those of the
+  absent sets stood about as dead lenses on every other. `stage` is where all
+  three rooms can use it, and the arrows say which shot is meant.
+- **Arrows, STANDBY and GO on the floor** are new. Lamps alone did not tell a
+  stranger what to shoot.
+- **Darkness** came down (§4).
+- **The tip ANY ROPE READIES ACT ONE** was untrue, as ACT ONE needs no rope.
+- **The display** shows words through the shared scenes `award`, `jackpot`,
+  `skill` and `saved`. The keys of §5 come with its book. Where an award has a
+  value and a second line, they are two screens.
+
+**Engine:** one line. The attract show pulsed the bumpers of sets that were not
+standing (`Game`).
+
+**Known and left**
+
+- A piece that waits for the ball under it is drawn as landed in 2D (§3.10).
+  It can only happen in THE GET OUT, and for a moment.
+- `newGameSuite` in `simcheck` starts each table's video mode from its first
+  scoop shot. Here that shot is always GO, so DRY has the same tests in
+  `scripts/suites/ghostlight.ts` instead.
