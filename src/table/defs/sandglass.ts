@@ -122,6 +122,8 @@ const GEOMETRY: TableGeometry = {
   states: [
     { name: "noon", gravity: 1, blades: { nightcap: "noon", nooncap: "noon" }, from: [{ x: 0.5475, y: 1.13 }] },
     { name: "night", gravity: -1, blades: { nightcap: "night", nooncap: "night" }, from: [{ x: 0.26, y: 0.617 }] },
+    // the arch waits for a ball that is still up there
+    { name: "coming home", gravity: 1, blades: { nightcap: "night", nooncap: "noon" }, from: [{ x: 0.26, y: 0.617 }] },
   ],
   parts: [
     { id: "sand-noon", x: 0.006, y: 0.7, w: 0.508, h: 0.25 },

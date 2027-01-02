@@ -445,8 +445,8 @@ export class SandglassLogic implements TableLogic {
   }
 
   private panLit(end: End): boolean {
-    // the end the glass is leaving: sweep up whatever is still there
-    if (end !== this.end) return this.turning || this.long;
+    // behind the bats that sleep a ball could lie for ever: sweep it up
+    if (end !== this.end) return true;
     return this.panFree || (end === "night" && this.sand >= rules.pan.cost);
   }
 
