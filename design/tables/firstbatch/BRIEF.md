@@ -318,7 +318,8 @@ Order 5 lights **ONE FOR LUCK** at the oven.
   the top belt moves the ball, and a tap half way along changes its mind. **A ball over a letter
   that is already lit lights the nearest unlit one** (the left one of two equally near). Without
   this the set would hardly ever be finished: a fair robot crosses D 17 times in 600 s of play, O 2,
-  U 2, G 4 and H 4. With it every ball up there counts, and steering still chooses which.
+  U 2, G 4 and H 4. With it every ball up there counts, and steering still chooses which. The
+  letters wait during BAKER'S DOZEN: thirteen balls would take the bonus multiplier to 6 by luck.
 - **Windows:** three targets cool the oven; all three pay 5,000 and then close again in
   the engine's usual time.
 - **Bell run:** 7,500 for ringing the bell.
@@ -344,7 +345,9 @@ loaf goes in the drawer by itself.** The ball is locked there and a new one is s
 
 The dough then rises while you play, and you decide when to take it out, by hitting
 the drawer or the oven. A ball in the drawer is thrown out first and the dough follows 0.3 s
-later; a ball in the oven is a loaf as well, and a golden one lights the first jackpot:
+later; a ball in the oven is a loaf as well, and a golden one lights the first jackpot. From then until
+THE RISE is over the drawer catches nothing and its lamp is out, because it is giving balls out.
+It never comes out by itself while the last ball is draining, or once BAKER'S DOZEN has begun.
 
 | Time in the drawer | Balls | |
 |---|---|---|
@@ -383,9 +386,9 @@ Lit by five orders, started at the oven.
    Never two at once, and never from the plunger.
 4. That starts the clock. For its first **20 s** a lost ball is replaced, 0.5 s after
    it is lost, up to but **never more than 13 live.** After that the numbers fall.
-5. Each ball up the riser sells a loaf: 10,000, at most one every 1.2 s, because the till
-   does one at a time. The **thirteenth sale pays 150,000, ONE FOR LUCK,** and a new
-   dozen starts at 50,000 for its thirteenth.
+5. Each ball up the riser sells a loaf: 5,000, at most one every 1.2 s, because the till
+   does one at a time. The **thirteenth sale pays 75,000, ONE FOR LUCK,** and a new
+   dozen starts at 25,000 for its thirteenth. All of it is doubled by point 6.
 6. The mode ends 45 s after the clock starts, or when one ball is left after the 20 s.
    Score factor ×2 throughout (`eclipseFactor`, as the other wizards do).
    Whatever is still rolling stays in play. Orders begin again from 1, with every payment ×1.5.
@@ -398,7 +401,7 @@ about 40 s, a good one for the whole minute; nobody is thrown out early, because
 the 20 s of replacement. A robot in the real game that never aims sold 7 and 11 loaves; one that
 set the belts right after every left flip sold 15 and 16, and heard ONE FOR LUCK after 30 s.
 
-*With one ball* it is 45 s in which the riser sells 10,000 at a time. It ends on time.
+*With one ball* it is 45 s in which the riser sells 10,000 (5,000 doubled) at a time. It ends on time.
 
 ### 3.8 Staying alive
 
@@ -483,8 +486,8 @@ Scenes in `scenes/firstbatch.ts`, key and idea:
 | `dozen` | a tray filling as loaves sell; the thirteenth does not fit, and is put on top |
 | `dozendone` | empty tray, swept; the light goes out; outside it is getting light |
 
-Mode total page after THE RISE and BAKER'S DOZEN, as usual. `statusReport`: order and
-what it lacks, loaves on the rack, loaves baked, raw and burnt.
+Mode total page after THE RISE and BAKER'S DOZEN, as usual, and no sale may push it off. `statusReport`:
+order and what it lacks, loaves on the rack, loaves baked, raw and burnt; in the wizard only where to shoot.
 
 Attract tips: "LEFT TO BAKE, RIGHT TO SELL", "TOO HOT? OPEN A WINDOW", "A DOZEN IS THIRTEEN".
 
@@ -621,7 +624,7 @@ drawer. **Never cut:** the bench, heat, the orders, and the thirteenth loaf.
 | `soak`, 60 seeds | 0 stuck, 0 out of bounds, 43 to 58 drains, mean 49.4 |
 | `crowd`, 10 runs each of 3 and 13 balls | no jams. Pressed into each other 2.1 and 10.1 mm at most: the scoops are live here and let a ball go into its neighbour. Moondial with 13 reaches 7.7, Glasshouse 19.4 |
 | `simcheck`, every timing of the press from three feeds (138 flips a bat) | left: hob 19, shop 9, windows 7. Right: hob 21, oven 4, drawer 3, bell run 2. The line then carries weak balls to both |
-| the fair robot with the real rules, 6 runs of 600 s | 12 balls lost; golden loaves 16, raw 10, burnt 11; about 10 sales, 8 of them warm; THE RISE 3 times, EYES 3, the wizard 0.8. In three balls it usually fills 2 to 4 orders |
+| the fair robot with the real rules, 6 runs of 600 s | 12 balls lost; golden loaves 16, raw 10, burnt 11; about 10 sales, 8 of them warm; THE RISE 3 times, EYES 3, the wizard 0.8 |
 
 What the real thing changed:
 
@@ -638,6 +641,39 @@ What the real thing changed:
 - **Chevrons turn over with the belt,** so they always point the way it runs, and are 60 to 72 mm apart, wide
   enough that a fast belt cannot seem to run backwards on a slow screen.
 - **New values:** an unlit drawer pays 500; a ball up the bell run, or a launch, has 3.5 s to ring the bell.
+
+**The same day, checked by somebody who had not built it.** What was wrong, each with a test in
+`scripts/suites/firstbatch.ts` that failed first:
+
+- *Dough in the way of other things.* It could overprove, or still be on its way out, while the oven counted
+  the dozen, and start THE RISE inside BAKER'S DOZEN; and come out by itself in the 0.7 s in which the last
+  ball was already draining, and be lost with it. Time now stands still in both.
+- *The drawer caught the balls it had just given out.* They start inside its sensor. Each one paid
+  EMPTY DRAWER and came out late. It is shut during THE RISE and its lamp is out.
+- *Thirteen balls spelled D-O-U-G-H.* The bonus multiplier went from 1 to 4 or 5 in one mode, by luck, and
+  multiplied everything after it. Letters wait.
+- *The wizard was worth ten games.* 1.2 to 3.2 million, against 120,000 to 275,000 for a whole game. A sale was
+  10,000, the thirteenth 150,000 and then 50,000; now 5,000, 75,000 and 25,000. With a robot that always
+  points the belts right: 24 to 26 loaves, ONE FOR LUCK once or twice, about 500,000 at bonus ×1.
+- *Totals vanished.* The sale of a ball still rolling pushed RISE TOTAL and DOZEN TOTAL off the display at
+  once. They now go first. BAKE FIRST is not shown in a multiball, where it covered the next shot.
+- *A lamp that lied.* After a new game a window lamp could say closed over a target still down.
+- *Empty lines* in the status report during the wizard. And PRESS NOW is now FLIP NOW.
+
+Whole games by two robots that point the belts where the rules want them but do not aim, three balls with the saver:
+
+| | 30 games, now and then late | 24 games, never late |
+|---|---|---|
+| a ball, median (10%, 90%) | 26 s (12, 51) | 37 s (13, 70) |
+| a game | 80 s, 166,000 (27,000 to 457,000) | 116 s, 275,000 (74,000 to 603,000) |
+| orders filled | 0 to 3, mostly 1 or 2 | 1 to 4, mostly 2 |
+| THE RISE, first seen after | 0.7 a game, 46 s | 1.0 a game, 67 s |
+| EYES ON THE OVEN | 0.4 a game | 0.6 a game |
+| biggest sources | STILL WARM 25%, jackpots 13%, shop bell 7%, salt 6% | STILL WARM 24%, jackpots 13%, shop bell 6%, bonus 6% |
+
+With balls that never run out the robot starts the wizard after about 7 minutes. Order 4 is the slowest, about
+2.5 minutes where the others take half a minute to a minute and a half, because the windows are never hit by
+accident. A player can aim at them. If people find it too far off, first lever: two windows instead of three.
 
 Left for the art step: palette tokens and the `bakehouse` field variant in `design/tokens.css`, lettering as
 outlines, the display book, the song and its effects (until then the game borrows another table's), the backglass.

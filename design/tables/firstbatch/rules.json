@@ -46,7 +46,7 @@
   "dozen": {
     "comment": "A ball every serveS until maxLive are out at once, or fullByS has gone. From then, lost balls come back for replaceS and the mode runs for durationS.",
     "introS": 3.5, "serveS": 0.5, "maxLive": 13, "fullByS": 15, "replaceS": 20, "durationS": 45,
-    "sale": 10000, "saleGapS": 1.2, "luckAt": 13, "luck": 150000, "luckAgain": 50000, "scoreFactor": 2
+    "sale": 5000, "saleGapS": 1.2, "luckAt": 13, "luck": 75000, "luckAgain": 25000, "scoreFactor": 2
   },
   "skill": { "maxSpeed": 0.4, "points": 15000, "tooSalty": 1000, "bonusUnit": 500 }
 }
