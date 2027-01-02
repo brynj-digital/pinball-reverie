@@ -10,6 +10,7 @@
  */
 import { Vec2 } from "planck";
 import { EventBus } from "../src/core/EventBus";
+import { Camera, BALL_BACK } from "../src/core/Camera";
 import { PhysicsWorld, FIXED_DT } from "../src/core/PhysicsWorld";
 import { buildSurfaces, contactApplies } from "../src/table/Surfaces";
 import { Ball } from "../src/entities/Ball";
@@ -883,6 +884,21 @@ const mm = (v: number) => `${(v * 1000).toFixed(0)}`;
   check("belt: 13 balls stay in their trough", rig.balls.length === 13 && out === 0 && squeezed < 0.003 && moved > 0.3,
     `${out} steps outside, squeezed ${(squeezed * 1000).toFixed(1)} mm at most`);
   check("belt: 13 balls leave a frame its time", cost < 4, "under 4 ms a step");
+}
+
+// ─────────────────────────── camera ───────────────────────────
+// With the ball held in the middle of a table that turns over, the view goes
+// to the pair it is about to fall to, and keeps the ball in sight.
+{
+  const camera = new Camera(0.575, 1.25, 0.75);
+  const look = (down: number, place?: number) => {
+    for (let i = 0; i < 120; i++) camera.follow(0.617, 1 / 60, down, place);
+    return camera.y;
+  };
+  const sees = (y: number) => y > camera.y + 0.02 && y < camera.y + camera.viewH - 0.02;
+  check("camera: looks at the near flippers before a held ball falls", look(1, BALL_BACK) > 0 && sees(1.18) && sees(0.617), `from ${mm(camera.y)}`);
+  check("camera: and at the far ones once the table has turned", look(-0.7, BALL_BACK) >= 0 && sees(0.09) && sees(0.617), `from ${mm(camera.y)}`);
+  check("camera: every other table is seen as before", Math.abs(look(1) - (0.617 - 0.55 * 0.75)) < 1e-4, `from ${mm(camera.y)}`);
 }
 
 // ─────────────────────────── gridcheck ───────────────────────────

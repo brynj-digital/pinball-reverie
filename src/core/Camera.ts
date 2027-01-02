@@ -1,3 +1,8 @@
+/** A table that turns over is seen with the ball well back in the window: held
+ * in the middle of the table, it will fall to either pair of flippers, and the
+ * player has to see them before it does. */
+export const BALL_BACK = -0.3;
+
 /**
  * Vertical scroll following the ball, clamped to the table (plan §3).
  * Pure data + math; the renderer derives its transform from (y, viewH).
@@ -24,10 +29,13 @@ export class Camera {
 
   /** `down` is the table's gravity, 1 as built to -1 reversed: the ball's
    * place in the window moves over with it, so that the view ahead of a ball
-   * falling up is the same as ahead of one falling down. */
-  follow(targetY: number, dt: number, down = 1): void {
+   * falling up is the same as ahead of one falling down. `place` is how far
+   * that is past the middle of the window, as a share of its height. */
+  follow(targetY: number, dt: number, down = 1, place = 0.05): void {
     const maxY = Math.max(0, this.tableH - this.viewH);
-    const desired = Math.min(maxY, Math.max(0, targetY - this.viewH * (0.5 + 0.05 * down)));
+    // a table may hang by less than its full weight: half is as good as all
+    const way = Math.max(-1, Math.min(1, down * 2));
+    const desired = Math.min(maxY, Math.max(0, targetY - this.viewH * (0.5 + place * way)));
     this.y += (desired - this.y) * Math.min(1, dt * 8);
 
     this.shakeMag *= Math.exp(-dt * 9);

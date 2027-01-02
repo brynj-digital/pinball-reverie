@@ -1,7 +1,7 @@
 import { Vec2 } from "planck";
 import { EventBus } from "./EventBus";
 import { FIXED_DT, PhysicsWorld } from "./PhysicsWorld";
-import { Camera } from "./Camera";
+import { Camera, BALL_BACK } from "./Camera";
 import { Input } from "./Input";
 import { Ball } from "../entities/Ball";
 import { Flipper } from "../entities/Flipper";
@@ -1176,7 +1176,7 @@ export class Game {
       }
       if (cand.length > 0) followY = down < 0 ? Math.min(...cand) : Math.max(...cand);
     }
-    this.camera.follow(followY, dt, down);
+    this.camera.follow(followY, dt, down, g.flippers.far ? BALL_BACK : undefined);
 
     this.renderer.drawFrame(this.snapshot(), this.camera);
   }
