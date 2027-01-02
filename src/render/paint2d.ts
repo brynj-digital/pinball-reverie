@@ -768,19 +768,18 @@ export function partPalette(theme?: TableRenderData["theme"]): PartPalette {
 /** What the dark looks like (STYLE-GUIDE §7): `ink` laid over the table at
  * `veil` strength, except for a pool round the ball that is quite clear out to
  * `clear` m and as dark as the rest at `reach` m. */
-export const DARK = { ink: "4, 5, 10", veil: 0.8, clear: 0.05, reach: 0.17 } as const;
+export const DARK = { ink: "7, 8, 13", veil: 0.8, clear: 0.05, reach: 0.17 } as const;
 
 /**
  * The veil with the pool of light cut out of it, `reach` m either way. Its
  * rim is solid ink, to match whatever plain fill carries on from there.
- * `curve` turns a 0 to 1 depth of ink into the alpha to paint.
  */
-export function darkPool(curve = (depth: number) => depth, px = 256): HTMLCanvasElement {
+export function darkPool(px = 256): HTMLCanvasElement {
   return sprite(DARK.reach, DARK.reach, px / (DARK.reach * 2), (c) => {
     const g = c.createRadialGradient(0, 0, DARK.clear, 0, 0, DARK.reach);
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
-      g.addColorStop(t, `rgba(${DARK.ink}, ${curve(t * t * (3 - 2 * t))})`);
+      g.addColorStop(t, `rgba(${DARK.ink}, ${t * t * (3 - 2 * t)})`);
     }
     c.fillStyle = g;
     c.fillRect(-1, -1, 2, 2);

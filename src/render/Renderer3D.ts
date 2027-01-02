@@ -4,11 +4,19 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { Camera } from "../core/Camera";
-import { BALL_RADIUS, FLIPPER, type FlipperSide, type Pt } from "../table/geometry";
+import { BALL_RADIUS, FLIPPER, type FlipperSide, type PartDef, type Pt } from "../table/geometry";
 import { heightAt, parseTableSvg } from "../table/SvgCollision";
 import { buildSurfaces } from "../table/Surfaces";
-import { bumperFace, LENS_FACE, lensFace, partPalette, slingFace } from "./paint2d";
-import { dropElements, loadBackglassBitmap, loadSvgAt, splitElevatedOverlay } from "./svgImage";
+import { bumperFace, DARK, LENS_FACE, lensFace, partPalette, slingFace } from "./paint2d";
+import {
+  dropElements,
+  loadBackglassBitmap,
+  loadSvgAt,
+  loadSvgBitmap,
+  scenerySets,
+  splitElevatedOverlay,
+  splitParts,
+} from "./svgImage";
 import { isParkedBlade, roundCorners } from "./shape";
 import type {
   EffectKind,
@@ -73,6 +81,16 @@ const RAIL_HIGH = 0.024; // upper rail — walls read taller than the ball
 /** Painted groups that are real geometry in 3D: left on the floor they would
  * show as a flat twin under every rail and ramp. Cast shadows stay. */
 const SOLID_IN_3D = ["art-rails", "art-ramp-backs", "art-vine-ties", "art-vinebed", "art-bed"];
+/** A playfield picture without those groups, nor any called `art-solid-<name>`
+ * (the same thing inside a moving part: the painted walls of a scenery set). */
+function dropSolids(svgText: string): string {
+  const named = [...svgText.matchAll(/ id="(art-solid-[^"]*)"/g)].map((m) => m[1]);
+  return dropElements(svgText, [...SOLID_IN_3D, ...named]);
+}
+/** Raster width of the playfield (px); moving parts match its sharpness. */
+const FIELD_PX = 1280;
+/** Draw order of see-through things, where it matters. Everything else is 0. */
+const ORDER = { floorPart: -2, overPart: 5, veil: 10, light: 11, skin: 12 } as const;
 const PALETTE = {
   bg: 0x0c0d14,
   rail: 0xbdc9dc,
@@ -88,6 +106,14 @@ interface RingFx {
   t: number;
   live: boolean;
   grow: number;
+}
+
+/** A moving part: `turn` sits at the middle of its box, `face` is the piece of
+ * the picture that shows. */
+interface PartMesh {
+  turn: THREE.Group;
+  face: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
 }
 
 export class Renderer3D implements Renderer {
@@ -143,6 +169,19 @@ export class Renderer3D implements Renderer {
   private plungerLastCharge = 0;
   private plungerStrikeAt = -1;
   private built = false;
+
+  /** Moving parts, in the order of TableRenderData.parts (gaps: ramps). */
+  private partMeshes: (PartMesh | undefined)[] = [];
+  /** What comes and goes with the scenery, each in a group of its own. */
+  private pieces: { set: string; id?: string; group: THREE.Group }[] = [];
+  /** The dark, built the first time it falls: a veil over the finished table,
+   * and second skins on what has to show through it. */
+  private veil?: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private batSkins: THREE.MeshStandardMaterial[] = [];
+  private capSkins: THREE.MeshStandardMaterial[] = [];
+  private slingSkins: THREE.MeshStandardMaterial[] = [];
+  private bumperCaps: THREE.Mesh[] = [];
+  private slingMeshes: THREE.Mesh[] = [];
 
   private fx: RingFx[] = [];
   private lastT = 0;
@@ -291,14 +330,14 @@ export class Renderer3D implements Renderer {
       // the same SVG the 2D renderer draws, rasterized once as the plane map
       // It leaves out the rails and ramps: up here they are real geometry, and
       // their painted twins on the floor read as ghosts of them (M10)
-      const baseArt = dropElements(
-        splitElevatedOverlay(this.table.artSvgText)?.base ?? this.table.artSvgText,
-        SOLID_IN_3D,
-      );
+      const cut = this.table.parts && splitParts(this.table.artSvgText, this.table.parts);
+      const art = cut?.base ?? this.table.artSvgText;
+      const baseArt = dropSolids(splitElevatedOverlay(art)?.base ?? art);
+      this.partMeshes = cut?.arts.map((svg, i) => this.buildPart(this.table.parts![i], svg, i)) ?? [];
       loadSvgAt(
         baseArt,
-        1280,
-        Math.round((1280 * this.table.height) / this.table.width),
+        FIELD_PX,
+        Math.round((FIELD_PX * this.table.height) / this.table.width),
         (img) => {
           // bake a subtle lighting pass into the raster (key-light falloff
           // toward bottom-right + edge occlusion): the plane stays unlit for
@@ -335,6 +374,142 @@ export class Renderer3D implements Renderer {
     }
   }
 
+  /** A moving part as a flat picture, just off the floor or just over a ball.
+   * Ramps have none: they are solid up here. */
+  private buildPart(def: PartDef, svg: string, i: number): PartMesh | undefined {
+    if (def.over === "ramp") return undefined;
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(def.w, def.h).rotateX(-Math.PI / 2), mat);
+    // under the shadow catcher and the lamp lenses, in the order declared
+    face.renderOrder = (def.over ? ORDER.overPart : ORDER.floorPart) + i / 100;
+    const turn = new THREE.Group();
+    turn.position.y = def.over ? BALL_RADIUS * 2 + 0.006 : 0.0002;
+    turn.visible = false;
+    turn.add(face);
+    this.scene.add(turn);
+    const px = FIELD_PX / this.table.width;
+    const fit = (m: number): number => Math.max(1, Math.round(m * px));
+    loadSvgBitmap(dropSolids(svg), fit(def.w), fit(def.h), (bmp) => {
+      const tex = new THREE.CanvasTexture(bmp);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      mat.map = tex;
+      mat.needsUpdate = true;
+    }, `art-part-${def.id}`);
+    return { turn, face, mat };
+  }
+
+  /** Set every moving part to its state (TableLogic.part). */
+  private placeParts(snap: WorldSnapshot): void {
+    for (let i = 0; i < this.partMeshes.length; i++) {
+      const p = this.partMeshes[i];
+      const st = snap.parts?.[i];
+      if (!p || !st) continue;
+      const { turn, face, mat } = p;
+      const { x, y, w, h } = this.table.parts![i];
+      const shown = Math.min(1, Math.abs(st.level));
+      turn.visible = mat.map !== null && st.alpha > 0.01 && shown > 0.002;
+      if (!turn.visible) continue;
+      mat.opacity = Math.min(1, st.alpha);
+      turn.position.x = x + w / 2 + st.dx;
+      turn.position.z = y + h / 2 + st.dy;
+      turn.rotation.y = -st.angle;
+      // the piece that shows keeps to the bottom edge, or to the top one
+      const fromTop = st.level < 0;
+      face.scale.z = shown;
+      face.position.z = ((fromTop ? -1 : 1) * (1 - shown) * h) / 2;
+      const tex = mat.map!;
+      if ((st.scrollX !== 0 || st.scrollY !== 0) && tex.wrapS !== THREE.RepeatWrapping) {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+      }
+      // v runs up the table, the other way from y
+      tex.repeat.y = shown;
+      tex.offset.set(-st.scrollX / w, (fromTop ? 1 - shown : 0) + st.scrollY / h);
+    }
+  }
+
+  /** Where to put a piece of the table: straight into the scene, or for
+   * scenery into a group that can leave it again. */
+  private home(set: string | undefined, id?: string): THREE.Object3D {
+    if (!set) return this.scene;
+    const group = new THREE.Group();
+    this.scene.add(group);
+    this.pieces.push({ set, id, group });
+    return group;
+  }
+
+  /** Scenery that does not stand yet hangs over its place, lower as it comes
+   * in. Looking straight down that would pass for a wall, so it is hidden. */
+  private placePieces(snap: WorldSnapshot): void {
+    for (const { set, id, group } of this.pieces) {
+      const there = snap.scenery?.presence(set) ?? 1;
+      const stands = (id === undefined ? undefined : snap.scenery?.standing?.(id)) ?? there >= 1;
+      group.visible = stands || (there > 0.01 && this.view === "tilted");
+      group.position.y = stands ? 0 : 0.03 + 0.15 * (1 - there);
+    }
+  }
+
+  /**
+   * Darkness, to the same levels as in 2D (STYLE-GUIDE §7). The veil ignores
+   * depth, so it covers the finished table whatever its height; lights are
+   * added on top of it and keep their own depth test.
+   */
+  private placeDark(snap: WorldSnapshot): void {
+    const dark = Math.min(1, snap.darkness ?? 0);
+    if (!this.veil) {
+      if (dark <= 0) return;
+      this.veil = new THREE.Mesh(
+        new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), // past every edge of the view
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          uniforms: { depth: { value: 0 } },
+          vertexShader: `varying vec2 at;
+            void main() { at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          // the levels are screen levels; this frame is light, with a film curve
+          // still to come. 1.4 is what leaves the field as bright as in 2D
+          fragmentShader: `varying vec2 at; uniform float depth;
+            void main() {
+              float ink = depth * smoothstep(${DARK.clear.toFixed(4)}, ${DARK.reach.toFixed(4)}, length(at));
+              gl_FragColor = vec4(vec3(0.0021, 0.0024, 0.004), 1.0 - pow(1.0 - ink, 1.4));
+            }`,
+        }),
+      );
+      this.veil.renderOrder = ORDER.veil;
+      this.scene.add(this.veil);
+      this.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material.blending === THREE.AdditiveBlending) o.renderOrder = ORDER.light;
+      });
+      const skin = (mesh: THREE.Mesh): THREE.MeshStandardMaterial => {
+        const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+        mat.transparent = true;
+        const over = new THREE.Mesh(mesh.geometry, mat);
+        over.renderOrder = ORDER.skin;
+        mesh.add(over);
+        return mat;
+      };
+      this.batSkins = this.flipperMeshes.map(skin);
+      this.capSkins = this.bumperCaps.map(skin);
+      this.slingSkins = this.slingMeshes.map(skin);
+    }
+    this.veil.visible = dark > 0;
+    this.veil.position.set(snap.ball.x, 0, snap.ball.y);
+    this.veil.material.uniforms.depth.value = dark * DARK.veil;
+    for (const m of this.batSkins) m.opacity = 0.18 * dark;
+    this.capSkins.forEach((m, i) => {
+      m.opacity = snap.elements.bumpers[i].flash * dark;
+      m.emissiveIntensity = this.bumperGlowMats[i].emissiveIntensity;
+    });
+    this.slingSkins.forEach((m, i) => {
+      m.opacity = snap.elements.slings[i].flash * dark;
+      m.emissiveIntensity = this.slingMats[i].emissiveIntensity;
+    });
+    // every other ball shines by itself
+    for (const m of this.extraBallMeshes) m.renderOrder = dark > 0 ? ORDER.skin : 0;
+  }
+
   /**
    * Walls: the SVG's collision polylines extruded as two stacked rails.
    * Layered walls (M10) ride their height profile — this is where the 3D
@@ -363,8 +538,7 @@ export class Renderer3D implements Renderer {
       envMapIntensity: 1.5,
     }));
     const parsed = parseTableSvg(this.table.artSvgText);
-    const elevation = (p: { x: number; y: number }, layer: number) =>
-      layer === 0 ? 0 : heightAt(parsed.profiles, layer, p.x, p.y, 0.08);
+    const sets = scenerySets(this.table.artSvgText);
     for (const wall of parsed.walls) {
       // the plunger saddle stays physics-only here: no real machine has a bar
       // across the shooter lane — the ball visually rests on the plunger tip
@@ -384,6 +558,12 @@ export class Renderer3D implements Renderer {
               [RAIL_HIGH, 0.0018],
             ];
       const smooth = roundElbows(wall.pts, wall.loop);
+      const set = sets.get(wall.name);
+      const into = this.home(set, wall.name);
+      // two sets may run a ramp over the same spot: each rail keeps to its own
+      const slopes = set ? parsed.profiles.filter((p) => p.surface === wall.surfaceName) : parsed.profiles;
+      const elevation = (p: { x: number; y: number }, layer: number) =>
+        layer === 0 ? 0 : heightAt(slopes, layer, p.x, p.y, 0.08);
       for (const [h, r] of radii) {
         const path = new THREE.CurvePath<THREE.Vector3>();
         const at = (p: { x: number; y: number }) =>
@@ -401,7 +581,7 @@ export class Renderer3D implements Renderer {
           10,
           wall.loop,
         );
-        this.scene.add(new THREE.Mesh(geo, wall.layer === 0 ? railMat : railMatElevated));
+        into.add(new THREE.Mesh(geo, wall.layer === 0 ? railMat : railMatElevated));
       }
     }
 
@@ -425,8 +605,8 @@ export class Renderer3D implements Renderer {
         envMapIntensity: 0.8,
       }),
     );
-    const tube = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) =>
-      this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 8, false), mat));
+    const tube = (into: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) =>
+      into.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 8, false), mat));
     // Lift tracks (M12): layer-1 profiles WITHOUT data-surface are scripted
     // carries — no physics surface exists (the ball can't free-ride them),
     // but the track itself must: build the same wireform/bed/posts over
@@ -451,6 +631,8 @@ export class Renderer3D implements Renderer {
         });
       }
       if (run.length < 2) continue;
+      const profileId = `height-profile-${surf.profiles[0].name}`;
+      const into = this.home(sets.get(profileId), profileId);
       const smoothRun = roundElbows(run);
       run.length = 0;
       run.push(...smoothRun);
@@ -480,7 +662,7 @@ export class Renderer3D implements Renderer {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geo.setIndex(idx);
-      this.scene.add(new THREE.Mesh(geo, bedMat));
+      into.add(new THREE.Mesh(geo, bedMat));
       // arc-length walk for ties + posts
       const cum = [0];
       for (let i = 1; i < run.length; i++)
@@ -501,6 +683,7 @@ export class Renderer3D implements Renderer {
       for (let sLen = 0.014; sLen < total; sLen += 0.028) {
         const p = at(sLen); // wireform cross-tie
         tube(
+          into,
           new THREE.Vector3(p.x - p.nx * hw, p.h + 0.0015, p.y - p.ny * hw),
           new THREE.Vector3(p.x + p.nx * hw, p.h + 0.0015, p.y + p.ny * hw),
           0.0011,
@@ -512,6 +695,7 @@ export class Renderer3D implements Renderer {
         if (p.h < 0.016) continue;
         for (const side of [-1, 1])
           tube(
+            into,
             new THREE.Vector3(p.x + side * p.nx * hw, p.h, p.y + side * p.ny * hw),
             new THREE.Vector3(p.x + side * p.nx * hw, 0, p.y + side * p.ny * hw),
             0.0013,
@@ -529,7 +713,7 @@ export class Renderer3D implements Renderer {
                 new THREE.Vector3(run[i + 1].x + side * nx[i + 1] * hw, run[i + 1].h + 0.006, run[i + 1].y + side * ny[i + 1] * hw),
               ),
             );
-          this.scene.add(
+          into.add(
             new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, run.length * 2), 0.0022, 8, false), railMatElevated),
           );
         }
@@ -800,7 +984,9 @@ export class Renderer3D implements Renderer {
       light.position.set(b.x, 0.05, b.y);
       this.bumperGlowMats.push(glowMat);
       this.bumperLights.push(light);
-      this.scene.add(body, cap, rim, light);
+      this.bumperCaps.push(cap);
+      this.home(b.set).add(body, cap, rim);
+      this.scene.add(light); // always there: every shader is compiled for the number of lights
     }
 
     // table-accent element lamps (STYLE-GUIDE §7) — slings and drop targets
@@ -824,7 +1010,8 @@ export class Renderer3D implements Renderer {
       mesh.position.y = 0.001;
       mesh.castShadow = true;
       this.slingMats.push(mat);
-      this.scene.add(mesh);
+      this.slingMeshes.push(mesh);
+      this.home(s.set).add(mesh);
     }
 
     const targetMat = new THREE.MeshStandardMaterial({
@@ -976,6 +1163,7 @@ export class Renderer3D implements Renderer {
       });
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.84, 1, 28), mat);
       mesh.geometry.rotateX(-Math.PI / 2);
+      if (this.veil) mesh.renderOrder = ORDER.light;
       this.scene.add(mesh);
       fx = { mesh, mat, t: 0, live: false, grow: 0.1 };
       this.fx.push(fx);
@@ -1040,6 +1228,8 @@ export class Renderer3D implements Renderer {
       this.flipperMeshes[i].rotation.y = -f.angle;
     });
     this.placeBlades(snap);
+    this.placeParts(snap);
+    this.placePieces(snap);
 
     snap.elements.bumpers.forEach((b, i) => {
       this.bumperGlowMats[i].emissiveIntensity = 0.35 + b.flash * 2.4;
@@ -1054,13 +1244,16 @@ export class Renderer3D implements Renderer {
       const want = t.up ? 0.011 : -0.014; // dropped targets sink into the field
       mesh.position.y += (want - mesh.position.y) * Math.min(1, dt * 14);
     });
+    // the trace of light in a lamp that is off would pass for a lit one in the dark
+    const idle = 1 - Math.min(1, snap.darkness ?? 0);
     snap.elements.rollovers.forEach((r, i) => {
       this.rolloverMats[i].emissiveIntensity = 0.25 + r.lit * 2.2;
-      this.rolloverGlowMats[i].opacity = 0.1 + r.lit * 0.5;
+      this.rolloverGlowMats[i].opacity = 0.1 * idle + r.lit * 0.5;
     });
     snap.elements.lamps.forEach((l, i) => {
-      this.lampGlowMats[i].opacity = 0.08 + l.lit * 0.55;
+      this.lampGlowMats[i].opacity = 0.08 * idle + l.lit * 0.55;
     });
+    this.placeDark(snap); // after the flashes it has to let through
     this.spinnerMesh!.rotation.x = snap.elements.spinner.angle;
     // plunger travel with the 2D renderer's release snap: a brief sine
     // overshoot past rest when the charge lets go

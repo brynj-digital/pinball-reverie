@@ -105,6 +105,17 @@ export function dropElements(svgText: string, ids: readonly string[]): string {
   }, svgText);
 }
 
+/** Which scenery set each element of a playfield belongs to (`data-set`), by
+ * id. What is not in here always stands. */
+export function scenerySets(svgText: string): Map<string, string> {
+  const sets = new Map<string, string>();
+  for (const [tag, set] of svgText.matchAll(/<[^>]*\sdata-set="([^"]*)"[^>]*>/g)) {
+    const id = /\sid="([^"]*)"/.exec(tag)?.[1];
+    if (id) sets.set(id, set);
+  }
+  return sets;
+}
+
 /** One element of an SVG as a transparent document of its own, with the
  * <defs> its gradients and <use> hrefs need. */
 function standalone(svgText: string, at: [number, number]): string {
