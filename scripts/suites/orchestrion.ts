@@ -29,7 +29,7 @@ type Insides = Pick<OrchestrionLogic, keyof OrchestrionLogic> & {
 const KEPT = [
   "pins", "notes", "oldest", "freshPins", "voice", "wind", "forte", "sprung", "bend", "awakeNow", "letters", "kettleHits", "runs", "stops",
   "pedalLit", "skillPipe", "skillLive", "skillSpent", "rung", "keepTimeLit", "parked", "berthed", "holding", "mode", "recitals", "tuttis",
-  "sheet", "owing", "key", "crownNotes",
+  "sheet", "owing", "trips", "whole",
 ];
 const plain = (_: string, v: unknown): unknown =>
   v instanceof Set ? [...v] : v instanceof Map ? [...v] : typeof v === "number" && !Number.isFinite(v) ? String(v) : v;
@@ -39,6 +39,8 @@ const pictureOf = (logic: Insides, keys?: string[]): string =>
 /** The rules by themselves, with the machine Game would give them, a band that
  * can be left out, and a record of everything they ask for. */
 function onPaper({ band = false }: { band?: boolean } = {}) {
+  /** Balls caught by a stop and not yet parked: Game does that after the step. */
+  const parking: (() => void)[] = [];
   const bus = new EventBus();
   const scoring = new Scoring(bus, rules);
   const said: { key: string; text: SceneText }[] = [];
@@ -59,16 +61,18 @@ function onPaper({ band = false }: { band?: boolean } = {}) {
     addBalls: (n) => ((asked.added += n), (asked.live += n)),
     liveBalls: () => asked.live,
     lockBall: (id, { x }) => {
-      asked.locked.push({ id, x });
-      bus.emit("ballSpawn", {});
+      parking.push(() => {
+        asked.locked.push({ id, x });
+        if (asked.live > 1) asked.live--;
+        else bus.emit("ballSpawn", {});
+      });
       return true;
     },
-    releaseLocks: () => {
-      const n = asked.locked.length;
-      asked.openedWith = asked.locked.map(({ id }) => logic.diverterBlade(id));
-      asked.locked = [];
-      asked.live += n;
-      return n;
+    releaseLocks: (n = asked.locked.length) => {
+      const out = asked.locked.splice(0, n);
+      asked.openedWith.push(...out.map(({ id }) => logic.diverterBlade(id)));
+      asked.live += out.length;
+      return out.length;
     },
     ...(band && {
       note: (n: NoteCall) => void notes.push(n),
@@ -83,6 +87,7 @@ function onPaper({ band = false }: { band?: boolean } = {}) {
     bus, scoring, said, notes, tunes, labels, asked, music, logic,
     run(seconds: number, each?: () => void): void {
       for (let t = 0; t < seconds - 1e-9; t += FIXED_DT) {
+        parking.splice(0).forEach((park) => park());
         logic.update(FIXED_DT);
         each?.();
       }
@@ -93,7 +98,7 @@ function onPaper({ band = false }: { band?: boolean } = {}) {
     bell: (n: number) => bus.emit("hit", { kind: "target", id: `${n}` }),
     kettle: (n = 1) => bus.emit("hit", { kind: "bumper", id: `${n}` }),
     rib: (id = "ribl") => bus.emit("hit", { kind: "sling", id }),
-    key: (n: number) => bus.emit("sensor", { kind: "lane", id: `key${n}` }),
+    key: (n: number, ballId?: number) => bus.emit("sensor", { kind: "lane", id: `key${n}`, ballId }),
     keys(): void {
       for (let n = 1; n <= 8; n++) {
         p.key(n);
@@ -443,19 +448,19 @@ function consoleSuite(): void {
 
   const few = onPaper();
   few.launch();
-  few.pinAll(7);
+  few.pinAll(rules.recital.freshPins - 1);
   few.hole("console");
-  const seven = few.logic.mode;
+  const tooFew = few.logic.mode;
   few.pipe(1);
   few.hole("console");
-  const eight = few.logic.mode;
+  const first = few.logic.mode;
   few.run(40);
-  few.pinAll(7);
+  few.pinAll(rules.recital.freshPins - 1);
   few.hole("console");
   const second = few.logic.mode;
   few.pipe(1);
   few.hole("console");
-  check("orchestrion: a RECITAL wants eight pins, and eight new ones for the next", seven === null && eight === "recital" && second === null && few.logic.mode === "recital");
+  check("orchestrion: a RECITAL wants its new pins, and as many again for the next", tooFew === null && first === "recital" && second === null && few.logic.mode === "recital");
 
   const trunk = onPaper();
   trunk.launch();
@@ -569,12 +574,14 @@ function tuttiSuite(): void {
   check("orchestrion: once the reeds are awake a stop keeps the ball, behind its own shutter", before === 0 && first && where === "swell1 0.226, swell3 0.326", where);
   p.launch();
   p.hole("swell2", 0.1);
-  check("orchestrion: the third stop opens every door and TUTTI has three balls",
-    p.logic.mode === "tutti" && p.asked.openedWith.join() === "open,open" && p.asked.live === 3 && p.asked.added === 0, `${p.asked.live} balls`);
+  const one = p.logic.mode === "tutti" && p.asked.openedWith.join() === "open" && p.asked.live === 2 && p.logic.diverterBlade("swell3") === "shut" && !p.logic.kickerLit("swell3");
+  p.run(rules.multiball.doorS);
+  check("orchestrion: the third stop starts TUTTI, and the shutters let the balls out one by one",
+    one && p.asked.openedWith.join() === "open,open" && p.asked.live === 3 && p.asked.added === 0, `${p.asked.live} balls`);
   p.asked.live = 1; // two are lost at once
   p.run(0.1);
   const again = p.asked.live;
-  p.run(rules.tutti.saveS);
+  p.run(rules.multiball.saveS);
   p.asked.live = 2;
   p.run(0.1);
   check("orchestrion: a ball lost in the first seconds of TUTTI comes back, and later not", again === 3 && p.asked.live === 2);
@@ -595,7 +602,7 @@ function tuttiSuite(): void {
   two.launch();
   two.hole("swell2", 0.1);
   two.launch();
-  two.hole("console");
+  two.hole("console", 3);
   check("orchestrion: with two parked the console starts TUTTI too", two.logic.mode === "tutti" && two.asked.live === 3);
 
   const spare = onPaper();
@@ -603,7 +610,6 @@ function tuttiSuite(): void {
   spare.logic.awakeNow.add("reeds");
   spare.hole("swell1", 0.1);
   spare.launch();
-  spare.logic.parked = [];
   makeReady(spare);
   spare.hole("console", 10);
   check("orchestrion: THE PERFORMANCE frees a parked ball and adds what is missing of three", spare.logic.mode === "performance" && spare.asked.locked.length === 0 && spare.asked.live === 3, `${spare.asked.live} balls`);
@@ -624,14 +630,18 @@ function keepTimeSuite(): void {
     p.logic.onCapture("console");
     const was = p.scoring.total;
     const due = late === null ? [] : Array.from({ length: count }, (_, k) => p.logic.beatZero + (countIn + k) * BEAT_S + late);
+    const words = new Set<string>();
     p.run(rules.keepTime.durationS + 1, () => {
+      const scene = p.said.find(({ key }) => key === "keepTime")?.text.live?.() as SceneText | undefined;
+      if (scene) words.add(`${scene.caption} ${scene.sub}`);
       if (heard) p.music.beat = beatAt();
       if (due.length && p.logic.now >= due[0]) {
         due.shift();
         p.logic.onFlipper("left");
       }
     });
-    return { paid: p.scoring.total - was, wind: p.logic.wind, mode: p.logic.mode, held: p.asked.held };
+    const scenes = p.said.filter(({ key }) => key === "keepTime").length;
+    return { paid: p.scoring.total - was, wind: p.logic.wind, mode: p.logic.mode, held: p.asked.held, scenes, words };
   };
   const perfect = play(0.05);
   check("orchestrion: KEEP TIME, eight on the beat", perfect.paid === beats * points + allPoints && perfect.wind > 90, `${perfect.paid}`);
@@ -641,6 +651,7 @@ function keepTimeSuite(): void {
   check("orchestrion: six of eight fill the bellows", six.paid === 6 * points && six.wind > 90);
   const off = play(windowS + 0.05);
   check("orchestrion: a tap off the beat counts for nothing", off.paid === 0 && off.wind <= 40 + rules.wind.console, `${off.paid}`);
+  check("orchestrion: KEEP TIME is one picture that counts along", six.scenes === 1 && six.words.has("1 2 3 TAP AFTER FOUR") && six.words.has(`TAP THE BEAT 6 GOOD OF ${beats}`), [...six.words].join("; "));
   const none = play(null);
   check("orchestrion: KEEP TIME lets go of the ball when nobody taps", none.paid === 0 && none.mode === null && !none.held);
 }
@@ -917,6 +928,152 @@ function partsSuite(): void {
   check("orchestrion: TUTTI starts at the real console and runs out on the real table", real.state.modeEvents.includes("tutti") && real.state.modeEvents.includes("tuttiEnd"), real.state.modeEvents.join());
 }
 
+// ─────────────── two things at once, and other bad moments ───────────────
+
+function trafficSuite(): void {
+  // several balls at a time: each has its own run
+  const keys = onPaper();
+  keys.launch();
+  for (let n = 1; n <= 11; n++) {
+    if (n <= 8) keys.key(n, 1);
+    if (n > 3) keys.key(n - 3, 2);
+    keys.run(0.1);
+  }
+  check("orchestrion: two balls on the keys at once are two full runs", keys.logic.runs === 2, `${keys.logic.runs}`);
+
+  const over = (p: Paper, n: number, ballId: number) => p.bus.emit("sensor", { kind: "lane", id: `over${n}`, ballId });
+  const loops = onPaper();
+  loops.launch();
+  for (const ballId of [1, 2]) loops.bus.emit("sensor", { kind: "ramp-entry", ballId });
+  for (let n = 1; n <= 6; n++) {
+    if (n <= 5) over(loops, n, 1);
+    if (n > 1) over(loops, n - 1, 2);
+    loops.run(0.1);
+  }
+  check("orchestrion: two balls round the loop are two glissandos", loops.labels.filter((l) => l === "GLISSANDO").length === 2);
+  loops.bus.emit("sensor", { kind: "lane", id: "home", ballId: 3 });
+  check("orchestrion: a ball sent up the lane is no DA CAPO for the one on the crown", !loops.labels.includes("DA CAPO"));
+  loops.bus.emit("sensor", { kind: "lane", id: "home", ballId: 2 });
+  check("orchestrion: and the one that comes down it is", loops.labels.includes("DA CAPO"));
+
+  // the governor spins on for three seconds after the ball has gone
+  const spin = onPaper();
+  spin.launch();
+  spin.run(1);
+  spin.logic.endBall();
+  spin.serve();
+  const wind = spin.logic.wind;
+  spin.bus.emit("spinnerTick", {});
+  spin.run(1);
+  check("orchestrion: a governor still turning is not the ball in play", spin.logic.skillLive && spin.logic.wind === wind, `${spin.logic.wind}`);
+
+  // two balls left over from a TUTTI are caught in one and the same step
+  const both = onPaper();
+  both.launch();
+  both.logic.awakeNow.add("reeds");
+  both.hole("swell1", 0.1);
+  both.launch();
+  both.asked.live = 2;
+  both.logic.onCapture("swell2");
+  both.logic.onCapture("swell3");
+  both.run(6);
+  check("orchestrion: two stops in one step leave nobody behind a shutter",
+    both.logic.mode === "tutti" && both.asked.locked.length === 0 && both.asked.openedWith.join() === "open,open" && both.asked.live === 3, `${both.asked.locked.length} left, ${both.asked.live} live`);
+}
+
+function momentSuite(): void {
+  // a section wakes whatever else is going on
+  const p = onPaper();
+  p.launch();
+  for (const s of SECTIONS) if (s !== "reeds") p.logic.awakeNow.add(s);
+  p.pinAll(8);
+  p.hole("console", 2.5);
+  const inMode = p.logic.mode;
+  for (let i = 0; i < 3; i++) p.hole("swell1", 0.5);
+  check("orchestrion: the reeds wake during a mode as well", inMode === "recital" && p.logic.awake("reeds"), p.logic.statusReport()[0][1]);
+
+  // the console says so every time it has something to offer
+  const ready = onPaper();
+  const offers = () => ready.said.filter(({ text }) => text.sub === "CONSOLE: RECITAL").length;
+  ready.launch();
+  ready.pinAll(rules.recital.freshPins);
+  ready.run(0.1);
+  const first = offers();
+  ready.hole("console", 40);
+  ready.pinAll(rules.recital.freshPins);
+  ready.run(0.1);
+  const second = offers();
+  check("orchestrion: a RECITAL that is ready is announced, the second as well", first === 1 && second === 2, `${first}, ${second}`);
+  const late = onPaper();
+  late.launch();
+  late.logic.parked = ["swell1", "swell2"];
+  late.hole("console");
+  late.pinAll(rules.recital.freshPins);
+  late.run(0.1);
+  const during = late.said.some(({ text }) => text.sub === "CONSOLE: RECITAL");
+  late.run(40);
+  check("orchestrion: one that got ready during TUTTI is announced after it", !during && late.said.some(({ text }) => text.sub === "CONSOLE: RECITAL"));
+
+  // the barrel stands still while it is performed
+  const solo = onPaper();
+  solo.launch();
+  makeReady(solo);
+  const pins = JSON.stringify(solo.logic.pins);
+  solo.logic.onCapture("console");
+  solo.run(1);
+  solo.bell(5); // a second ball is still out there
+  solo.run(9);
+  for (let i = 0; i < 18; i++) solo.bell(3);
+  check("orchestrion: nothing is written in the barrel while it is performed", JSON.stringify(solo.logic.pins) === pins);
+
+  // the last chord in the last second
+  const chord = onPaper();
+  chord.launch();
+  makeReady(chord);
+  chord.logic.onCapture("console");
+  chord.run(rules.performance.soloS + rules.performance.durationS - 0.5);
+  for (let i = 0; i < 16; i++) chord.kettle();
+  chord.run(rules.performance.lastChordS - 0.5);
+  const ringing = chord.logic.mode;
+  const ticking = chord.logic.modeRemaining();
+  chord.run(1);
+  check("orchestrion: THE LAST CHORD rings out, and no clock ticks over it", ringing === "performance" && ticking === 0 && chord.logic.mode === null, `${ringing}, ${ticking.toFixed(1)}`);
+
+  const factor = rules.performance.scoreFactor;
+  rules.performance.scoreFactor = 3;
+  const thrice = onPaper();
+  thrice.launch();
+  makeReady(thrice);
+  thrice.hole("console", 10);
+  check("orchestrion: THE PERFORMANCE has a score factor of its own", thrice.scoring.eclipseFactor === 3);
+  rules.performance.scoreFactor = factor;
+
+  // tilt
+  const bells = onPaper();
+  bells.launch();
+  for (const s of SECTIONS) if (s !== "bells") bells.logic.awakeNow.add(s);
+  bells.scoring.muted = true;
+  bells.bell(1);
+  bells.bell(2);
+  bells.scoring.muted = false;
+  check("orchestrion: bells a tilted ball knocked down are not asked for again", bells.logic.statusReport()[0][1] === "BELLS: 3 MORE", bells.logic.statusReport()[0][1]);
+  const held: string[] = [];
+  for (const mode of ["keepTime", "performance", "recital", "tutti"]) {
+    const t = onPaper();
+    t.launch();
+    if (mode === "performance") makeReady(t);
+    if (mode === "recital") t.pinAll(8);
+    if (mode === "tutti") t.logic.parked = ["swell1", "swell2"];
+    t.logic.keepTimeLit = mode === "keepTime";
+    t.hole("console", 1);
+    const on = t.logic.mode === mode;
+    t.scoring.muted = true;
+    t.run(0.1);
+    if (!on || t.logic.mode || t.asked.held || t.logic.kickerLit("pedal")) held.push(mode);
+  }
+  check("orchestrion: a tilt ends every mode, lets go of the ball and puts out the pedal", held.length === 0, held.join());
+}
+
 export default function orchestrionSuite(): void {
   notesSuite();
   barrelSuite();
@@ -928,6 +1085,8 @@ export default function orchestrionSuite(): void {
   tuttiSuite();
   keepTimeSuite();
   performanceSuite();
+  trafficSuite();
+  momentSuite();
   newGameSuite();
   wordSuite();
   shotSuite();

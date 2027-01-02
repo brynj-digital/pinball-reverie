@@ -38,19 +38,22 @@ const crownX = (n: number): number => 0.082 + (n - 1) * 0.052;
 
 /** Seconds of one beat: the barrel turns once in four bars of four. */
 const BEAT_S = rules.barrel.turnS / 16;
-/** How long the trunk listens for the ball the console has let go of. */
-const TRUNK_S = 1;
-/** And how long it then carries it. */
-const TRUNK_RIDE_S = 0.7;
-/** Two flippers this close together are both at once. */
-const TOGETHER_S = 0.12;
-
 // the picture of the barrel, in metres: two bars show at a time
 const STEP_M = 0.15 / 32;
 const DEGREE_M = 0.018;
 const SHOWN = 15;
 
 type Mode = "recital" | "tutti" | "keepTime" | "performance";
+
+/** What one ball is in the middle of: a run down the keys, a trip over the
+ * crown. In TUTTI two can be at it side by side. */
+interface Trip {
+  key: number;
+  keyAt: number;
+  crown: number;
+  notes: number;
+  crownAt: number;
+}
 
 /**
  * The Orchestrion ruleset (design truth in the table's BRIEF.md), values from
@@ -85,8 +88,9 @@ export class OrchestrionLogic implements TableLogic {
   private pins: Pin[] = [];
   /** The slot the next pin goes into once all are full. */
   private oldest = 0;
-  /** As they will sound: `arrange(pins)`. */
+  /** As they will sound, and the same filled up to sixteen from its own bars. */
   private notes: BarrelNote[] = [];
+  private whole: BarrelNote[] = [];
   private voice: TuneVoice = "box";
   private freshPins = 0;
   private tuneDue = false;
@@ -112,13 +116,9 @@ export class OrchestrionLogic implements TableLogic {
   private stops = 0;
   private pedalLit = true;
 
-  // ── runs of the keys and the crown ──
-  private key = 0;
-  private keyAt = -Infinity;
+  // ── runs of the keys and the crown, by ball ──
+  private trips = new Map<number, Trip>();
   private keySoundAt = -Infinity;
-  private crown = 0;
-  private crownNotes = 0;
-  private crownAt = -Infinity;
   private ticks = 0;
 
   // ── THE FIRST NOTE ──
@@ -137,7 +137,8 @@ export class OrchestrionLogic implements TableLogic {
   private modeTotal = 0;
   private recitals = 0;
   private tuttis = 0;
-  private wasReady = false;
+  /** What the console has to offer and the display has said so. */
+  private offered: Mode | null = null;
   // recital
   private sheet: BarrelNote[] = [];
   private sheetAt = 0;
@@ -147,7 +148,7 @@ export class OrchestrionLogic implements TableLogic {
   private owing = new Set<Section>();
   /** Until then a multiball is kept at its full number of balls. */
   private fullUntil = -Infinity;
-  private fullAt = 0;
+  private nextOutAt = -Infinity;
   // keep time
   private beatZero = 0;
   private taps: (boolean | null)[] = [];
@@ -156,7 +157,6 @@ export class OrchestrionLogic implements TableLogic {
   private soloUntil = -Infinity;
   private soloTune = false;
   private played = 0;
-  private bowUntil = -Infinity;
   private lastFlip = { side: "", at: -Infinity };
 
   // ── what is on its way to the display, and what moves ──
@@ -168,7 +168,7 @@ export class OrchestrionLogic implements TableLogic {
 
   constructor(private ctx: TableLogicCtx) {
     const { bus } = ctx;
-    bus.on("sensor", ({ kind, id }) => this.onSensor(kind, id ?? ""));
+    bus.on("sensor", ({ kind, id, ballId }) => this.onSensor(kind, id ?? "", ballId));
     bus.on("hit", ({ kind, id }) => this.onHit(kind, id));
     bus.on("spinnerTick", () => this.onTick());
     bus.on("bankComplete", () => this.onBells());
@@ -185,13 +185,17 @@ export class OrchestrionLogic implements TableLogic {
   private get performing(): boolean {
     return this.mode === "performance" && this.now >= this.soloUntil;
   }
+  /** THE LAST CHORD is ringing. */
+  private get bowing(): boolean {
+    return this.mode === "performance" && this.played === rules.barrel.pins;
+  }
   private get performReady(): boolean {
     const { recitals, tuttis } = rules.performance;
     return !this.mode && this.awakeNow.size === SECTION_VOICES.length && this.pins.length === rules.barrel.pins &&
       this.recitals >= recitals && this.tuttis >= tuttis;
   }
   private get recitalReady(): boolean {
-    return !this.mode && this.pins.length >= rules.recital.minPins && this.freshPins >= rules.recital.freshPins;
+    return !this.mode && this.freshPins >= rules.recital.freshPins;
   }
   private get tuttiReady(): boolean {
     return !this.mode && this.parked.length >= rules.tutti.parked;
@@ -211,7 +215,7 @@ export class OrchestrionLogic implements TableLogic {
 
   /** KEEP TIME is left out: a clock ticking seconds would fight its beat. */
   modeRemaining(): number {
-    if (!this.mode || this.mode === "keepTime" || this.now < this.soloUntil) return 0;
+    if (!this.mode || this.mode === "keepTime" || this.now < this.soloUntil || this.bowing) return 0;
     return Math.max(0, this.modeUntil - this.now);
   }
 
@@ -219,10 +223,10 @@ export class OrchestrionLogic implements TableLogic {
     return this.bend;
   }
 
-  /** The pedal when lit; the trunk while the console's ball is on its way up;
-   * a bay unless a parked ball is in it. */
+  /** The pedal when lit, and not for a tilted ball; the trunk while the
+   * console's ball is on its way up; a bay unless a parked ball is in it. */
   kickerLit(id: string): boolean {
-    if (id === "pedal") return this.pedalLit;
+    if (id === "pedal") return this.pedalLit && !this.ctx.scoring.muted;
     if (id === "trunk") return this.now >= this.trunkFrom && this.now < this.trunkUntil;
     return !this.berthed.has(id);
   }
@@ -264,7 +268,7 @@ export class OrchestrionLogic implements TableLogic {
       case "loosekey":
         return this.sprung ? blink : this.wind < rules.wind.relatchAt ? 0.6 : 0;
       case "comb":
-        return this.pinSounding ? 1 : this.mode === "keepTime" ? blink : 0.15;
+        return this.sounding ? 1 : this.mode === "keepTime" ? blink : 0.15;
       case "beatLeft":
       case "beatRight":
         return this.mode === "keepTime" ? blink : 0;
@@ -276,7 +280,7 @@ export class OrchestrionLogic implements TableLogic {
   private wants(section: Section): boolean {
     if (this.mode === "recital") return this.wanted?.from === section;
     if (this.mode === "tutti") return this.owing.has(section);
-    return this.performing && this.played < rules.barrel.pins;
+    return this.performing && !this.bowing;
   }
 
   part(id: string): PartState | undefined {
@@ -289,15 +293,9 @@ export class OrchestrionLogic implements TableLogic {
     this.now += dt;
     this.updateWind(dt);
     this.updateMode();
-    const doubled = this.mode === "tutti" || this.performing;
-    this.ctx.scoring.eclipseFactor = doubled ? rules.tutti.scoreFactor : 1;
-
-    const ready = this.performReady;
-    if (ready && !this.wasReady) {
-      this.ctx.sfx("lit");
-      this.say(this.ctx.scene("orchestra", { caption: "ALL IS READY", sub: "CONSOLE: PERFORMANCE" }));
-    }
-    this.wasReady = ready;
+    const { scoring } = this.ctx;
+    scoring.eclipseFactor = this.mode === "tutti" ? rules.tutti.scoreFactor : this.performing ? rules.performance.scoreFactor : 1;
+    this.offer(this.performReady ? "performance" : this.recitalReady ? "recital" : null);
 
     const state = this.musicState();
     if (this.tuneDue || state !== this.heardAs) this.playTune();
@@ -306,6 +304,16 @@ export class OrchestrionLogic implements TableLogic {
 
     this.updatePicture(dt);
     this.tell();
+  }
+
+  /** Say what the console will start, each time there is something new. */
+  private offer(mode: "performance" | "recital" | null): void {
+    if (mode === this.offered) return;
+    this.offered = mode;
+    if (!mode) return;
+    this.ctx.sfx("lit");
+    if (mode === "performance") this.say(this.ctx.scene("orchestra", { caption: "ALL IS READY", sub: "CONSOLE: PERFORMANCE" }));
+    else this.say(this.ctx.scene("recitalLit", { caption: "A TUNE TO PLAY", sub: "CONSOLE: RECITAL" }));
   }
 
   private updateWind(dt: number): void {
@@ -326,7 +334,8 @@ export class OrchestrionLogic implements TableLogic {
   }
 
   private updateMode(): void {
-    if (this.now < this.fullUntil) this.topUp();
+    if (this.mode && this.ctx.scoring.muted) this.stopMode(false); // a tilt ends it, and frees a ball the console holds
+    if (this.now < this.fullUntil) this.letOut();
     if (this.mode === "recital" && this.now >= this.wantUntil) this.wantNext();
     if (this.mode === "keepTime") this.updateKeepTime();
     if (this.mode === "performance") this.updatePerformance();
@@ -340,7 +349,7 @@ export class OrchestrionLogic implements TableLogic {
     this.heldUntil = -Infinity;
     this.trunkUntil = -Infinity;
     this.wind = Math.max(this.wind, rules.wind.start);
-    this.key = this.crownNotes = 0;
+    this.trips.clear();
     this.waiting = this.tuneDue = true;
     if (!this.skillSpent) this.lightPipe();
   }
@@ -348,7 +357,7 @@ export class OrchestrionLogic implements TableLogic {
   endBall(): void {
     this.stopMode(false);
     this.skillLive = this.skillSpent = false;
-    this.key = this.crownNotes = 0;
+    this.trips.clear();
     this.heldUntil = this.trunkUntil = -Infinity;
     this.ctx.scoring.eclipseFactor = 1;
     this.news.length = 0;
@@ -359,6 +368,7 @@ export class OrchestrionLogic implements TableLogic {
   resetGame(): void {
     this.pins = [];
     this.notes = [];
+    this.whole = [];
     this.oldest = this.freshPins = 0;
     this.voice = "box";
     this.endBall();
@@ -376,35 +386,43 @@ export class OrchestrionLogic implements TableLogic {
     this.parked = [];
     this.berthed.clear();
     this.recitals = this.tuttis = 0;
-    this.wasReady = false;
+    this.offered = null;
   }
 
   // ─────────────── what the ball does ───────────────
 
-  private onSensor(kind: string, id: string): void {
+  private trip(ballId = -1): Trip {
+    let trip = this.trips.get(ballId);
+    if (!trip) this.trips.set(ballId, (trip = { key: 0, keyAt: -Infinity, crown: 0, notes: 0, crownAt: -Infinity }));
+    return trip;
+  }
+
+  private onSensor(kind: string, id: string, ballId?: number): void {
+    const trip = this.trip(ballId);
     if (kind === "lane" && id === "home") {
-      this.cameHome();
+      this.cameHome(trip);
       return;
     }
     this.inLane = false;
     if (this.ctx.scoring.muted) return;
-    if (kind === "lane" && id.startsWith("key")) this.onKey(Number(id.slice(3)));
-    else if (kind === "lane" && id.startsWith("over")) this.onCrown(Number(id.slice(4)));
+    if (kind === "lane" && id.startsWith("key")) this.onKey(Number(id.slice(3)), trip);
+    else if (kind === "lane" && id.startsWith("over")) this.onCrown(Number(id.slice(4)), trip);
+    else if (kind === "spinner") this.missed();
     else if (kind === "ramp-entry") {
       this.missed();
-      this.crown = this.crownNotes = 0;
-      this.crownAt = this.now;
+      trip.crown = trip.notes = 0;
+      trip.crownAt = this.now;
     }
   }
 
   private onHit(kind: string, id: string): void {
     this.inLane = false;
+    if (kind === "target") this.bellsDown.add(id);
     if (this.ctx.scoring.muted) return;
     this.missed();
     const i = Number(id) - 1;
     if (kind === "bumper") this.onKettle(i);
     else if (kind === "target") {
-      this.bellsDown.add(id);
       this.strike("bells", rules.notes.bells[i], ACROSS.bells[i], rules.points.target);
     } else if (id === "ribl" || id === "ribr") {
       const rib = id === "ribl" ? 0 : 1;
@@ -455,17 +473,16 @@ export class OrchestrionLogic implements TableLogic {
     this.wake("bells");
   }
 
+  /** The governor turns on long after the ball has gone. */
   private onTick(): void {
-    this.inLane = false;
     if (this.ctx.scoring.muted) return;
-    this.missed();
     const degree = rules.notes.governor[this.ticks++ % rules.notes.governor.length];
     this.ctx.note?.({ voice: "box", degree, x: ACROSS.governor, v: 0.2 });
   }
 
   /** One key of the eight. The ball is quicker than the music, so a key that
    * follows too soon on another only flashes; the last one always sounds. */
-  private onKey(n: number): void {
+  private onKey(n: number, trip: Trip): void {
     const { points, bonusUnit, run, runGapS, soundGapS } = rules.keys;
     this.ctx.scoring.award(points * this.worth("keys"), "KEY");
     this.ctx.scoring.bonusUnits += bonusUnit;
@@ -474,10 +491,10 @@ export class OrchestrionLogic implements TableLogic {
       this.ctx.note?.({ voice: "keys", degree: n - 1, x: keyX(n), v: n === 8 ? 0.7 : 0.45 });
     }
     this.hop.keys = 1;
-    this.key = n === 1 ? 1 : n === this.key + 1 && this.now - this.keyAt <= runGapS ? n : 0;
-    this.keyAt = this.now;
-    if (this.key < 8) return;
-    this.key = 0;
+    trip.key = n === 1 ? 1 : n === trip.key + 1 && this.now - trip.keyAt <= runGapS ? n : 0;
+    trip.keyAt = this.now;
+    if (trip.key < 8) return;
+    trip.key = 0;
     this.runs++;
     const value = this.ctx.scoring.award(run * this.worth("keys"), "FULL RUN");
     if (!this.onShot("keys", ACROSS.keys)) this.mutter(this.ctx.scene("run", { caption: "A FULL RUN", value }));
@@ -486,23 +503,23 @@ export class OrchestrionLogic implements TableLogic {
 
   /** Over the tops of the pipes, a soft note each. From the loop and in order
    * it is a glissando. */
-  private onCrown(n: number): void {
+  private onCrown(n: number, trip: Trip): void {
     this.ctx.note?.({ voice: "pipes", degree: rules.notes.crown[n - 1], x: crownX(n), v: 0.35 });
     const { notes, windowS } = rules.loop;
-    if (n <= this.crown || this.now - this.crownAt > windowS) return;
-    this.crown = n;
-    this.crownAt = this.now;
-    if (++this.crownNotes !== notes) return;
+    if (n <= trip.crown || this.now - trip.crownAt > windowS) return;
+    trip.crown = n;
+    trip.crownAt = this.now;
+    if (++trip.notes !== notes) return;
     this.ctx.sfx("rampComplete");
     const value = this.ctx.scoring.award(rules.points.orbit, "GLISSANDO");
     this.say(this.ctx.scene("glissando", { caption: "GLISSANDO", value }), 1);
   }
 
   /** Something came down the launch lane, or is on its way up it. */
-  private cameHome(): void {
-    const round = !this.inLane && this.crownNotes >= rules.loop.notes && this.now - this.crownAt <= rules.loop.windowS;
+  private cameHome(trip: Trip): void {
+    const round = trip.notes >= rules.loop.notes && this.now - trip.crownAt <= rules.loop.windowS;
     this.inLane = true;
-    this.crownNotes = 0;
+    trip.notes = 0;
     if (!round || this.ctx.scoring.muted) return;
     this.ctx.sfx("special", { id: "gull" });
     this.gullAt = this.now;
@@ -541,21 +558,19 @@ export class OrchestrionLogic implements TableLogic {
   }
 
   private pin(degree: number, from: Section): void {
-    if (this.mode === "recital") return; // the sheet is being read from
+    if (this.mode === "recital" || this.mode === "performance") return; // it is being read from
     const { pins, points, bonusUnit, playFrom } = rules.barrel;
     const at = this.pins.length < pins ? this.pins.length : this.oldest;
     if (this.pins.length === pins) this.oldest = (this.oldest + 1) % pins;
     this.pins[at] = { degree, from };
     this.notes = arrange(this.pins);
+    this.whole = arrange(this.pins, { whole: true });
     this.freshPins++;
     this.ctx.scoring.award(points, "PIN");
     this.ctx.scoring.bonusUnits += bonusUnit;
     this.ctx.sfx("special", { id: "pin", x: 0.148 + degree * DEGREE_M });
     if (this.pins.length >= playFrom) this.tuneDue = true;
-    const count = this.pins.length;
-    this.mutter(this.ctx.scene("pin", { caption: nameOf(degree), sub: `PIN ${count} OF ${pins}`, loopS: 0.9 }));
-    if (count === rules.recital.minPins && this.freshPins === rules.recital.freshPins && !this.mode)
-      this.say(this.ctx.scene("recitalLit", { caption: "HALF A TUNE", sub: "CONSOLE: RECITAL" }));
+    this.mutter(this.ctx.scene("pin", { caption: nameOf(degree), sub: `PIN ${this.pins.length} OF ${pins}`, loopS: 0.9 }));
   }
 
   /** Put the barrel's tune on, as the moment wants it. */
@@ -565,9 +580,8 @@ export class OrchestrionLogic implements TableLogic {
     const tune =
       this.mode === "keepTime" ? [] // the beat and nothing else
       : this.mode === "performance" ? (this.soloTune ? twice(this.pins) : [])
-      : this.mode === "recital" ? this.sheet
       : this.pins.length < rules.barrel.playFrom ? []
-      : this.waiting ? arrange(this.pins, { whole: true }) : asItTurns(this.pins);
+      : this.mode === "recital" || this.waiting ? this.whole : asItTurns(this.pins);
     perform(tune.map(({ step, degree }) => ({ step, degree })), this.voice);
   }
 
@@ -596,7 +610,7 @@ export class OrchestrionLogic implements TableLogic {
     this.inLane = false;
     if (id === "trunk") {
       this.trunkUntil = -Infinity;
-      this.heldUntil = this.now + TRUNK_RIDE_S;
+      this.heldUntil = this.now + rules.console.rideS;
       return;
     }
     const bay = (BAYS as readonly string[]).indexOf(id);
@@ -617,7 +631,7 @@ export class OrchestrionLogic implements TableLogic {
    * is lit only from the moment that lets go. */
   private trunkOpens(at: number): void {
     this.trunkFrom = at;
-    this.trunkUntil = at + TRUNK_S;
+    this.trunkUntil = at + rules.console.trunkS;
   }
 
   /** A stop is drawn: its chord, its pin, its voice for the tune. Once the
@@ -633,18 +647,15 @@ export class OrchestrionLogic implements TableLogic {
       for (const degree of rules.notes.stopChords[bay]) this.ctx.note?.({ voice: "reeds", degree, x, v: 0.7 });
       this.pin(rules.notes.stops[bay], "reeds");
     }
-    if (this.mode) return;
-    if (this.voice !== BAY_VOICES[bay]) {
+    if (!this.mode && this.voice !== BAY_VOICES[bay]) {
       this.voice = BAY_VOICES[bay];
       this.tuneDue = true;
       this.say(this.ctx.scene("stop", { caption: `STOP ${bay + 1}`, sub: `TUNE ON ${NAME[this.voice as Section]}`, value }));
     }
     if (!wasAwake) {
       if (this.stops >= rules.sections.stops) this.wake("reeds");
-      return;
-    }
-    if (this.tuttiReady) this.startTutti();
-    else this.park(id, bay);
+    } else if (this.tuttiReady) this.startTutti();
+    else if (!this.mode) this.park(id, bay);
   }
 
   /** A real ball goes behind its shutter and a new one is served; without
@@ -691,7 +702,7 @@ export class OrchestrionLogic implements TableLogic {
     const { mode } = this;
     if (!mode) return;
     this.mode = null;
-    this.modeUntil = this.soloUntil = this.bowUntil = this.fullUntil = -Infinity;
+    this.modeUntil = this.soloUntil = this.fullUntil = -Infinity;
     this.soloTune = false;
     this.owing.clear();
     this.sheet = [];
@@ -730,7 +741,7 @@ export class OrchestrionLogic implements TableLogic {
     this.begin("recital", rules.console.holdS + durationS);
     this.recitals++;
     this.freshPins = 0;
-    this.sheet = arrange(this.pins, { whole: true });
+    this.sheet = this.whole;
     this.sheetAt = 0;
     this.streak = 1;
     this.wantUntil = this.now + rules.console.holdS + pinS;
@@ -759,25 +770,28 @@ export class OrchestrionLogic implements TableLogic {
     this.begin("tutti", rules.tutti.durationS);
     this.tuttis++;
     this.owing = new Set(SECTION_VOICES);
-    this.openBays(rules.tutti);
+    this.openBays(rules.multiball.saveS);
     this.ctx.sfx("multiballStart");
     this.say(this.ctx.scene("tutti", { caption: "TUTTI", sub: "ONE OF EACH SHOT" }));
   }
 
-  /** Let the parked balls go, which fall straight at the bats, and for the
-   * first seconds serve whatever is missing. */
-  private openBays({ balls, saveS }: { balls: number; saveS: number }): void {
-    this.parked = [];
-    this.berthed.clear();
-    this.ctx.releaseLocks?.();
-    this.fullAt = balls;
+  /** From now on the bays let their balls go. */
+  private openBays(saveS: number): void {
+    this.nextOutAt = this.now;
     this.fullUntil = this.now + saveS;
-    this.topUp();
   }
 
-  private topUp(): void {
-    const missing = this.fullAt - (this.ctx.liveBalls?.() ?? this.fullAt);
-    if (missing > 0 && !this.ctx.scoring.muted) this.ctx.addBalls?.(missing);
+  /** One at a time, as they fall straight at the bats; and for these first
+   * seconds a ball that is missing is served. */
+  private letOut(): void {
+    const { balls, doorS } = rules.multiball;
+    if (this.parked.length && this.now >= this.nextOutAt) {
+      this.nextOutAt = this.now + doorS;
+      this.berthed.delete(this.parked.shift()!);
+      this.ctx.releaseLocks?.(1);
+    }
+    const missing = balls - this.berthed.size - (this.ctx.liveBalls?.() ?? balls);
+    if (missing > 0) this.ctx.addBalls?.(missing);
   }
 
   private tuttiHit(section: Section): void {
@@ -805,7 +819,21 @@ export class OrchestrionLogic implements TableLogic {
     this.beatZero = this.now + (1 - this.beatAt) * BEAT_S;
     this.hold();
     this.ctx.sfx("modeStart", { id: "keepTime" });
-    this.push(this.ctx.scene("keepTime", { caption: "KEEP TIME", sub: "TAP AFTER FOUR", loopS: 1 }), 3);
+    this.push(this.ctx.scene("keepTime", { caption: "KEEP TIME", sub: "TAP AFTER FOUR", live: () => (this.mode === "keepTime" ? this.beatState() : undefined) }), 3);
+  }
+
+  /** What the display has to show of it: `at` counts beats, 0 at the first of
+   * the count. */
+  private beatState() {
+    const { countIn, beats } = rules.keepTime;
+    const at = (this.now - this.beatZero) / BEAT_S;
+    const good = this.taps.filter((t) => t).length;
+    return {
+      at, countIn, taps: this.taps,
+      ...(at < 0 ? { caption: "KEEP TIME", sub: "TAP AFTER FOUR" }
+        : at < countIn - 0.5 ? { caption: "1 2 3 4".slice(0, Math.floor(at) * 2 + 1), sub: "TAP AFTER FOUR" }
+        : { caption: "TAP THE BEAT", sub: `${good} GOOD OF ${beats}` }),
+    };
   }
 
   /** The beat nearest to now, counted from the first of the count, and how far
@@ -826,13 +854,7 @@ export class OrchestrionLogic implements TableLogic {
     for (let k = 0; k <= Math.min(gone, beats - 1); k++) this.taps[k] ??= false;
     if (beat !== this.beatShown && beat >= 0) {
       this.beatShown = beat;
-      if (beat < countIn) {
-        this.ctx.sfx("special", { id: "baton" });
-        this.push(this.ctx.scene("keepTime", { caption: "1 2 3 4".slice(0, beat * 2 + 1), sub: "TAP AFTER FOUR", loopS: 1 }), 3);
-      } else if (beat < countIn + beats) {
-        const good = this.taps.filter((t) => t).length;
-        this.push(this.ctx.scene("keepTime", { caption: "TAP THE BEAT", sub: `${good} GOOD OF ${beats}`, marks: [...this.taps], loopS: 1 }), 3);
-      }
+      if (beat < countIn) this.ctx.sfx("special", { id: "baton" });
     }
     if (gone >= beats - 1) this.endKeepTime();
   }
@@ -864,7 +886,7 @@ export class OrchestrionLogic implements TableLogic {
     const { soloS, durationS } = rules.performance;
     this.begin("performance", soloS + durationS);
     this.recitals = this.tuttis = 0; // the next one is earned again
-    this.sheet = arrange(this.pins, { whole: true });
+    this.sheet = this.whole;
     this.played = 0;
     this.soloUntil = this.now + soloS;
     this.soloTune = true;
@@ -877,7 +899,7 @@ export class OrchestrionLogic implements TableLogic {
     this.wind = 100;
     if (this.holding && this.now >= this.soloUntil) {
       this.release();
-      this.openBays(rules.performance);
+      this.openBays(rules.multiball.saveS);
       this.push(this.ctx.scene("performance", { caption: "EVERYBODY NOW", sub: "ANY SHOT PLAYS IT" }), 3);
     }
     if (this.soloTune && (this.ctx.tuneAt?.() ?? 0) >= 2 * TURN - 1) {
@@ -885,7 +907,6 @@ export class OrchestrionLogic implements TableLogic {
       this.soloTune = false;
       this.tuneDue = true;
     }
-    if (this.now >= this.bowUntil && this.bowUntil > 0) this.modeUntil = this.now;
   }
 
   /** Any shot sounds the next note of the tune, on its own instrument. */
@@ -900,7 +921,7 @@ export class OrchestrionLogic implements TableLogic {
       this.say(this.ctx.scene("performance", { caption: nameOf(note.degree), sub: `NOTE ${this.played} OF ${this.sheet.length}`, value }));
       return true;
     }
-    this.bowUntil = this.now + lastChordS;
+    this.modeUntil = this.now + lastChordS;
     this.ctx.sfx("superJackpot", { id: "lastChord" });
     this.ctx.shake(0.006);
     const all = this.ctx.scoring.award(lastChord, "THE LAST CHORD");
@@ -923,7 +944,7 @@ export class OrchestrionLogic implements TableLogic {
   }
 
   onFlipper(side: "left" | "right"): void {
-    const both = this.lastFlip.side !== side && this.now - this.lastFlip.at <= TOGETHER_S;
+    const both = this.lastFlip.side !== side && this.now - this.lastFlip.at <= rules.performance.bothS;
     this.lastFlip = { side, at: this.now };
     if (this.mode === "keepTime") {
       this.tap();
@@ -1021,13 +1042,17 @@ export class OrchestrionLogic implements TableLogic {
         };
       }
       case "tutti":
-        return { title: "TUTTI", left, total: rules.tutti.durationS, value: scoring.payout(rules.tutti.jackpot), label: "JACKPOT" };
+        return {
+          title: "TUTTI", left, total: rules.tutti.durationS, value: scoring.payout(rules.tutti.jackpot),
+          label: this.owing.size > 1 ? `${this.owing.size} TO GO` : SHOT[[...this.owing][0]],
+        };
       case "keepTime":
         return { title: "KEEP TIME", left, total: rules.keepTime.durationS, value: scoring.payout(rules.keepTime.points), label: "BEAT" };
       case "performance": {
         if (this.now < this.soloUntil) return { title: "YOUR TUNE", left: this.soloUntil - this.now, total: rules.performance.soloS };
-        const { pin, pinStep, durationS } = rules.performance;
-        return { title: "PERFORMANCE", left, total: durationS, value: scoring.payout(pin + pinStep * Math.min(this.played, 15)), label: "ANY SHOT" };
+        const { pin, pinStep, durationS, lastChordS } = rules.performance;
+        if (this.bowing) return { title: "THE LAST CHORD", left, total: lastChordS };
+        return { title: "PERFORMANCE", left, total: durationS, value: scoring.payout(pin + pinStep * this.played), label: "ANY SHOT" };
       }
     }
     return undefined;
@@ -1052,8 +1077,17 @@ export class OrchestrionLogic implements TableLogic {
     return this.ctx.beat?.() ?? (this.now / BEAT_S) % 1;
   }
 
-  private get pinSounding(): boolean {
-    return rules.barrel.slots.some((s, i) => i < this.pins.length && this.turn - s >= 0 && this.turn - s < 1.2);
+  /** What the barrel shows: the pins there are, or the tune filled up from
+   * them where that is what is heard. */
+  private get shown(): readonly BarrelNote[] {
+    const filled = this.mode === "recital" || (this.waiting && this.pins.length >= rules.barrel.playFrom);
+    return filled ? this.whole : this.notes;
+  }
+
+  /** The pin under the comb, if there is one. */
+  private get sounding(): Pin | undefined {
+    const note = this.shown.find(({ step }) => this.turn >= step && this.turn < step + 1.2);
+    return note && this.pins[note.pin];
   }
 
   private pose(id: string) {
@@ -1068,7 +1102,7 @@ export class OrchestrionLogic implements TableLogic {
     const ease = Math.min(1, dt * 8);
 
     this.pose("barrel").scrollY = this.turn * STEP_M;
-    const notes = this.mode === "recital" ? this.sheet : this.notes;
+    const notes = this.shown;
     rules.barrel.slots.forEach((slot, i) => {
       const p = this.pose(`pin-${i + 1}`);
       const note = notes[i];
