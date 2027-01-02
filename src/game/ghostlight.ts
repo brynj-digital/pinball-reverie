@@ -24,6 +24,10 @@ const STRIKES = [
 /** The house by tiers: the bonus multiplier is how far up it is open. */
 const TIERS = ["CLOSED", "STALLS", "CIRCLE", "BALCONY", "THE GODS", "FULL HOUSE"];
 
+const DUE = {
+  call: "CURTAIN CALL", go: "GO", curtain: "CURTAIN", getOut: "THE GET OUT", double: "DOUBLE ACT", dry: "DRY",
+} as const;
+
 const LANE_IDS = ["1", "2", "3"] as const;
 const LETTERS = "CUE";
 
@@ -65,10 +69,15 @@ const DARK: Record<SetName, number> = { bare: 0.35, hall: 0.15, wood: 0.4, ballr
 const DARK_CHANGE = 0.55;
 const DARK_GET_OUT = 0.5;
 
+/** The last end of a way that a ball passed, and if it has been through the
+ * middle since. */
 interface Passed {
   end: string;
-  at: number;
+  middle: boolean;
 }
+
+/** What the desk has for the next ball, first things first. */
+type Due = "call" | "getOut" | "curtain" | "go" | "double" | "dry" | "rung";
 
 const approach = (from: number, to: number, by: number): number => (from < to ? Math.min(to, from + by) : Math.max(to, from - by));
 
@@ -115,8 +124,9 @@ export class GhostlightLogic implements TableLogic {
   private curtains = 0;
 
   // ── shots still on the way ──
-  private stairBoarded = false;
-  /** The last end of the waltz, and of the crossover, that each ball passed. */
+  /** Balls that came on to the stairs at the foot and have not left them. */
+  private climbers = 0;
+  /** Where each ball is on its way round the bandstand, and the crossover. */
   private waltz = new Map<number, Passed>();
   private wing = new Map<number, Passed>();
   private lastTurn = "";
@@ -126,6 +136,8 @@ export class GhostlightLogic implements TableLogic {
 
   // ── saves ──
   private burning = true;
+  /** Until here it does not go out, whatever it catches. */
+  private steadyUntil = -Infinity;
   private touches = 0;
   private ironUntil = -Infinity;
   private doorUntil = -Infinity;
@@ -142,14 +154,15 @@ export class GhostlightLogic implements TableLogic {
 
   // ── DRY ──
   private dryOn = false;
-  private dryNext = 0;
+  /** The prompt being asked; they come round in order, game after game. */
+  private prompt = -1;
   private dryAsked = 0;
   private dryRight = 0;
   private dryUntil = 0;
   private dryStage: "intro" | "first" | "second" | "answered" = "intro";
 
   // ── DOUBLE ACT ──
-  private laps = 0;
+  private laps: number = rules.doubleAct.lapsAtStart;
   private doubleOn = false;
   private doubleUntil = -Infinity;
   private jackpot: number = rules.doubleAct.jackpot;
@@ -173,25 +186,30 @@ export class GhostlightLogic implements TableLogic {
 
   constructor(private ctx: TableLogicCtx) {
     const { bus } = ctx;
-    bus.on("sensor", ({ kind, id, ballId }) => {
+    bus.on("sensor", ({ kind, id, ballId = 0 }) => {
       if (kind === "ramp-entry" || kind === "ramp-exit") this.onWing(kind, ballId);
-      else if (kind === "lane" && id === "door") this.onKnock();
-      else if (kind === "lane" && id === "stagedoor") this.onStageDoor();
-      else if (kind === "lane" && id?.startsWith("waltz-")) this.onWaltz(id, ballId);
+      else if (kind === "rollover") this.wing.delete(ballId); // it fell in on its way over
+      else if (kind !== "lane") return;
+      else if (id === "over") this.middle(this.wing, ballId);
+      else if (id === "waltz-top") this.middle(this.waltz, ballId);
+      else if (id === "waltz-l" || id === "waltz-r") this.onWaltz(id, ballId);
+      else if (id === "door") this.onKnock();
+      else if (id === "stagedoor") this.onStageDoor();
     });
     bus.on("surface", ({ from, to, x, y }) => {
-      if (to === "stair") this.stairBoarded = y > STAIR_FOOT;
-      else if (from === "stair") {
-        if (this.stairBoarded && y < STAIR_TOP.y && x > STAIR_TOP.x && this.set === "hall") this.mainShot(rules.show.shotPoints[0], "STAIRS CLIMBED");
-        this.stairBoarded = false;
+      if (to === "stair" && y > STAIR_FOOT) this.climbers++;
+      else if (from === "stair" && this.climbers > 0) {
+        this.climbers--;
+        if (y < STAIR_TOP.y && x > STAIR_TOP.x && this.set === "hall") this.mainShot(rules.show.shotPoints[0], "STAIRS CLIMBED");
       }
     });
     bus.on("hit", ({ kind, id }) => {
+      if (kind === "target") this.down.add(id); // whether it counts or not
       if (this.ctx.scoring.muted) return;
       if (kind === "target") {
-        this.down.add(id);
         this.lineAt[id] = this.now;
-        this.show(1, ...this.workLine());
+        const all = this.down.size === LANE_IDS.length;
+        this.show(1, ...(all ? this.paid("ALL THREE ROPES", this.ctx.scoring.payout(rules.points.bankComplete)) : []), ...this.workLine());
       } else if (kind === "bumper") {
         if (id === "ghost") this.onLamp();
         else this.onWatcher(id);
@@ -244,15 +262,23 @@ export class GhostlightLogic implements TableLogic {
   private get shotsNeeded(): number {
     return (this.again ? rules.show.shotsNeededAgain : rules.show.shotsNeeded)[Math.min(this.act, ACTS.length - 1)];
   }
+  /** Seconds in which the desk still pays the act bonus twice, ON CUE. */
+  private get cueLeft(): number {
+    return this.standbyAt === null ? 0 : this.standbyAt + rules.show.onCueS - this.now;
+  }
   /** Three jackpots in DOUBLE ACT: the desk pays the curtain call. */
   private get callDue(): boolean {
     return this.doubleOn && this.jackpots >= rules.doubleAct.jackpotsForCall;
   }
-  /** The desk has something for the next ball that is more than a call. */
-  private get deskWaits(): boolean {
-    if (this.doubleOn) return this.callDue;
-    if (this.getOutOn || this.dryOn) return false;
-    return this.standby || this.getOutReady || this.doubleReady || this.dryLit;
+  /** One award for every ball in the desk, in this order. */
+  private get due(): Due {
+    if (this.doubleOn) return this.callDue ? "call" : "rung";
+    if (this.getOutOn || this.dryOn) return "rung";
+    if (this.standby) return this.standing ? "curtain" : "go";
+    if (this.getOutReady) return "getOut";
+    // neither starts while DOUBLE ACT's second ball is still about
+    if ((this.ctx.liveBalls?.() ?? 1) > 1) return "rung";
+    return this.doubleReady ? "double" : this.dryLit ? "dry" : "rung";
   }
 
   musicState(): MusicState {
@@ -302,12 +328,14 @@ export class GhostlightLogic implements TableLogic {
     if (this.dryOn) return "PROMPT THE ACTOR";
     if (this.getOutOn) return STRIKES[this.strikeIdx].status;
     if (this.doubleOn) return this.callDue ? "HIT THE DESK" : `JACKPOT: ${this.standing ? ACTS[this.act].shot : "LAPS"}`;
-    if (this.standby) return "HIT THE DESK";
-    if (this.getOutReady) return "DESK: THE GET OUT";
+    const { due } = this;
+    if (due === "curtain" && this.cueLeft > 0) return `DESK PAYS ×${rules.show.onCueFactor}: ${Math.ceil(this.cueLeft)}`;
+    if (due === "curtain" || due === "go") return "HIT THE DESK";
+    if (due === "getOut") return "DESK: THE GET OUT";
     // what else is on offer takes turns with the show
     if (this.now % 4 > 2) {
-      if (this.doubleReady) return "DESK: DOUBLE ACT";
-      if (this.dryLit) return "DESK: DRY";
+      if (due === "double") return "DESK: DOUBLE ACT";
+      if (due === "dry") return "DESK: DRY";
       if (this.interval) return "LAPS PAY DOUBLE";
     }
     if (!this.standing) return `LINES ${this.lines}/${this.linesNeeded}`;
@@ -317,16 +345,11 @@ export class GhostlightLogic implements TableLogic {
   statusReport(): string[][] {
     const { multiplier } = this.ctx.scoring;
     const act = this.act < ACTS.length ? ACTS[this.act].name : "THE PLAY IS DONE";
-    const desk = this.standby ? (this.standing ? "CURTAIN" : "GO")
-      : this.getOutReady ? "THE GET OUT"
-      : this.doubleReady ? "DOUBLE ACT"
-      : this.dryLit ? "DRY"
-      : rules.desk.rungs[this.rung].name;
     return [
       [act, this.todo()],
       [TIERS[multiplier - 1], `BONUS ×${multiplier}`],
       ["DOUBLE ACT", this.doubleReady ? "LIT AT THE DESK" : `LAPS ${this.laps} OF ${rules.doubleAct.lapsNeeded}`],
-      ["AT THE DESK", desk],
+      ["AT THE DESK", this.due === "rung" ? rules.desk.rungs[this.rung].name : DUE[this.due]],
       ["THE GHOST LIGHT", this.burning ? "SAVES ONE BALL" : this.standing ? "OUT TILL THE CURTAIN" : `${rules.ghostLight.relightHits - this.touches} TOUCHES TO LIGHT`],
     ];
   }
@@ -342,11 +365,9 @@ export class GhostlightLogic implements TableLogic {
       case "go": return this.now < this.goUntil ? 1 : 0;
       case "ghost": return this.burning ? 0.9 : 0;
       case "iron": return this.ironDown && !this.ironBlink ? 0.9 : 0;
-      case "desk": return this.deskWaits ? pulse : 0.25;
+      case "desk": return this.due === "rung" ? 0.25 : pulse;
       case "lap-l":
       case "lap-r": return this.interval || (this.doubleOn && !this.standing) ? pulse : 0.3;
-      // by the front door, in the hollow tree, in the waltz: wherever the set puts it
-      case "stage": return this.standing && this.playing ? pulse : 0;
     }
     const n = Number(id.slice(-1));
     if (id.startsWith("line-")) return !this.down.has(String(n)) && this.wantLines ? pulse : 0;
@@ -357,7 +378,7 @@ export class GhostlightLogic implements TableLogic {
 
   /** The stage is set, and its main shot is the one to take. */
   private get playing(): boolean {
-    return !this.changing && !this.dryOn && (this.getOutOn || this.doubleOn || !this.standby);
+    return !this.changing && !this.dryOn && !this.standby;
   }
   /** The stage is bare and waiting for its ropes. */
   private get wantLines(): boolean {
@@ -396,6 +417,7 @@ export class GhostlightLogic implements TableLogic {
 
   update(dt: number): void {
     this.now += dt;
+    if (this.dryOn && this.ctx.scoring.muted) this.endDry(true); // tilted: nobody can answer
     if (this.dryOn) this.updateDry();
     if (this.holdOpen && !this.dryOn && this.now >= this.heldUntil) this.letGo();
     if (this.getOutOn && !this.changing && this.now >= this.heldUntil) {
@@ -414,18 +436,18 @@ export class GhostlightLogic implements TableLogic {
   }
 
   endBall(): void {
-    if (this.dryOn) this.dryOn = false;
+    if (this.dryOn) this.endDry(true);
     if (this.holdOpen) this.letGo();
     if (this.getOutOn) this.endGetOut(false, true);
     if (this.doubleOn) this.endDouble(true);
     this.heldUntil = -Infinity;
     this.skillUsed = false;
     this.relight();
-    this.ironUntil = this.doorUntil = this.goUntil = this.intervalUntil = this.lapAt = -Infinity;
+    this.steadyUntil = this.ironUntil = this.doorUntil = this.goUntil = this.intervalUntil = this.lapAt = -Infinity;
     this.lapStep = 0;
     this.wing.clear();
     this.waltz.clear();
-    this.stairBoarded = false;
+    this.climbers = 0;
     this.ctx.scoring.eclipseFactor = 1;
   }
 
@@ -436,9 +458,9 @@ export class GhostlightLogic implements TableLogic {
     this.again = this.watchingPaid = this.getOutReady = this.dryLit = false;
     this.watched.clear();
     this.letters.clear();
-    this.down.clear();
     this.lastTurn = "";
-    this.rung = this.laps = 0;
+    this.rung = 0;
+    this.laps = rules.doubleAct.lapsAtStart;
     this.standbyAt = this.now; // the first desk shot of a game is always GO
   }
 
@@ -481,8 +503,13 @@ export class GhostlightLogic implements TableLogic {
     this.lines++;
     const next = ACTS[(this.standing ? this.act + 1 : this.act) % ACTS.length];
     scenes.push(this.ctx.scene("award", { caption: `FLY LINE ${this.lines} OF ${needed}`, sub: `FOR ${next.name}` }));
-    if (!this.standing && !this.getOutReady && this.lines >= needed) scenes.push(this.lightStandby("HIT THE PROMPT DESK"));
-    return scenes;
+    return [...scenes, ...this.readyAct()];
+  }
+
+  /** The bare stage has its lines: STANDBY, unless something else is on. */
+  private readyAct(): DmdScene[] {
+    const wait = this.standing || this.standby || this.getOutReady || this.getOutOn || this.doubleOn;
+    return wait || this.lines < this.linesNeeded ? [] : [this.lightStandby("HIT THE PROMPT DESK")];
   }
 
   private go(): void {
@@ -507,8 +534,8 @@ export class GhostlightLogic implements TableLogic {
   }
 
   private curtain(): void {
-    const { actBonus, onCueS, onCueFactor, cueHoldS } = rules.show;
-    const onCue = this.now - (this.standbyAt ?? -Infinity) <= onCueS;
+    const { actBonus, onCueFactor, cueHoldS } = rules.show;
+    const onCue = this.cueLeft > 0;
     const points = this.ctx.scoring.award(actBonus[this.act] * (onCue ? onCueFactor : 1), onCue ? "ON CUE" : "CURTAIN");
     this.standbyAt = null;
     this.hold(cueHoldS);
@@ -528,8 +555,7 @@ export class GhostlightLogic implements TableLogic {
       this.ctx.bus.emit("mode", { kind: "getOutReady" });
       scenes.push(this.ctx.scene("award", { caption: "THE GET OUT", sub: "LIT AT THE DESK" }));
     } else {
-      scenes.push(this.ctx.scene("award", { caption: "THE INTERVAL", sub: "LAPS PAY DOUBLE" }));
-      if (this.lines >= this.linesNeeded) scenes.push(this.lightStandby("HIT THE PROMPT DESK"));
+      scenes.push(this.ctx.scene("award", { caption: "THE INTERVAL", sub: "LAPS PAY DOUBLE" }), ...this.readyAct());
     }
     this.show(2, ...scenes);
   }
@@ -574,29 +600,31 @@ export class GhostlightLogic implements TableLogic {
     this.mainShot(rules.show.watchingPoints, "ALL THREE WATCHING");
   }
 
-  /** THE BALLROOM: in at one side of the bandstand and out at the other. */
-  private onWaltz(id: string, ball: number | undefined): void {
-    if (this.set !== "ballroom") return;
-    if (!this.crossed(this.waltz, id, ball, rules.show.waltzS)) return;
+  /** THE BALLROOM: in at one side of the bandstand, round it, and out at the
+   * other. */
+  private onWaltz(id: string, ball: number): void {
+    if (!this.passed(this.waltz, id, ball) || this.set !== "ballroom") return;
     const partners = this.lastTurn !== "" && this.lastTurn !== id;
     this.lastTurn = id;
     if (partners) this.mainShot(rules.show.changePartners, "CHANGE PARTNERS");
     else this.mainShot(rules.show.shotPoints[2], "A FULL TURN");
   }
 
-  /** THE CROSSOVER: one wing, then the other. */
-  private onWing(end: string, ball: number | undefined): void {
-    if (this.ctx.scoring.muted) return;
-    if (!this.crossed(this.wing, end, ball, rules.crossover.lapS)) return;
-    this.wing.clear(); // one pass of a wing belongs to one lap
-    this.onLap();
+  /** THE CROSSOVER: up one wing, over the top and down the other. */
+  private onWing(end: string, ball: number): void {
+    if (this.passed(this.wing, end, ball) && !this.ctx.scoring.muted) this.onLap();
   }
 
-  /** Has this ball come from the other end in time? Remembers where it is now. */
-  private crossed(last: Map<number, Passed>, end: string, ball = 0, within: number): boolean {
-    const was = last.get(ball);
-    last.set(ball, { end, at: this.now });
-    return was !== undefined && was.end !== end && this.now - was.at <= within;
+  private middle(way: Map<number, Passed>, ball: number): void {
+    const was = way.get(ball);
+    if (was) was.middle = true;
+  }
+
+  /** This ball is at one end of a way. Did it come right through from the other? */
+  private passed(way: Map<number, Passed>, end: string, ball: number): boolean {
+    const was = way.get(ball);
+    way.set(ball, { end, middle: false });
+    return was !== undefined && was.middle && was.end !== end;
   }
 
   private onLap(): void {
@@ -704,24 +732,25 @@ export class GhostlightLogic implements TableLogic {
 
   private onPit(): void {
     this.trapAt = this.now;
-    this.burning = false;
+    this.burning = this.now < this.steadyUntil;
     this.touches = 0;
     this.ctx.sfx("saved");
-    this.show(2, this.ctx.scene("saved", { caption: "THE LAMP SAVED IT" }), this.ctx.scene("award", { caption: "THE LAMP IS OUT", sub: "RELIT AT THE CURTAIN" }));
+    const saved = this.ctx.scene("saved", { caption: "THE LAMP SAVED IT" });
+    if (this.burning) this.show(2, saved);
+    else this.show(2, saved, this.ctx.scene("award", { caption: "THE LAMP IS OUT", sub: "RELIT AT THE CURTAIN" }));
   }
 
   private onDesk(): void {
     this.heldUntil = this.now + rules.desk.holdS;
-    if (this.callDue) return this.curtainCall();
-    if (!this.doubleOn && !this.getOutOn) {
-      if (this.standby) return this.standing ? this.curtain() : this.go();
-      if (this.getOutReady) return this.startGetOut();
-      // neither starts while DOUBLE ACT's second ball is still about
-      const alone = (this.ctx.liveBalls?.() ?? 1) < 2;
-      if (this.doubleReady && alone) return this.startDouble();
-      if (this.dryLit && alone) return this.startDry();
+    switch (this.due) {
+      case "call": return this.curtainCall();
+      case "go": return this.go();
+      case "curtain": return this.curtain();
+      case "getOut": return this.startGetOut();
+      case "double": return this.startDouble();
+      case "dry": return this.startDry();
+      case "rung": return this.payCall();
     }
-    this.payCall();
   }
 
   /** The calls backstage, one after another. The last one lights DRY. */
@@ -775,14 +804,10 @@ export class GhostlightLogic implements TableLogic {
     if (this.dryStage === "second") return this.judge(false);
     if (this.dryAsked >= prompts) return this.endDry();
     this.dryAsked++;
-    this.dryNext = (this.dryNext + 1) % PROMPTS.length;
+    this.prompt = (this.prompt + 1) % PROMPTS.length;
     this.dryStage = "first";
     this.dryUntil = this.now + promptS * HALF_LINE;
     this.showLine(0);
-  }
-
-  private get prompt(): number {
-    return (this.dryNext + PROMPTS.length - 1) % PROMPTS.length;
   }
 
   private showLine(half: 0 | 1): void {
@@ -811,15 +836,16 @@ export class GhostlightLogic implements TableLogic {
     }
   }
 
-  private endDry(): void {
+  private endDry(quiet = false): void {
     const { prompts, promptValue, perfect } = rules.dry;
     this.dryOn = false;
     this.heldUntil = this.now;
     this.letGo();
+    this.ctx.bus.emit("mode", { kind: "dryEnd" });
+    if (quiet) return;
     const all = this.dryRight === prompts;
     if (all) this.ctx.scoring.award(perfect, "WORD PERFECT");
     this.ctx.sfx(all ? "awardBig" : "modeEnd");
-    this.ctx.bus.emit("mode", { kind: "dryEnd" });
     const value = this.ctx.scoring.payout(this.dryRight * promptValue + (all ? perfect : 0));
     this.show(3, ...this.paid(all ? "WORD PERFECT" : `${this.dryRight} OF ${prompts} PROMPTS`, value, "THE PLAY GOES ON"));
   }
@@ -834,6 +860,8 @@ export class GhostlightLogic implements TableLogic {
     this.jackpots = 0;
     this.doubleStartTotal = this.ctx.scoring.total;
     this.ctx.scoring.eclipseFactor = this.factor;
+    this.relight();
+    this.steadyUntil = this.now + rules.doubleAct.lampS;
     this.trapAt = this.now;
     this.ctx.addBalls?.(rules.doubleAct.balls, TRAP, TRAP_V);
     this.ctx.sfx("multiballStart");
@@ -874,9 +902,10 @@ export class GhostlightLogic implements TableLogic {
     this.doubleUntil = -Infinity;
     this.ctx.scoring.eclipseFactor = this.factor;
     this.ctx.bus.emit("mode", { kind: "doubleEnd" });
+    const next = this.readyAct(); // ropes worked in the meantime
     if (quiet) return;
     this.ctx.sfx("modeEnd");
-    this.show(2, ...this.paid("DOUBLE ACT TOTAL", this.ctx.scoring.total - this.doubleStartTotal));
+    this.show(2, ...this.paid("DOUBLE ACT TOTAL", this.ctx.scoring.total - this.doubleStartTotal), ...next);
   }
 
   // ───────────────────────── THE GET OUT ─────────────────────────
@@ -929,8 +958,8 @@ export class GhostlightLogic implements TableLogic {
         ? this.ctx.scene("jackpot", { caption: "LOCK UP", value: points })
         : this.ctx.scene("award", { caption: "THE LORRY HAS GONE" }),
       ...this.paid("GET OUT TOTAL", this.ctx.scoring.total - this.getOutStartTotal),
+      ...this.readyAct(),
     ];
-    if (this.lines >= this.linesNeeded) scenes.push(this.lightStandby("HIT THE PROMPT DESK"));
     if (quiet) return;
     this.ctx.sfx(locked ? "superJackpot" : "modeEnd");
     this.show(3, ...scenes);
@@ -973,9 +1002,9 @@ export class GhostlightLogic implements TableLogic {
     const aim = (id: string, on: boolean) => this.pose(`aim-${id}`, on ? pulse : 0);
     const still = !this.changing && !this.dryOn;
     const act = this.playing;
-    this.pose("sign-standby", this.standby && !this.doubleOn && !this.getOutOn ? pulse : 0);
+    this.pose("sign-standby", this.standby ? pulse : 0);
     this.pose("sign-go", this.now < this.goUntil ? 1 : 0);
-    aim("desk", this.deskWaits);
+    aim("desk", this.due !== "rung");
     aim("stairs", act && this.set === "hall");
     aim("hollow", act && this.set === "wood");
     for (const side of ["l", "r"]) {

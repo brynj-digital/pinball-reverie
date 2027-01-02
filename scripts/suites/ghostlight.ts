@@ -93,10 +93,13 @@ function onPaper() {
   const run = (s: number): void => {
     for (let t = 0; t < s; t += FIXED_DT) logic.update(FIXED_DT);
   };
+  const wing = (kind: "ramp-entry" | "ramp-exit", ballId = 0): void => bus.emit("sensor", { kind, ballId });
+  const lane = (id: string, ballId = 0): void => bus.emit("sensor", { kind: "lane", id, ballId });
   const lap = (): void => {
-    bus.emit("sensor", { kind: "ramp-entry", ballId: 0 });
+    wing("ramp-entry");
+    lane("over");
     run(1);
-    bus.emit("sensor", { kind: "ramp-exit", ballId: 0 });
+    wing("ramp-exit");
     run(0.1);
   };
   const line = (id: string): void => bus.emit("hit", { kind: "target", id, ballId: 0 });
@@ -105,9 +108,10 @@ function onPaper() {
     bus.emit("surface", { from: "stair", to: "air", x: 0.42, y: 0.304, z: 0.034 });
   };
   const turn = (to: "l" | "r"): void => {
-    bus.emit("sensor", { kind: "lane", id: `waltz-${to === "l" ? "r" : "l"}`, ballId: 0 });
-    run(0.5);
-    bus.emit("sensor", { kind: "lane", id: `waltz-${to}`, ballId: 0 });
+    lane(`waltz-${to === "l" ? "r" : "l"}`);
+    run(0.3);
+    lane("waltz-top");
+    lane(`waltz-${to}`);
   };
   const desk = (): void => {
     logic.onCapture("desk");
@@ -128,7 +132,7 @@ function onPaper() {
   const readyAct = (): void => {
     for (let i = 0; i < 3 && !logic.standby; i++) line(String(i + 1));
   };
-  return { bus, scoring, logic, said, asked, labels, run, lap, line, stairs, turn, desk, cue, playAct, readyAct };
+  return { bus, scoring, logic, said, asked, labels, run, wing, lane, lap, line, stairs, turn, desk, cue, playAct, readyAct };
 }
 
 /** Ghost Light: physics first, then the rules (BRIEF.md §2, §3). */
@@ -291,6 +295,7 @@ export default function ghostlightSuite(): void {
     const p = onPaper();
     const { logic, scoring, labels } = p;
     check("STANDBY is lit when a game starts", logic.standby && logic.lamp("standby") === 1);
+    check("... and one lamp of the three for DOUBLE ACT", logic.lamp("double-1") > 0 && logic.lamp("double-2") === 0);
     p.desk();
     p.line("1");
     check("a line hit while a set stands is kept for the next act", logic.lines === 1 && logic.scene() === "hall");
@@ -372,8 +377,9 @@ export default function ghostlightSuite(): void {
     p.lap();
     check("laps double up to three steps", paid.join() === "2500,5000,10000,10000", paid.join());
     p.run(11);
-    p.bus.emit("sensor", { kind: "ramp-entry", ballId: 1 });
-    p.bus.emit("sensor", { kind: "ramp-exit", ballId: 2 });
+    p.wing("ramp-entry", 1);
+    p.lane("over", 1);
+    p.wing("ramp-exit", 2);
     check("two balls do not make one lap", paid.length === 4);
     check("three laps light DOUBLE ACT", logic.doubleReady);
     p.desk();
@@ -407,6 +413,162 @@ export default function ghostlightSuite(): void {
     const on = rig.logic.doubleActive;
     rig.run(rules.doubleAct.oneBallS);
     check("with one ball DOUBLE ACT is a timed spell", on && !rig.logic.doubleActive && rig.scoring.eclipseFactor === 1);
+  }
+
+  // ── faster than any ball has been seen to go (3.3 m/s), and slower ──
+  {
+    const gates: [SetName, string, number, number, number, number][] = [
+      ["bare", "ramp-entry:", 0.543, 0.5, 0, -1],
+      ["bare", "lane:over", 0.26, 0.035, 1, 0],
+      ["bare", "ramp-exit:", 0.087, 0.34, 0, -1],
+      ["ballroom", "lane:waltz-l", 0.219, 0.5, 0, -1],
+      ["ballroom", "lane:waltz-top", 0.24, 0.316, 1, 0],
+      ["ballroom", "lane:waltz-r", 0.381, 0.5, 0, -1],
+      ["bare", "subway:pit", 0.315, 0.96, 0, 1],
+    ];
+    const missed: string[] = [];
+    for (const [set, gate, x, y, dx, dy] of gates) {
+      const rig = buildRig();
+      rig.ball.body.setActive(false);
+      if (set !== "bare") stand(rig, set);
+      rig.ball.body.setActive(true);
+      let seen = false;
+      rig.bus.on("sensor", ({ kind, id }) => (seen ||= `${kind}:${id ?? ""}` === gate));
+      // 28 mm a step: four starts, a quarter of a step apart
+      for (const [speed, back] of [[3.4, 0], [3.4, 0.007], [3.4, 0.014], [3.4, 0.021], [1.1, 0]]) {
+        seen = false;
+        rig.placeBall(x - dx * back, y - dy * back, dx * speed, dy * speed);
+        for (let t = 0; t < 0.3 && !seen; t += FIXED_DT) {
+          rest(rig);
+          rig.step();
+        }
+        if (!seen) missed.push(`${gate} at ${speed}`);
+      }
+    }
+    check("no gate misses a ball, fast or slow", missed.length === 0, missed.join());
+  }
+
+  // ── half a lap, half a turn, and two balls at once ──
+  {
+    const p = onPaper();
+    const count = (label: string): number => p.labels.filter((l) => l === label).length;
+    p.wing("ramp-entry");
+    p.run(0.6);
+    p.wing("ramp-exit");
+    check("down one wing and up the other is no lap yet", count("CROSSOVER") === 0);
+    p.lane("over");
+    p.wing("ramp-entry");
+    check("... over the top makes it one", count("CROSSOVER") === 1);
+    p.wing("ramp-exit");
+    p.lane("over");
+    p.bus.emit("sensor", { kind: "rollover", id: "1", ballId: 0 });
+    p.run(1);
+    p.wing("ramp-entry");
+    check("a ball that fell into the cue lights has made no lap", count("CROSSOVER") === 1);
+    for (const id of [1, 2]) {
+      p.wing("ramp-exit", id);
+      p.lane("over", id);
+    }
+    p.wing("ramp-entry", 1);
+    p.wing("ramp-entry", 2);
+    check("two balls behind each other make a lap each", count("CROSSOVER") === 3);
+
+    p.desk();
+    p.bus.emit("surface", { from: "field", to: "stair", x: 0.247, y: 0.66, z: 0 });
+    p.bus.emit("surface", { from: "field", to: "stair", x: 0.247, y: 0.66, z: 0 });
+    p.bus.emit("surface", { from: "stair", to: "field", x: 0.247, y: 0.665, z: 0 });
+    p.bus.emit("surface", { from: "stair", to: "air", x: 0.42, y: 0.304, z: 0.034 });
+    check("one ball climbs though another turns back at the foot", count("STAIRS CLIMBED") === 1);
+
+    const q = onPaper();
+    q.logic.fly("ballroom");
+    q.logic.act = 2;
+    q.logic.standbyAt = null;
+    q.run(2);
+    for (const id of ["waltz-l", "waltz-l", "waltz-r"]) {
+      q.lane(id);
+      q.run(0.4);
+    }
+    check("up one side, back, and up the other is no turn", !q.labels.includes("A FULL TURN"));
+    q.lane("waltz-top");
+    q.run(2);
+    q.lane("waltz-l");
+    check("a slow turn is a turn all the same", q.labels.at(-1) === "A FULL TURN");
+  }
+
+  // ── ropes: what the lamps say is up is up ──
+  {
+    const rig = buildRig();
+    const { logic } = rig;
+    logic.standbyAt = null;
+    logic.act = 2;
+    rig.scoring.muted = true;
+    rig.bus.emit("hit", { kind: "target", id: "1", ballId: 0 });
+    rig.scoring.muted = false;
+    rig.run(0.1);
+    check("a line that fell on a tilted table is not asked for", logic.lamp("line-1") === 0 && logic.lamp("line-2") > 0 && logic.lines === 0);
+    rig.bus.emit("hit", { kind: "target", id: "2", ballId: 0 });
+    logic.resetGame();
+    logic.standbyAt = null;
+    rig.run(0.1);
+    const up = rig.bank.targets.map(({ id, up }) => `${id}${up}${logic.lamp(`line-${id}`) > 0}`).join();
+    check("a new game asks only for lines that are up", up === "1falsefalse,2falsefalse,3truetrue", up);
+    const p = onPaper();
+    for (const id of ["1", "2", "3"]) p.line(id);
+    check("working all three ropes says so", p.said.some((t) => t.value === rules.points.bankComplete));
+  }
+
+  // ── a tilt, and ropes worked, in the middle of things ──
+  {
+    const rig = buildRig();
+    rest(rig);
+    rig.logic.standbyAt = null;
+    rig.logic.dryLit = true;
+    rig.placeBall(0.097, 0.6, 0, -0.9);
+    rig.run(3);
+    const on = rig.logic.dryActive;
+    rig.scoring.muted = true;
+    rig.run(1);
+    check("a tilt ends DRY and lets the ball go", on && !rig.logic.dryActive && !deskOf(rig).holding);
+
+    const p = onPaper();
+    p.desk();
+    p.stairs();
+    p.desk();
+    for (let i = 0; i < 3; i++) p.lap();
+    p.logic.burning = false;
+    p.logic.onCapture("desk");
+    check("DOUBLE ACT lights the lamp", p.logic.doubleActive && p.logic.burning);
+    p.logic.onCapture("pit");
+    const steady = p.logic.burning;
+    p.run(rules.doubleAct.lampS);
+    p.logic.onCapture("pit");
+    check("... which stays lit at first, whatever it catches", steady && !p.logic.burning);
+    p.said.length = 0;
+    p.line("1");
+    check("no cue is called while two balls are out", p.logic.lines === 1 && !p.logic.standby && !p.said.some((t) => t.caption === "STANDBY"));
+    p.asked.live = 1;
+    p.run(0.1);
+    check("... it comes as soon as one is left", !p.logic.doubleActive && p.logic.standby);
+
+    for (let i = 0; i < 3; i++) p.lap();
+    p.desk(); // GO for ACT TWO
+    for (let i = 0; i < 2; i++) p.logic.onCapture("hollow");
+    p.desk(); // and its curtain
+    p.desk(); // DOUBLE ACT
+    p.line("1");
+    p.line("2");
+    const wait = p.logic.doubleActive && !p.logic.standby;
+    p.logic.endBall();
+    check("... and when the ball is lost in DOUBLE ACT", wait && p.logic.standby);
+
+    const q = onPaper();
+    q.logic.standbyAt = null;
+    q.logic.dryLit = true;
+    q.asked.live = 2;
+    q.run(0.1);
+    const said = [0, 1, 2, 3, 4].map(() => (q.run(1), q.logic.dmdStatus())).join();
+    check("the desk offers nothing it would not give", !said.includes("DRY") && q.logic.lamp("desk") === 0.25, said);
   }
 
   // ── THE GET OUT ──
@@ -466,6 +628,59 @@ export default function ghostlightSuite(): void {
     r.run(2);
     for (let i = 0; i < rules.getOut.knocksToStrike; i++) r.bus.emit("sensor", { kind: "lane", id: "door", ballId: 0 });
     check("two knocks strike the hall", r.logic.scene() === "bare" && r.logic.getOutActive);
+  }
+
+  // ── anything, in any order ──
+  {
+    let seed = 20270102;
+    const rand = (n: number): number => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+    const faults = new Set<string>();
+    const reached = new Set<string>();
+    for (let game = 0; game < 40; game++) {
+      const p = onPaper();
+      const { logic, scoring, asked } = p;
+      p.bus.on("mode", ({ kind }) => reached.add(kind));
+      const ball = (): number => rand(2);
+      const does: [string, () => void][] = [
+        ["desk", () => logic.onCapture("desk")], ["desk", () => logic.onCapture("desk")], ["pit", () => logic.onCapture("pit")],
+        ["stairs", p.stairs], ["tree", () => logic.set === "wood" && logic.onCapture("hollow")], ["turn", () => p.turn(rand(2) ? "l" : "r")],
+        ["door", () => logic.set === "hall" && p.lane("door", ball())], ["line", () => p.line(String(1 + rand(3)))], ["lap", p.lap],
+        ["eyes", () => logic.set === "wood" && p.bus.emit("hit", { kind: "bumper", id: ["owl", "fox", "hare"][rand(3)], ballId: ball() })],
+        ["lamp", () => logic.set === "bare" && p.bus.emit("hit", { kind: "bumper", id: "ghost", ballId: ball() })],
+        ["letter", () => logic.onRollover(String(1 + rand(3)))], ["bat", () => logic.onFlipper(rand(2) ? "left" : "right")],
+        ["bank", () => p.bus.emit("bankComplete", {})], ["door in", () => p.lane("stagedoor", ball())], ["book", () => logic.onSkillShot("signin", rand(10) / 10)],
+        ["a ball gone", () => (asked.live = 1)], ["wait", () => p.run(rand(12))],
+        ["tilt", () => rand(6) || (scoring.muted = true)],
+        ["lost", () => rand(4) || (logic.endBall(), (scoring.multiplier = 1), (scoring.muted = false), (asked.live = 1), p.bus.emit("ballSpawn", {}))],
+      ];
+      const trail: string[] = [];
+      for (let i = 0; i < 160; i++) {
+        const [name, act] = does[rand(does.length)];
+        trail.push(name);
+        act();
+        if (rand(3)) p.run(rand(30) / 10);
+        else logic.update(FIXED_DT);
+        const bare = logic.set === "bare" && !logic.getOutReady && !logic.getOutActive && !logic.doubleActive;
+        if (bare && !logic.standby && logic.dmdStatus().match(/LINES (\d)\/\1/)) faults.add(`no way on: ${trail.slice(-4)}`);
+        if (logic.standby && logic.doubleActive) faults.add(`a cue in DOUBLE ACT: ${trail.slice(-4)}`);
+        if (scoring.eclipseFactor !== (logic.doubleActive || logic.getOutActive ? 2 : 1)) faults.add(`factor ${scoring.eclipseFactor}: ${trail.slice(-4)}`);
+        if (logic.set !== "bare" && logic.act > 2 && !logic.getOutActive) faults.add(`act ${logic.act}: ${trail.slice(-4)}`);
+        if (!Number.isFinite(scoring.total)) faults.add(`score: ${trail.slice(-4)}`);
+      }
+      // left alone with one ball, whatever was on is over by itself
+      asked.live = 1;
+      p.run(70);
+      if (logic.doubleActive || logic.getOutActive || logic.dryActive || asked.held) faults.add(`still on: ${trail.slice(-6)}`);
+      logic.resetGame();
+      scoring.reset();
+      p.run(3);
+      const fresh = onPaper();
+      fresh.run(3);
+      const face = (l: Insides): string => [l.dmdStatus(), l.set, l.act, l.lines, l.shots, l.laps, l.rung, l.letters.size, l.burning, l.dryLit, l.getOutReady, l.ironDown, l.dmdMode()?.title, ...l.statusReport().flat()].join("|");
+      if (face(logic) !== face(fresh.logic)) faults.add(`new game: ${face(logic)}`);
+    }
+    check("6,400 things in any order: always a way on, and every mode ends", faults.size === 0, [...faults].slice(0, 3).join("; ") || [...reached].join(" "));
+    check("... with every mode among them", ["go", "curtain", "doubleStart", "dryStart", "getOutStart"].every((m) => reached.has(m)));
   }
 
   // ── a new ball, a new game, and looking without touching ──

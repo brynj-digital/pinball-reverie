@@ -88,7 +88,6 @@ const GEOMETRY: TableGeometry = {
     { id: "double-1", x: 0.357, y: 0.706, rgb: BLUE },
     { id: "double-2", x: 0.385, y: 0.717, rgb: BLUE },
     { id: "double-3", x: 0.413, y: 0.706, rgb: BLUE },
-    { id: "stage", x: 0.36, y: 0.47, rgb: "200, 220, 255" },
     { id: "tier-2", x: 0.422, y: 0.984, rgb: RED },
     { id: "tier-3", x: 0.444, y: 0.984, rgb: RED },
     { id: "tier-4", x: 0.466, y: 0.984, rgb: RED },

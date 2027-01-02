@@ -49,6 +49,7 @@
     <rect id="sensor-rollover-1" x="248" y="105" width="30" height="20"/>
     <rect id="sensor-ramp-entry" x="512.5" y="440" width="60" height="16"/>
     <rect id="sensor-ramp-exit" x="61" y="226" width="52" height="60"/>
+    <rect id="sensor-lane-over" x="308" y="8" width="14" height="54"/>
     <rect id="sensor-spinner" x="61" y="246" width="52" height="14"/>
     <rect id="sensor-kicker-desk" x="73" y="546" width="46" height="36"/>
     <rect id="sensor-lane-stagedoor" x="6" y="560" width="43" height="30"/>
@@ -57,6 +58,7 @@
     <rect id="sensor-subway-hollow" data-set="wood" x="341" y="434" width="36" height="34"/>
     <rect id="sensor-lane-waltz-r" data-set="ballroom" x="359" y="440" width="44" height="14"/>
     <rect id="sensor-lane-waltz-l" data-set="ballroom" x="197" y="440" width="44" height="14"/>
+    <rect id="sensor-lane-waltz-top" data-set="ballroom" x="293" y="284" width="14" height="56"/>
   </g>
   <g id="anchors" fill="none">
     <circle id="anchor-flipper-left" cx="226" cy="950" r="5"/>

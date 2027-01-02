@@ -9,7 +9,7 @@
     "orbit": 2500
   },
   "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
-  "crossover": { "lapS": 3.5, "windowS": 10, "maxStep": 3, "intervalS": 20, "intervalFactor": 2 },
+  "crossover": { "windowS": 10, "maxStep": 3, "intervalS": 20, "intervalFactor": 2 },
   "cue": { "points": 5000, "maxMultiplier": 6 },
   "show": {
     "changeS": 1.6,
@@ -26,7 +26,6 @@
     "knockPoints": 1000,
     "knocksPerGuest": 3,
     "watchingPoints": 5000,
-    "waltzS": 1.5,
     "changePartners": 10000,
     "shotUnits": 500
   },
@@ -45,9 +44,11 @@
   "dry": { "introS": 1.8, "prompts": 4, "promptS": 3.2, "answerS": 0.7, "promptValue": 10000, "perfect": 20000 },
   "doubleAct": {
     "lapsNeeded": 3,
+    "lapsAtStart": 1,
     "capS": 60,
     "oneBallS": 25,
     "balls": 1,
+    "lampS": 15,
     "scoreFactor": 2,
     "jackpot": 15000,
     "jackpotStep": 5000,
