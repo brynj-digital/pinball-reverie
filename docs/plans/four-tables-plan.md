@@ -127,3 +127,89 @@ tables are not held to it, but new ones are.
 - Points and mode numbers live in `rules.json`, never in code.
 - Logic getters never change state and never draw random numbers.
 - Original names, art and music. Keep clear of each brief's §0 list.
+
+## Additions agreed 2027-01-02
+
+Settled when the four designs were edited side by side. They add to the
+contract above and, where the two differ, replace it. Everything stays
+optional, and the nine existing tables must still give the same `soak` output.
+
+### Engine
+
+- **`DiverterDef.keepClear`** is one box or a list of boxes, each
+  `{ x, y, hw, hh, blade? }`. With `blade` the box holds up only the swap *to*
+  that blade; without it, every swap. The Sandglass needs three boxes on two caps
+  (its launch lane as well as both ends), the Orchestrion one on each shutter
+  with `blade: "shut"`. A door that waits for its own cell to be empty
+  before it *opens* never opens.
+- **`TableLogicCtx.liveBalls?(): number`**: balls in play plus those asked for
+  and not yet served. Parked balls do not count. Absent means 1. An extra ball
+  that drains tells the logic nothing, so this is how a multiball knows it is over.
+- **`addBalls` waits for room**: a serve is held while any live ball's centre is
+  within 29 mm of the serving point, and the rest of the queue waits behind it.
+- **An extra ball that comes to rest on the plunger is launched by itself**: an extra
+  (never the primary ball) in the shooter lane, slower than 0.05 m/s for 0.5 s while
+  gravity is normal, leaves at `plungerMaxSpeed`. The player's plunger only drives the
+  primary ball, and in crowd runs extras did roll back into the lane on
+  the Orchestrion and the Sandglass.
+- **`TableState.from?: readonly Pt[]`** (`gridcheck` only): where a ball can come from in
+  this state. Given, the search for reachable ground starts there and in the
+  neighbouring cells, and not at the spawn, both pairs of bats and every scoop. Without it a table
+  that seals one end is charged with balls dropped where none can be.
+  `TableState.gravity` stays 1 or -1, because only the direction decides where a ball can lie.
+- **`npm run crowd <table> [balls] [seeds]`**: many solid balls at once with
+  random flippers, each lost ball replaced, 75 s a run. Fails on a free ball that rests for
+  3 s anywhere but the plunger, and on a ball off the table. Prints the deepest overlap of two balls and the time a step takes.
+  Run it on `firstbatch` with 13, the others with 3.
+
+### Sound
+
+- **`perform`** asked for again while a tune plays keeps its place and takes up the
+  new notes, and the new voice if it names another, within half a second. An empty tune
+  stops it.
+- **`TableLogicCtx.tuneAt?(): number | undefined`**: sixteenths into the tune `perform` is
+  playing, undefined when none is.
+- **`Track.part?: string`** and **`TableLogic.awake?(part: string): boolean`**: in the states
+  `main` and `wizard` a track with a part is silent until the rules say that the part is
+  awake, and comes in on a bar. Read only, like `intensity`. `songcheck` plays
+  both states with each part alone and with all of them. Used for the five sections of the
+  Orchestrion (`pipes`, `bells`, `drums`, `keys`, `reeds`) and the two ends of the Sandglass
+  (`noon`, `midnight`, always exactly one).
+
+### States to list for `gridcheck`
+
+- **Sandglass:** `noon` (gravity 1, both caps `noon`, `from` the spawn) and `night`
+  (gravity -1, both caps `night`, `from` the pivot).
+- **First Batch:** belts pointing right, pointing left (riser at 0), parked, all four backwards, and
+  right and left at 1.4 times speed.
+- **Ghost Light** and **the Orchestrion** list none: `gridcheck` tries every mix by itself.
+
+### Asked for and not agreed
+
+- *A main button for the upper bat* (`flippers.upper.button`). Ghost Light has been turned into its mirror image, so its third bat
+  is the ordinary `upper` on the right. Leave the switch out.
+- *A second `main` section in a song.* `part` does it.
+- *A drawing order for the hall set.* `PartDef` with `set: "hall"` and `over: "ramp"`.
+- *Lamps, scoops and drop targets that belong to a set.* `lamp()` is enough.
+
+### So that the four stay apart
+
+| | Sandglass | Ghost Light | First Batch | Orchestrion |
+|---|---|---|---|---|
+| plunger | right | **left** | right | right |
+| bats | two pairs | pair and a third, low right | pair | pair |
+| bumpers | 3, at midnight's end | 1, 0, 3 or 0 by act | 4 in a square | 3 kettles |
+| slings | 1 at each end | 1 | 2, unalike | 3, two in the loop |
+| multiball | 3 balls, 30 s | 2 balls, no clock | 2 to 4; then 13 | parked balls, 3 |
+| key | D flat, C sharp minor | A flat major | B flat major | E flat major |
+| new colour | turquoise | running blue | ember | mauve |
+| never beside it | | violet | `--alert-400` | violet |
+
+Wizard and multiball names taken: THE LONG DAY, MARKET NIGHT; THE GET OUT, DOUBLE ACT;
+BAKER'S DOZEN, THE RISE; THE PERFORMANCE, TUTTI.
+
+### For the style guide
+
+The four new colour pairs (values in each brief); a main pair that is not in the middle of
+the field; the skill shot of the Orchestrion, which is a lit lane and not a
+soft plunge. Each goes into `design/STYLE-GUIDE.md` with the table that brings it.
