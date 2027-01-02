@@ -787,7 +787,7 @@ function shotSuite(): void {
   const saw = (rig: Rig, what: RegExp) => [...rig.state.sensors, ...rig.state.hits].some((s) => what.test(s));
   const shots: [string, "left" | "right", RegExp][] = [
     ["stop 2", "left", /kicker:swell2/], ["stop 3", "left", /kicker:swell3/], ["the console", "left", /kicker:console/],
-    ["the bells", "left", /target/], ["the kettles", "left", /bumper/],
+    ["the bells", "left", /target/], ["the kettles", "left", /bumper/], ["the snare", "left", /sling:snare/],
     ["stop 1", "right", /kicker:swell1/], ["stop 2", "right", /kicker:swell2/], ["stop 3", "right", /kicker:swell3/],
     ["the bellows", "right", /sling:rib/], ["the governor", "right", /spinner/], ["a pipe from below", "right", /rollover/], ["the loop", "right", /ramp-entry/],
   ];
