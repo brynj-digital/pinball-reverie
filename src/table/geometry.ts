@@ -42,12 +42,16 @@ export interface BumperDef {
   x: number;
   y: number;
   r: number;
+  /** Scenery set it belongs to; absent = always there. */
+  set?: string;
 }
 
 export interface SlingDef {
   id: string;
   verts: Pt[]; // CCW
   kick: Pt; // unit-ish kick direction (face normal, toward the playfield)
+  /** Scenery set it belongs to; absent = always there. */
+  set?: string;
 }
 
 export interface RolloverDef {

@@ -1599,6 +1599,7 @@ export class Game {
    * SCENERY HOOK (plan section 2): the one place the picture learns which set
    * is up. Parts called `set-<name>`, and the rails, bumpers and slings of a
    * set, all take it from here. Undefined = no scenery, everything stands.
+   * With src/entities/Scenery.ts in place this is `return this.scenery`.
    */
   private sceneryView(): ScenerySnapshot | undefined {
     return undefined;
@@ -1610,7 +1611,7 @@ export class Game {
       const p = this.parts![i];
       const st = this.logic.part?.(def.id);
       const set = def.set ?? (def.id.startsWith("set-") ? def.id.slice(4) : undefined);
-      p.alpha = (st?.alpha ?? 1) * (set === undefined ? 1 : (scenery?.presence(set) ?? 1));
+      p.alpha = (st?.alpha ?? 1) * (set === undefined ? 1 : (scenery?.presence[set] ?? 1));
       p.dx = st?.dx ?? 0;
       p.dy = st?.dy ?? 0;
       p.angle = st?.angle ?? 0;
@@ -1687,7 +1688,7 @@ export class Game {
       }),
       elements: {
         bumpers: this.bumpers.map((b) => ({ ...b.def, flash: b.flash })),
-        slings: this.slings.map((s) => ({ ...s.def, flash: s.flash })),
+        slings: this.slings.map((s) => ({ verts: s.def.verts, flash: s.flash, set: s.def.set })),
         targets: this.targetBank.targets.map((t) => ({
           x: t.x,
           y: t.y,

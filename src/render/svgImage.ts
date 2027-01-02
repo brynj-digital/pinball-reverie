@@ -127,9 +127,9 @@ function standalone(svgText: string, at: [number, number]): string {
 /**
  * Split a playfield SVG at its `art-rails-elevated` group (M10): the group
  * becomes a standalone transparent overlay document, and the base document
- * has it removed — the renderer composites the overlay over/under the ball
+ * has it removed: the renderer composites the overlay over/under the ball
  * by layer. Tables without elevated walls return undefined. String surgery,
- * like the collision parser — no DOMParser, same text in every renderer.
+ * like the collision parser: no DOMParser, same text in every renderer.
  */
 export function splitElevatedOverlay(svgText: string): { base: string; overlay: string } | undefined {
   const at = findElement(svgText, "art-rails-elevated");

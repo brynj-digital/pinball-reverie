@@ -825,7 +825,7 @@ export class Renderer2D implements Renderer {
       const { set } = list[i];
       const body = bodies[i];
       if (!set || !body) continue;
-      const there = snap.scenery?.presence(set) ?? 1;
+      const there = snap.scenery?.presence[set] ?? 1;
       if (there <= 0.01) continue;
       this.ctx.globalAlpha = Math.min(1, there);
       drawSprite(this.ctx, body, 0, 0);

@@ -76,15 +76,13 @@ export interface PartSnapshot {
   scrollY: number;
 }
 
-/** Changing scenery, as far as a picture of it goes. Two questions rather
- * than lists, so a frame asks only about the pieces it is drawing. */
+/** Scenery that comes and goes (src/entities/Scenery.ts). */
 export interface ScenerySnapshot {
-  /** How far a set is in place, 0 to 1. */
-  presence(set: string): number;
-  /** Whether one piece can be hit, by the id of its element in the playfield
-   * (`collision-wall-<name>`, `height-profile-<name>`). Without it, a piece
-   * stands once its set is all there. */
-  standing?(id: string): boolean;
+  /** By set name: 0 flown out, rising to 1 as it lands. */
+  presence: Readonly<Record<string, number>>;
+  /** What the ball cannot touch just now: the ids of walls as in
+   * ParsedTable.walls[].name, and the names of ramp surfaces. */
+  absent: ReadonlySet<string>;
 }
 
 export type DebugShape =
@@ -92,7 +90,8 @@ export type DebugShape =
   | { type: "poly"; pts: { x: number; y: number }[]; closed: boolean; sensor: boolean; layer?: number };
 
 export interface ElementsSnapshot {
-  /** flash: 1 → 0 after a hit. set: the scenery it belongs to, if any. */
+  /** flash: 1 → 0 after a hit. `set`: shown only as far as that scenery set
+   * is present (WorldSnapshot.scenery). */
   bumpers: { x: number; y: number; r: number; flash: number; set?: string }[];
   slings: { verts: { x: number; y: number }[]; flash: number; set?: string }[];
   targets: { x: number; y: number; hw: number; hh: number; up: boolean }[];
@@ -120,7 +119,7 @@ export interface WorldSnapshot {
   parts?: readonly PartSnapshot[];
   /** 0 to 1 (TableLogic.darkness); absent on a table that is never dark. */
   darkness?: number;
-  /** Present only on a table whose scenery changes. */
+  /** Present only on a table with scenery sets. */
   scenery?: ScenerySnapshot;
   score: number;
   /** Last scoring label + seconds since it happened (HUD flash; DMD in M4). */

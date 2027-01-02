@@ -443,8 +443,9 @@ export class Renderer3D implements Renderer {
    * in. Looking straight down that would pass for a wall, so it is hidden. */
   private placePieces(snap: WorldSnapshot): void {
     for (const { set, id, group } of this.pieces) {
-      const there = snap.scenery?.presence(set) ?? 1;
-      const stands = (id === undefined ? undefined : snap.scenery?.standing?.(id)) ?? there >= 1;
+      const there = snap.scenery?.presence[set] ?? 1;
+      // a wall or a ramp may wait for the ball after its set has landed
+      const stands = id !== undefined && snap.scenery ? !snap.scenery.absent.has(id) : there >= 1;
       group.visible = stands || (there > 0.01 && this.view === "tilted");
       group.position.y = stands ? 0 : 0.03 + 0.15 * (1 - there);
     }
@@ -633,7 +634,7 @@ export class Renderer3D implements Renderer {
       }
       if (run.length < 2) continue;
       const profileId = `height-profile-${surf.profiles[0].name}`;
-      const into = this.home(sets.get(profileId), profileId);
+      const into = this.home(sets.get(profileId), surf.name);
       const smoothRun = roundElbows(run);
       run.length = 0;
       run.push(...smoothRun);
