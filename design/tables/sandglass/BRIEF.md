@@ -1,12 +1,11 @@
 # The Sandglass: table 10 design brief
 
-**Status: design, not built (2027-01-02).** Table id `sandglass`, milestone
-M17 of `docs/plans/four-tables-plan.md`. The layout below has been drawn to
-scale and run as a scratch rig on the real physics classes (ball, bats,
-bumpers, slings, drop targets, kickers, subways, spinner) with a stand-in for
-the hanging bats and for the rules. What that proved, and what it did not, is
-in section 8. It was then run again on the new engine's own far bats, caps and
-`gridcheck`. Nothing here has been played by a person yet.
+**Status: built in plain colours, waiting for the player's verdict
+(2027-01-02).** Table id `sandglass`, milestone M17 of
+`docs/plans/four-tables-plan.md`. All the rules below are in and tested; the
+art, the display scenes and the sound (sections 4 to 6) come after the verdict.
+Section 9 says what the building changed and why, and the sections before it
+have been corrected to match. Nothing here has been played by a person yet.
 
 All positions are in millimetres, x to the right, y down the table, exactly
 as they go into the playfield SVG. "Up the table" always means towards y 0,
@@ -214,7 +213,7 @@ Taking a cap away from the end the ball is falling to is never delayed. Section 
 | bumpers 1, 2, 3, THE CROWD | (318,318) (408,348) (352,425), r 24 | the only bumpers, in the right of the bulb. The launched ball goes through them too |
 | sling `night`, THE PORTERS | (423,258) (382,188) (423,168) | kick (-0.863, 0.505), on the right |
 | THE LAMPS, three standing targets | `sensor-target-lamp1` to `3`: (412,428) (412,456) (412,484), each 12 x 24 | on the right flank. Behind the crowd on purpose |
-| `kicker-urn`, THE URN | sensor (137,457) 26 x 26, hold (150,470) | the tea seller's pitch. No pocket. Ejects **right and up** (0.55, -0.835) at 0.95 m/s, which is "down" at midnight, on to the far right bat. Hold 1.6 s, or the length of the cup game |
+| `kicker-urn`, THE URN | sensor (137,457) 26 x 26, hold (150,470) | the tea seller's pitch. No pocket. Ejects **right and up** (0.595, -0.804) at 0.5 m/s, which is "down" at midnight, on to the far right bat, slowly enough to aim. Hold 1.6 s, or the length of the cup game |
 | road mouth, THE BELL | x 6 to 56 above (62,475) | 50 clear |
 
 ### 2.7 Things they share
@@ -222,9 +221,10 @@ Taking a cap away from the end the ball is falling to is never delayed. Section 
 | thing | position | details |
 |---|---|---|
 | THE ROAD | x 6 to 56, y 475 to 780 | a straight lane outside the glass that joins the bulbs. Works the same both ways up |
-| THE PIVOT | `sensor-kicker-pivotup` and `sensor-kicker-pivotdown`, both (246,606) 28 x 22, hold (260,617) | two kickers on one spot, because an eject direction is fixed: `pivotup` ejects (-0.2, -1), `pivotdown` (0.2, 1), both 0.35 m/s, hold 2.4 s |
+| THE PIVOT | `sensor-kicker-pivotup` and `sensor-kicker-pivotdown`, both (246,606) 28 x 22, hold (260,617) | two kickers on one spot, because an eject direction is fixed: `pivotup` ejects (-0.6, -1), `pivotdown` (0.6, 1), both 0.4 m/s, hold 2.4 s: on to the long rail, and down it to the bat |
 | spinner, THE TALLY | centre (266,650), half width 31, tilt 0.2; `sensor-spinner` (236,644) 62 x 12 | counts sand through the neck |
 | lips | `sensor-lane-lipnoon` (240,674) 60 x 10; `sensor-lane-lipnight` (220,566) 60 x 10 | which side the ball came from |
+| road ends | `sensor-lane-roadnoon` (10,740) 42 x 10; `sensor-lane-roadnight` (10,500) 42 x 10 | which way the ball runs along the road: it pays only against gravity at noon and from above at midnight, that is, when it was shot |
 | letters | `sensor-rollover-1` (10,635) 42 x 20 the road; `-2` (59,1035) 37 x 14 noon inlane; `-3` (436,1062) 36 x 20 noon dune; `-5` (424,201) 37 x 14 and `-6` (48,168) 36 x 20 are the midnight twins of 2 and 3 | |
 | drains | `sensor-drain` (0,1234) 520 x 16; `sensor-drain-far` (0,0) 520 x 16 | |
 | THE PAN, the catch | `sensor-subway-catchnoon` (6,1198) 508 x 18; `sensor-subway-catchnight` (6,34) 508 x 18 | bands across the whole gutter in front of each drain |
@@ -235,8 +235,9 @@ The pan bands are 18 deep for a reason found in the rig. When the glass turns
 home with a ball among the hanging bats, that ball can come to rest in the
 fork between the back of a resting bat and the back of the dune, at (186,61),
 or at (333,1189) at the other end. A band that reaches y 52 (and y 1198)
-touches it there, so the lit pan sweeps it up. Keep the bands at least that
-deep.
+touches it there. So **the pan at the end that sleeps is always lit**, tilted or
+not, and sweeps up whatever gets there, at no price and without using up a free
+catch. Keep the bands at least that deep.
 
 ### 2.8 Gaps
 
@@ -306,14 +307,15 @@ the player has enough that is new to learn.
 
 ### 2.10 Lamps
 
-`turn` (285,735) and `turnhome` (235,515), arrows at the neck; `well`
-(150,812); `urn` (150,433); `kiln` (385,787); `roadnoon` (31,800), `roadnight`
-(31,452); `awning` (26,1095); `pannoon` (245,1085), `pannight` (275,165);
-`bell` (31,520); `lampwright` (392,470); `day2` to `day6` at y 930, x 150, 195,
-240, 285, 330. Letters sit on their rollovers, and the neck's letter is at
-(262,700) with its midnight twin at (252,548). Goods held show as three small
-inserts beside the neck on both sides: noon (330,715) (350,725) (370,735),
-midnight (190,535) (170,520) (150,505).
+`pivot` round the pivot; `turn` (285,735) and `turnhome` (235,515), arrows at
+the neck; `well` (150,812); `urn` (150,433); `kiln` (385,787); `roadnoon`
+(31,800), and `roadnight` (31,452), which is the bell's; `awning` (26,1095);
+`pannoon` (245,1085), `pannight` (275,165); `lampwright` (392,470); `day2` to
+`day6` at y 930, x 150, 195, 240, 285, 330. Letters sit on their rollovers, and
+the neck's letter is at (262,700) with its midnight twin at (252,548). The goods
+you carry show as a row of three in the open ground of each half, in the order
+glass, water, copper: noon x 170, 240, 310 at y 890, midnight x 90, 150, 210 at
+y 345. Beside the neck they were too small to read.
 
 Rollovers are numbered 1, 2, 3, 5 and 6. There is no 4: the neck's letter is
 `sensor-lane-lipnoon`.
@@ -348,7 +350,8 @@ A ball starts with 10 grains, or with what was left, up to 15.
    every case `gravity()` goes back to 1 on `ballSpawn`: a served ball starts at noon.
 2. **THE FIRST SHIFT.** If nobody has turned the glass by the time **ball two** is
    launched, it is turned for them: until the game's first turn is made, the first ball to reach the
-   pivot turns the glass at no price, launched ball included and saver or not. Nobody
+   pivot turns the glass at no price, launched ball included and saver or not, and
+   the stock is made up to 20 grains so that there is a night to play. Nobody
    should finish a game on this table without having been upside down. Without this
    rule a robot of modest skill saw midnight in 66 per cent of its games, with
    it in 89 (about 250 games each), and the median first turn comes after about 20 s of play.
@@ -362,10 +365,12 @@ A ball starts with 10 grains, or with what was left, up to 15.
    glass.
    - 0.0 s: all lamps out but the pivot. The caps are told to change.
    - 0.0 to 1.6 s: gravity eases from 1 to -0.7 along a smoothstep.
-   - 1.6 to 2.4 s: stillness. The camera has moved up. The display says which
-     bats are yours now.
-   - 2.4 s: the ball is let go, softly, and lands on the far left bat about
-     0.7 s later. In the rig it did so every time.
+   - The view goes with gravity: still for the first half second, at most 0.9 of
+     a screen a second, and at rest after 1.3 s.
+   - 1.6 to 2.4 s: stillness, with both pairs of bats in view. A sign on the
+     field (THESE ARE YOUR BATS) and the display say which are yours now.
+   - 2.4 s: the ball is let go, softly, lands on the long rail and rolls down it
+     on to the far left bat, which it reaches about 1.2 s later.
 5. **Midnight gravity is -0.7, not -1** (`rules.turn.nightGravity`). It reads
    as "the same but a little dreamlike" and it gives the player back some of
    the time the unfamiliar bats cost. It was -0.8 until the robot lost
@@ -388,8 +393,9 @@ There are three ways for a night to end:
   to 20,000) plus 10,000.
 - **You lose the ball** out of the far drain. That is a real drain.
 
-The first two complete a **day**. Days count through the game and set the
-bonus multiplier: one day is 2x, up to 6x after five.
+The first two complete a **day**. Days count through the game and multiply
+**every score**, the bonus included (that is how the engine's multiplier
+works): one day is 2x, up to 6x after five.
 
 After any return the stock is empty and you start earning again.
 
@@ -399,8 +405,7 @@ A copper pan hangs in front of each drain.
 
 - **From the start of a turn until 6 s after it ends**, both ways, the pan is
   free. It catches the ball once and tips it back on to the dune that feeds
-  the good bat. During the turn itself it also sweeps up any ball left at the
-  wrong end.
+  the good bat.
 - **At midnight after that, the pan costs 15 grains.** As long as you have 15,
   a lost ball costs time and not the ball. The display shows the price.
 - **Under 15 grains it is dark.** HOME has been lit since 20. So the last
@@ -442,13 +447,15 @@ customers in the same way, unless you are carrying water.
 ### 3.7 MARKET NIGHT, multiball
 
 Serve all three buyers. They need not be served in one night. As the third is
-paid, the sand stops, and two more balls are dropped in at the neck and fall
-up to the far left bat: `addBalls(2, { x: 0.262, y: 0.64 }, { x: -0.05, y:
--0.3 })`. Never the plunger: the launch lane is shut at midnight.
+paid, the sand stops, and two more balls are dropped in: one at the neck, which
+falls to the far left bat, and one at the urn, for the far right bat. Never the
+plunger: the launch lane is shut at midnight.
 
-30 s. All scoring doubles. Each buyer pays a jackpot of 25,000. When all three
-have paid, the neck from below pays a super of 50,000 and the three light
-again. The pan is free for the first 10 s. It ends when the time is up or one
+30 s. All scoring doubles, so each buyer pays a jackpot of 25,000 twice over.
+When all three have paid, the neck from below pays a super of 50,000, doubled
+too, and the three light again. For the first 10 s the pan is free, and as it
+can only carry one ball at a time, a ball that slips past it is made good with a
+new one. It ends when the time is up or one
 ball is left (`ctx.liveBalls()`), with at least 10 grains on the clock. The neck does not
 turn the glass while it runs.
 
@@ -461,9 +468,11 @@ time. With a single ball the mode runs the same way: three shots against a
 Lit by SPRING, played at the next urn capture through `holdScoop("urn")`.
 The tea seller hides a glass bead under one of her three copper cups and shuffles them.
 Left flipper picks the left cup, right the right cup, neither the middle. Three
-rounds, 15,000 each, faster each time, 11 s in all. It runs on a timer and the
+rounds, 15,000 each, faster each time, 14.4 s in all (1, 2 and 3 swaps), and
+1.4 s more when the urn has just been sold water. It runs on a timer and the
 display only shows it, as the signal box does, so it ends by itself with no
-display and no input. The sand is stopped.
+display and no input. The sand is stopped and the neck turns nothing, in case a
+second ball is still about.
 
 ### 3.9 THE LONG DAY, wizard mode
 
@@ -480,7 +489,8 @@ flies on to the other pair of bats.
 - If nothing has crossed for 12 s the glass turns by itself, over 1.2 s, with
   two ticks of warning. That pays nothing. It makes sure that both ends are
   seen by everybody, and that the mode moves when played badly.
-- Everything else scores double. Both pans are free throughout.
+- Everything scores double, the crossings included. Both pans are free
+  throughout. The well, the urn and the pivot are off, so nothing stops the ball.
 - The sixth crossing is **A FULL DAY: 150,000**, and every sixth after that.
 
 At the end the glass comes to rest with noon at the bottom, days and their
@@ -498,7 +508,8 @@ reaches the sensor counts.
 ### 3.11 Ball savers, all of them
 
 The usual 8 s saver after a launch; THE AWNING once per lighting; THE PAN as
-in 3.4. Tilt puts out the awning and both pans.
+in 3.4. Tilt puts out the awning and the pan that saves, but not the sweeping
+behind the bats that sleep.
 
 ### 3.12 Times
 
@@ -510,7 +521,7 @@ in 3.4. Tilt puts out the awning and both pans.
 | free pan after a turn | 6 |
 | well and urn hold; refill | 1.6; 15 |
 | MARKET NIGHT; free pan in it | 30; 10 |
-| THE CUP GAME | 11 |
+| THE CUP GAME | 14.4 |
 | THE LONG DAY | 40, plus 6 a crossing, at most 90 |
 
 ### 3.13 One ball, no sound
@@ -520,8 +531,10 @@ balls MARKET NIGHT is three timed shots. Without sound the last five seconds
 are also shown by the lamps, by the gauge and by the sand itself. No rule asks
 the audio or the display anything.
 
-Display status line, at most 21 characters: `SAND 27  TURN AT 30`, `TURN IS
-LIT`, `MIDNIGHT 34S`, `PAN COSTS 15`, `HOME IS LIT 14S`.
+Display status line at noon, at most 21 characters: what to shoot next, one line
+after another, such as `SAND 12  TURN AT 20`, `WELL MAKES WATER`, `TURN IS LIT`,
+`SHOOT THE NECK`. Midnight is shown as a running mode is, with the seconds in
+large digits: MIDNIGHT, PAN COSTS 15 or HOME IS LIT, and what the next shot pays.
 
 ### 3.14 `rules.json`
 
@@ -530,19 +543,40 @@ LIT`, `MIDNIGHT 34S`, `PAN COSTS 15`, `HOME IS LIT 14S`.
   "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100, "target": 500, "bankComplete": 5000, "orbit": 2500 },
   "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
   "sand": { "cap": 60, "start": 10, "carryMax": 15, "ticksPerGrain": 4, "bumper": 1, "target": 2, "bank": 8, "road": 5, "well": 6, "noon": 10, "sale": 8 },
-  "turn": { "price": [20, 25, 30, 35], "holdS": 2.4, "easeS": 1.6, "nightGravity": 0.7, "byHand": 10000, "byFall": 5000, "freeFromBall": 2 },
+  "turn": { "price": [20, 25, 30, 35], "holdS": 2.4, "easeS": 1.6, "nightGravity": 0.7, "byHand": 10000, "byFall": 5000, "freeFromBall": 2, "freeGrains": 20 },
   "home": { "litBelow": 20, "points": 10000, "perSecond": 1000 },
   "pan": { "freeS": 6, "cost": 15 },
   "days": { "maxMultiplier": 6 },
   "noon": { "points": 5000 },
-  "well": { "holdS": 1.6, "refillS": 15, "bonusUnit": 500, "rungs": [
-    { "name": "BUCKET", "points": 5000 }, { "name": "JAR", "points": 10000 },
-    { "name": "CISTERN", "points": 15000 }, { "name": "SPRING", "points": 25000 } ] },
+  "well": {
+    "holdS": 1.6,
+    "refillS": 15,
+    "bonusUnit": 500,
+    "rungs": [
+      { "name": "BUCKET", "points": 5000 },
+      { "name": "JAR", "points": 10000 },
+      { "name": "CISTERN", "points": 15000 },
+      { "name": "SPRING", "points": 25000 }
+    ]
+  },
   "urn": { "holdS": 1.6, "refillS": 15, "points": 2500 },
   "sales": { "ladder": [15000, 30000, 60000] },
   "market": { "durationS": 30, "balls": 2, "scoreFactor": 2, "jackpot": 25000, "super": 50000, "freePanS": 10, "sandAfter": 10 },
-  "cups": { "durationS": 11, "rounds": 3, "roundValue": 15000 },
-  "longDay": { "days": 3, "durationS": 40, "addS": 6, "maxS": 90, "easeS": 0.5, "selfTurnS": 12, "selfEaseS": 1.2, "jackpot": 25000, "jackpotStep": 5000, "fullDayAt": 6, "fullDay": 150000, "scoreFactor": 2 },
+  "cups": {
+    "roundValue": 15000,
+    "saleS": 1.4,
+    "introS": 1.2,
+    "resultS": 0.7,
+    "rounds": [
+      { "showS": 1, "swaps": 1, "swapS": 1, "pickS": 1.5 },
+      { "showS": 0.8, "swaps": 2, "swapS": 0.8, "pickS": 1.3 },
+      { "showS": 0.7, "swaps": 3, "swapS": 0.65, "pickS": 1.2 }
+    ]
+  },
+  "longDay": {
+    "days": 3, "durationS": 40, "addS": 6, "maxS": 90, "easeS": 0.5, "selfTurnS": 12, "selfEaseS": 1.2, "warnS": 2,
+    "jackpot": 25000, "jackpotStep": 5000, "fullDayAt": 6, "fullDay": 150000, "scoreFactor": 2
+  },
   "skill": { "maxSpeed": 0.75, "points": 15000, "grains": 10, "bonusUnit": 500 }
 }
 ```
@@ -605,11 +639,14 @@ same: lettering is never upside down. The one word that may be is NOON.
 
 | id | box x, y, w, h | moved by |
 |---|---|---|
-| `sand-noon` | 62, 700, 458, 250 | `level` = stock / 60 at noon, rising from the bottom. At midnight the same sand hangs from the neck end, so `level` = -(stock / 60). The sign changes while gravity is 0, with `alpha` 0 for a moment |
-| `sand-night` | 0, 250, 430, 260 | what has run through: `level` = -(grains spent this night / 60) |
+| `sand-noon` | 6, 700, 508, 250 | `level` = stock / 60 at noon, rising from the bottom. At midnight the same sand hangs from the neck end, so `level` = -(stock / 60). The sign changes while gravity is 0, with `alpha` 0 for a moment |
+| `sand-night` | 6, 290, 508, 240 | what has run through: `level` = -(grains spent this night / 60) |
 | `stream` | 246, 570, 28, 110 | the falling thread: `scrollY` at the rate of gravity, `alpha` 1 only while sand runs |
-| `gauge` | 455, 560, 40, 220 | `level` = stock / 60, always from the bottom. A plain reading for anyone who finds the heap hard to judge, with marks at 20 and at the price of a turn |
-| `gear` | 522, 30, 50, 220 | `angle` with the turn |
+| `gauge` | 455, 560, 40, 220 | `level` = stock / 60, always from the bottom. A plain reading for anyone who finds the heap hard to judge, with a scale of grains beside it |
+| `price` | 436, 769, 18, 22 | `dy`: the pointer on that scale. At noon the price of the next turn, at midnight the 20 at which HOME lights |
+| `gear` | 522, 115, 50, 50 | `angle` with the turn: in the plain version an arrow that says which way is DOWN |
+| `signs-noon`, `signs-night` | 70, 680, 350, 280; 60, 310, 370, 230 | still. The lettering that the heaps would cover, painted after them |
+| `bats-night`, `bats-noon` | 170, 164, 210, 34; 140, 1052, 210, 34 | `alpha`: THESE ARE YOUR BATS, from the middle of a turn until the ball is let go |
 
 `darkness()` is 0 at noon and 0.25 at midnight, eased with gravity. Painted
 sand under the ball must stay under 60 per cent lightness. The sand pictures are
@@ -732,7 +769,8 @@ Levels as in STYLE-GUIDE §10.
 - `sensor-drain-far`, and each drain live only while gravity pulls to it.
 - `DiverterDef.keepClear` on both caps, three boxes in all (section 2).
 - The camera leading the way the ball falls. While the pivot holds the ball the
-  ball does not move, so the lead has to come from `gravity()` itself.
+  ball does not move, so the lead has to come from `gravity()` itself, and it has to
+  be a long one: the bats the ball will fall to are 530 away.
 - Parts, `part()` and `darkness()` as in section 4.
 - `gridcheck`.
 
@@ -751,9 +789,10 @@ way, and the caps have to be changing by then.
    planned it would have stalled a turn home with a ball in the lower part of the noon
    bulb: the bowl may not open because the ball is in the box, and the ball falls
    into the bowl and lies there, in the box, for ever.
-2. **`TableGeometry.states`** names the two states that stand: `noon` (gravity 1, both
-   blades `noon`, `from` the spawn) and `night` (gravity -1, both `night`, `from` the
-   pivot: `gridcheck` only wants the direction). `from` matters: without it `gridcheck` drops balls into the sealed end
+2. **`TableGeometry.states`** names the three states that stand: `noon` (gravity 1, both
+   blades `noon`, `from` the spawn), `night` (gravity -1, both `night`, `from` the
+   pivot: `gridcheck` only wants the direction) and `coming home` (gravity 1 with the arch
+   still open, because it waits for a ball behind it). `from` matters: without it `gridcheck` drops balls into the sealed end
    and reports 175 and 251 traps that no ball can reach.
 3. **`Track.part` and `awake(part)`** for the two versions of `main`, and of `wizard`.
    Exactly one of the two is awake at any time.
@@ -767,7 +806,7 @@ the pivot for 2.4 s is captive like any other.
 
 ## 8. Build order, measuring, and the cut line
 
-### 8.1 What has been measured
+### 8.1 What was measured before the building
 
 The rig, the numbers and the drawing are in
 `/tmp/claude-0/s/302144548135/scratchpad/new4/sandglass/` for as long as that
@@ -810,12 +849,7 @@ rules of time above written as a stand-in):
   through the neck, 14 with the sand, 46 in the drain. At **-0.7 and 15 grains**, 54, 13 and
   33. That is why section 3 has those numbers.
 
-**Not proven.** THE AWNING's lighting, goods, sales, the cup game and MARKET NIGHT's rules
-have not been run, only their balls. Lamps, display,
-art and song are on paper. THE LONG DAY was only run as "every crossing turns
-the glass": no stuck ball, but the robot, which does not aim, crossed about
-once in 27 s, so the times and the sixth crossing are guesses about people.
-And no number here says whether turning over is **fun** or makes anyone queasy.
+What this left unproven, and how it turned out, is in section 9.
 
 ### 8.2 Order
 
@@ -863,3 +897,68 @@ Cut from the top, in this order:
 **Never cut:** the held breath of the turn, the free pan after it, the sand
 that can be seen, and the way home through the neck. Without those four it is a
 table that throws the ball away at the top.
+
+## 9. Build record
+
+### 9.1 What changed on the way, and why
+
+- **Where the pivot lets go.** At (±0.2, 1) and 0.35 m/s the ball came down in
+  the gap between the bats, where only the free pan saved it. At (±0.6, 1) and
+  0.4 m/s it lands on the long rail and rolls down it to the bat, both ways.
+- **The urn's throw** went from 0.95 to 0.5 m/s. At the old speed the far right
+  bat could make the urn, the crowd and hardly anything else from it, and never
+  a lamp. Now, pressing at every step of 8 ms: the urn 13, the lamps 5, the road 4.
+- **The road knows which way the ball runs** (two more lane sensors). Without them
+  a ball that only fell down the road made copper.
+- **A free first turn** makes the stock up to 20 grains. With the 10 of a new ball
+  it was a night of ten seconds.
+- **MARKET NIGHT's two balls** came half a second apart down the same line. The
+  free pan carries one ball at a time, and in the real game the market was over
+  in two seconds. They now go one to each bat, and what slips past the pan in
+  the ten free seconds is made good. In the sims, which serve no extra balls,
+  none of this could be seen.
+- **The pan at the sleeping end never goes out.** A ball falling home could be
+  thrown back up by a bumper after the turn and lie for good at (186,61) behind a
+  hanging bat. A robot did it once in two hours; 60 soaks and `gridcheck` did
+  not. `gridcheck` was blind for two reasons, both put right: it took a ball
+  on a sleeping bat for one the player can reach, and our list of states left
+  out the moment when the arch is still open. With both mended it finds the trap
+  at once, and with the pan always lit there is none.
+- **The view.** With the ball held at the pivot, a desktop window did not show the
+  bats it was about to fall to. On a table with far bats the camera now keeps the
+  ball well back in the window (`BALL_BACK` in `Camera.ts`).
+- **The cup game** takes 14.4 s and not 11. Until it has pictures the swaps have to
+  be read. It can go back towards 11 once it does.
+- **Midnight on the display** is the layout of a running mode, with the seconds in
+  large digits, in place of the status line `MIDNIGHT 34S`.
+- **While it has no book** the table asks for the shared scenes `award`, `jackpot`
+  and `skill` only. Section 5's keys go in with the book.
+
+### 9.2 Measured on the finished plain version
+
+- `gridcheck`, three states: 4,342 balls at 15 mm and 19,968 at 7 mm, none trapped.
+- `soak`, 60 seeds of 600 s: none stuck, none off the table, 56.2 drains in 600 s
+  (42 to 69). That is inside the family's 43 to 60 on average, at its upper end.
+  Noon's open middle is the cause, as designed. The lever is still to bring both
+  noon bats 3 mm closer.
+- `crowd`, three balls, ten runs: no jam.
+- A robot that misses one press in four, 32 runs of 600 s with the ball saver: a ball
+  lasts 24 s. In three-ball games it sees midnight in 94 per cent, makes its first
+  turn after 21 s of play and turns the glass 1.3 times a game. One that misses one
+  in seven: 40 s a ball, 98 per cent, 1.9 turns. None stuck in either.
+- How the nights of the first one end: 46 per cent through the neck, 13 with the sand,
+  41 in the drain. Of the second: 59, 16 and 25.
+- The first opens MARKET NIGHT 0.6 times in 600 s and does not reach THE LONG DAY; the
+  second 1.4 and 0.1 times. One that misses one press in ten (12 runs): 1.9 and 0.3.
+- The view moves 450 in a turn on a desktop window, at most 0.9 of a screen a second,
+  and is at rest 1.1 s before the ball is let go.
+
+### 9.3 What the player has to tell us
+
+- Is turning over fun, or does it make anyone queasy? If it does: `turn.easeS` up,
+  or the view still and both ends in sight.
+- Is 2.4 s of held breath too long by the fifth turn? `turn.holdS`, which may not go
+  below `easeS`.
+- Is the left button for the left bat right at midnight too? It is now.
+- Can the cup game be followed in words alone?
+- Does noon lose the ball too fast?
