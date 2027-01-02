@@ -1,0 +1,18 @@
+{
+  "points": { "bumper": 100, "sling": 50, "rollover": 500, "spinnerTick": 100, "target": 500, "bankComplete": 5000, "orbit": 2500 },
+  "bonusUnits": { "rollover": 500, "target": 250, "spinnerTick": 10 },
+  "notes": { "pipes": [0, 1, 2, 4, 5], "bells": [7, 8, 9, 11, 12], "stops": [0, 2, 4], "kettles": [0, 4, 7], "crown": [0, 1, 2, 4, 5, 7], "stopChords": [[0, 2, 4], [2, 4, 7], [4, 7, 9]], "ribs": [0, 4], "governor": [4, 7] },
+  "barrel": { "pins": 16, "playFrom": 4, "points": 250, "bonusUnit": 250, "slots": [0, 4, 6, 8, 16, 22, 24, 28, 32, 36, 38, 40, 48, 50, 52, 56], "turnS": 8.889 },
+  "wind": { "start": 70, "leakPerS": 3, "kick": 8, "console": 20, "forteOn": 60, "forteOff": 50, "sprungAt": 20, "relatchAt": 30, "sagCents": 35 },
+  "keys": { "points": 25, "bonusUnit": 10, "run": 500, "runGapS": 1.2, "soundGapS": 0.1 },
+  "sections": { "points": 5000, "double": 2, "kettleHits": 20, "runs": 10, "stops": 2 },
+  "music": { "points": 5000, "maxMultiplier": 6 },
+  "loop": { "notes": 4, "windowS": 1.2, "daCapo": 10000 },
+  "stop": { "points": 3000, "holdS": 1.2 },
+  "console": { "holdS": 2, "ladder": [5000, 10000, 15000] },
+  "recital": { "durationS": 30, "minPins": 8, "freshPins": 8, "pinS": 6, "step": 10000, "maxStep": 5 },
+  "tutti": { "parked": 2, "balls": 3, "durationS": 30, "jackpot": 10000, "fullOrchestra": 30000, "scoreFactor": 2 },
+  "keepTime": { "countIn": 4, "beats": 8, "windowS": 0.17, "points": 3000, "fillAt": 6, "allPoints": 25000, "durationS": 8 },
+  "performance": { "recitals": 2, "tuttis": 1, "soloS": 8.9, "durationS": 36, "balls": 3, "pin": 8000, "pinStep": 500, "lastChord": 100000, "lastChordS": 4, "scoreFactor": 2 },
+  "skill": { "points": 15000, "bonusUnit": 500 }
+}

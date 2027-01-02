@@ -10,6 +10,7 @@ import { SUMP_SPEC } from "./defs/sump";
 import { GLASSHOUSE_SPEC } from "./defs/glasshouse";
 import { SUMMIT_SPEC } from "./defs/summit";
 import { THUNDERHEAD_SPEC } from "./defs/thunderhead";
+import { ORCHESTRION_SPEC } from "./defs/orchestrion";
 
 export { TABLE_ORDER, type TableId };
 
@@ -74,4 +75,5 @@ export const TABLE_SPECS: Record<TableId, TableSpec> = {
   glasshouse: GLASSHOUSE_SPEC,
   summit: SUMMIT_SPEC,
   thunderhead: THUNDERHEAD_SPEC,
+  orchestrion: ORCHESTRION_SPEC,
 };
