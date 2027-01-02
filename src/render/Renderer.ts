@@ -67,9 +67,10 @@ export type DebugShape =
   | { type: "poly"; pts: { x: number; y: number }[]; closed: boolean; sensor: boolean; layer?: number };
 
 export interface ElementsSnapshot {
-  /** flash: 1 → 0 after a hit. */
-  bumpers: { x: number; y: number; r: number; flash: number }[];
-  slings: { verts: { x: number; y: number }[]; flash: number }[];
+  /** flash: 1 → 0 after a hit. `set`: shown only as far as that scenery set
+   * is present (WorldSnapshot.scenery). */
+  bumpers: { x: number; y: number; r: number; flash: number; set?: string }[];
+  slings: { verts: { x: number; y: number }[]; flash: number; set?: string }[];
   targets: { x: number; y: number; hw: number; hh: number; up: boolean }[];
   /** lit: 1 → 0 after the ball rolls over. */
   rollovers: { x: number; y: number; lit: number }[];
@@ -85,12 +86,23 @@ export interface ElementsSnapshot {
   discs: { x: number; y: number; r: number; angle: number; spinning: boolean }[];
 }
 
+/** Scenery that comes and goes (src/entities/Scenery.ts). */
+export interface ScenerySnapshot {
+  /** By set name: 0 flown out, rising to 1 as it lands. */
+  presence: Readonly<Record<string, number>>;
+  /** What the ball cannot touch just now: the ids of walls as in
+   * ParsedTable.walls[].name, and the names of ramp surfaces. */
+  absent: ReadonlySet<string>;
+}
+
 export interface WorldSnapshot {
   ball: BallSnapshot;
   /** M12 multiball extras; empty outside multiball. */
   extraBalls: BallSnapshot[];
   flippers: FlipperSnapshot[];
   elements: ElementsSnapshot;
+  /** Present only on a table with scenery sets. */
+  scenery?: ScenerySnapshot;
   score: number;
   /** Last scoring label + seconds since it happened (HUD flash; DMD in M4). */
   scoreLabel: string;

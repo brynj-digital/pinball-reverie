@@ -1,7 +1,7 @@
 import { loadBackglassBitmap } from "../render/svgImage";
 import { fmtScore } from "../render/dmd/DmdScene";
 import { HighScores } from "../game/HighScores";
-import { CATALOGUE, TABLE_ORDER, type TableId } from "../table/catalogue";
+import { CATALOGUE, OFFERED, type TableId } from "../table/catalogue";
 import { loadBackglass } from "../table/assets";
 import { touchAvailable } from "./TouchControls";
 
@@ -52,7 +52,7 @@ export class TableSelect {
     row.className = "tablesel-row";
     this.root.appendChild(row);
 
-    for (const id of TABLE_ORDER) {
+    for (const id of OFFERED) {
       const entry = CATALOGUE[id];
       const card = document.createElement("div");
       card.className = "tablesel-card";
@@ -157,7 +157,7 @@ export class TableSelect {
   }
 
   cycle(dir: -1 | 1): void {
-    const next = TABLE_ORDER[(TABLE_ORDER.indexOf(this.focused) + dir + TABLE_ORDER.length) % TABLE_ORDER.length];
+    const next = OFFERED[(OFFERED.indexOf(this.focused) + dir + OFFERED.length) % OFFERED.length];
     this.focus(next);
   }
 

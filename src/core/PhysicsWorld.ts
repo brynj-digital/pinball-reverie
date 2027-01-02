@@ -61,6 +61,9 @@ const HIT_KINDS = new Set(["bumper", "sling", "target"]);
 
 export class PhysicsWorld {
   readonly world: World;
+  /** Set with setGravityScale. */
+  gravityScale = 1;
+  private slope: number;
   private accumulator = 0;
   private postStep: (() => void)[] = [];
 
@@ -83,7 +86,8 @@ export class PhysicsWorld {
     private bus: EventBus,
     tuning: Tuning,
   ) {
-    this.world = new World({ gravity: new Vec2(0, effectiveGravity(tuning)) });
+    this.slope = effectiveGravity(tuning);
+    this.world = new World({ gravity: new Vec2(0, this.slope) });
     this.world.on("begin-contact", (c: Contact) => this.onBeginContact(c));
     this.world.on("pre-solve", (c: Contact) => {
       if (!this.zGate) return;
@@ -107,7 +111,26 @@ export class PhysicsWorld {
   }
 
   setSlope(tuning: Tuning): void {
-    this.world.setGravity(new Vec2(0, effectiveGravity(tuning)));
+    this.slope = effectiveGravity(tuning);
+    this.world.setGravity(new Vec2(0, this.slope * this.gravityScale));
+  }
+
+  /**
+   * Which way is down, and how hard: 1 as built, -1 reversed, 0 weightless
+   * (TableLogic.gravity). Call between steps.
+   */
+  setGravityScale(scale: number): void {
+    if (scale === this.gravityScale) return;
+    this.gravityScale = scale;
+    this.world.setGravity(new Vec2(0, this.slope * scale));
+    // a ball at rest is asleep, and would sleep through being turned over
+    for (let b = this.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) b.setAwake(true);
+  }
+
+  /** Each drain takes balls only while gravity pulls towards it, so a turned
+   * table does not lose what it throws at its own floor. */
+  drainOpen(id?: string): boolean {
+    return id === "far" ? this.gravityScale < 0 : this.gravityScale > 0;
   }
 
   /**
@@ -206,6 +229,11 @@ export class PhysicsWorld {
   private staticShapeCache: DebugShape[] | null = null;
   private staticFixtureCount = -1;
 
+  /** Static shapes were swapped one for one, which no count would show. */
+  staticsChanged(): void {
+    this.staticShapeCache = null;
+  }
+
   /**
    * Fixture outlines for the debug overlay (plan §5e: non-negotiable).
    * Static bodies never move, so their shapes are cached and rebuilt only
@@ -220,7 +248,7 @@ export class PhysicsWorld {
     if (!this.staticShapeCache || staticCount !== this.staticFixtureCount) {
       this.staticShapeCache = [];
       for (let body = this.world.getBodyList(); body; body = body.getNext())
-        if (body.isStatic()) this.collectBodyShapes(body, this.staticShapeCache);
+        if (body.isStatic() && body.isActive()) this.collectBodyShapes(body, this.staticShapeCache);
       this.staticFixtureCount = staticCount;
     }
 

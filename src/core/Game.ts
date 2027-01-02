@@ -15,6 +15,8 @@ import { Diverter } from "../entities/Diverter";
 import { Lift } from "../entities/Lift";
 import { Magnet } from "../entities/Magnet";
 import { Disc } from "../entities/Disc";
+import { Belt } from "../entities/Belt";
+import { Scenery } from "../entities/Scenery";
 import { Scoring } from "../game/Scoring";
 import type { TableLogic } from "../game/TableLogic";
 import { HighScores } from "../game/HighScores";
@@ -37,7 +39,7 @@ import { PlungerMeter } from "../ui/PlungerMeter";
 import { MotionNudge, loadMotionPref, saveMotionPref } from "../ui/MotionNudge";
 import { Haptics, saveHapticsPref } from "../ui/Haptics";
 import { TableSelect } from "../ui/TableSelect";
-import { CATALOGUE, TABLE_ORDER, saveTableId } from "../table/catalogue";
+import { CATALOGUE, OFFERED, saveTableId } from "../table/catalogue";
 import { BALL_RADIUS, FLIPPER, inShooterLane, onPlayfieldSide } from "../table/geometry";
 import { Sound } from "../audio/Sound";
 import { buildTableFromSvg, type DevTable } from "../table/DevTable";
@@ -201,6 +203,8 @@ export class Game {
   private flippers: Flipper[];
   private upperFlipper?: Flipper;
   private miniFlippers: Flipper[] = [];
+  /** The Sandglass: a pair at the top, for when the table is turned over. */
+  private farFlippers: Flipper[] = [];
   private statusHeldS = 0;
   private statusShown = false;
   private bumpers: Bumper[];
@@ -213,6 +217,10 @@ export class Game {
   private lifts: Lift[];
   private magnets: Magnet[];
   private discs: Disc[];
+  private belts: Belt[];
+  private scenery?: Scenery;
+  /** A ball was just served: gravity is held at 1 until the rules agree. */
+  private served = false;
   private scoring: Scoring;
   private logic: TableLogic;
   private rolloverLit = new Map<string, number>();
@@ -338,6 +346,13 @@ export class Game {
       ];
       this.flippers.push(...this.miniFlippers);
     }
+    if (g.flippers.far) {
+      this.farFlippers = [
+        new Flipper(this.physics.world, this.table.body, "left", this.tuning, g.flippers.far.left, undefined, true),
+        new Flipper(this.physics.world, this.table.body, "right", this.tuning, g.flippers.far.right, undefined, true),
+      ];
+      this.flippers.push(...this.farFlippers);
+    }
     this.prevFlipAngles = this.flippers.map((f) => f.body.getAngle());
     this.bumpers = g.bumpers.map((def) => new Bumper(this.physics.world, def));
     this.slings = g.slings.map((def) => new Slingshot(this.physics.world, def));
@@ -390,6 +405,9 @@ export class Game {
       return m;
     });
     this.discs = (g.discs ?? []).map((def) => new Disc(def));
+    this.belts = (g.belts ?? []).map((def) => new Belt(def));
+    if (g.scenery)
+      this.scenery = new Scenery(this.physics, g.scenery, this.table.pieces, this.bumpers, this.slings);
     this.scoring = new Scoring(this.bus, spec.scoring);
     this.logic = spec.createLogic({
       bus: this.bus,
@@ -453,6 +471,7 @@ export class Game {
               );
               this.wireBallEvents(nb);
               this.ball = nb;
+              this.serveUpright();
               this.bus.emit("ballSpawn", {});
             }
             const p = this.ball.body.getPosition();
@@ -472,11 +491,12 @@ export class Game {
       },
       releaseLocks: () => {
         const n = this.lockedBerths.length;
+        const down = this.physics.gravityScale < 0 ? -1 : 1;
         for (let i = 0; i < this.lockedBerths.length; i++) {
           const L = this.lockedBerths[i];
           L.ball.body.setGravityScale(1);
           // shove each wagon out with a slight stagger so they don't stack
-          L.ball.body.setLinearVelocity(new Vec2(0.2 + 0.1 * i, 1.1 + 0.25 * i));
+          L.ball.body.setLinearVelocity(new Vec2(0.2 + 0.1 * i, down * (1.1 + 0.25 * i)));
           this.extraBalls.push(L.ball);
           const p = L.ball.body.getPosition();
           this.prevExtras.push({ x: p.x, y: p.y, angle: L.ball.body.getAngle() });
@@ -679,7 +699,7 @@ export class Game {
     this.attractScene = new AttractScene({
       top: () => this.highScores.list,
       title: spec.name,
-      tables: TABLE_ORDER.map((id) => CATALOGUE[id].name),
+      tables: OFFERED.map((id) => CATALOGUE[id].name),
       tips: spec.attractTips ?? [],
       // Enter is a keyboard-only instruction; where the touch layer is live the
       // plunger corner is the start control (and pulls the spring on the way in)
@@ -711,7 +731,8 @@ export class Game {
       // chicken exit) legitimately carry the ball through the drain zone.
       // M12 multiball: a drained EXTRA just leaves the game; the primary
       // draining with extras alive promotes one instead of ending the ball.
-      if (kind === "drain" && !this.ballCaptive(sBall)) {
+      if (kind === "drain") {
+        if (this.ballCaptive(sBall) || !this.physics.drainOpen(id)) return;
         if (sBall !== this.ball) this.removeExtra(sBall);
         else if (this.extraBalls.length > 0) this.promoteExtra();
         else if (this.drainTimer <= 0) this.startDrain();
@@ -935,8 +956,10 @@ export class Game {
     const flipL = flippersLive && (s.left || tapL);
     const flipR = flippersLive && (s.right || tapR);
     const flipU = flippersLive && (s.upper || tapU);
-    if (flipL !== this.prevFlip.left) this.flipperSound(flipL, this.flippers[0]);
-    if (flipR !== this.prevFlip.right) this.flipperSound(flipR, this.flippers[1]);
+    // the pair the ball can be on right now
+    const pair = this.physics.gravityScale < 0 && this.farFlippers.length ? this.farFlippers : this.flippers;
+    if (flipL !== this.prevFlip.left) this.flipperSound(flipL, pair[0]);
+    if (flipR !== this.prevFlip.right) this.flipperSound(flipR, pair[1]);
     if (this.upperFlipper && flipU !== this.prevFlip.upper) this.flipperSound(flipU, this.upperFlipper);
     // lane change (flippersLive already excludes tilt): main flippers only —
     // the upper defaults to sharing the right keys, so it must not re-fire
@@ -965,6 +988,7 @@ export class Game {
     this.upperFlipper?.update(flipU, t);
     // M13 mini pair: keyed by side off the MAIN actions
     for (const f of this.miniFlippers) f.update(f.side === "left" ? flipL : flipR, t);
+    for (const f of this.farFlippers) f.update(f.side === "left" ? flipL : flipR, t);
     if (this.phase === "play") this.updatePlunger(dt, s.plunger, t);
     else if (this.phase === "attract" && s.plunger) {
       if (!browsing) this.startGame();
@@ -1011,6 +1035,8 @@ export class Game {
       d.spin = spin;
       d.update(dt);
     }
+    for (const b of this.belts) b.speed = this.logic.beltSpeed?.(b.def.id) ?? 0;
+    this.scenery?.update(dt, this.logic.scene?.(), live);
     for (const dv of this.diverters) {
       const was = dv.blade;
       dv.setBlade(this.logic.diverterBlade?.(dv.def.id) ?? dv.def.initial, live);
@@ -1035,6 +1061,7 @@ export class Game {
     this.spinner.update(dt);
     this.scoring.update(dt);
     this.logic.update(dt);
+    this.applyGravity();
     for (const [id, v] of this.rolloverLit) this.rolloverLit.set(id, Math.max(0, v - dt * 2));
 
     this.renderAlpha = this.physics.update(
@@ -1060,6 +1087,7 @@ export class Game {
         // application would starve multi-step frames)
         for (const m of this.magnets) m.applyForces(stepBalls);
         for (const d of this.discs) d.applyForces(stepBalls);
+        for (const b of this.belts) b.applyForces(stepBalls);
       },
       () => {
         for (const b of this.liveBalls()) {
@@ -1110,7 +1138,9 @@ export class Game {
     );
     const a = this.renderAlpha;
     // M12 multiball: follow the ball nearest the flippers (danger-first),
-    // ignoring anything waiting in the shooter lane
+    // ignoring anything waiting in the shooter lane. Those are the far
+    // flippers while the table is turned over.
+    const down = this.physics.gravityScale;
     let followY = this.prevBall.y + (this.ball.body.getPosition().y - this.prevBall.y) * a;
     if (this.extraBalls.length > 0) {
       const cand: number[] = [];
@@ -1120,9 +1150,9 @@ export class Game {
         if (onPlayfieldSide(g.table, p.x))
           cand.push(this.prevExtras[i].y + (p.y - this.prevExtras[i].y) * a);
       }
-      if (cand.length > 0) followY = Math.max(...cand);
+      if (cand.length > 0) followY = down < 0 ? Math.min(...cand) : Math.max(...cand);
     }
-    this.camera.follow(followY, dt);
+    this.camera.follow(followY, dt, down);
 
     this.renderer.drawFrame(this.snapshot(), this.camera);
   }
@@ -1167,7 +1197,32 @@ export class Game {
   private ballInLane(): boolean {
     const g = this.spec.geometry.table;
     const p = this.ball.body.getPosition();
-    return inShooterLane(g, p.x, p.y);
+    // falling up the lane, it rests on nothing the plunger could strike
+    return this.physics.gravityScale > 0 && inShooterLane(g, p.x, p.y);
+  }
+
+  /** Turn the world the way the rules ask (TableLogic.gravity). */
+  private applyGravity(): void {
+    const want = this.logic.gravity?.() ?? 1;
+    if (this.served && want !== 1) return;
+    this.served = false;
+    // a ball on its way out keeps falling out, whatever the rules do next
+    if (this.drainTimer > 0) return;
+    const open = Math.sign(this.physics.gravityScale);
+    this.physics.setGravityScale(want);
+    if (Math.sign(want) === open) return;
+    // a drain that opens under a ball already inside it: contact began while
+    // it was shut, and will not begin again
+    for (const b of this.liveBalls())
+      for (const { kind, id } of this.physics.sensorsTouching(b.body))
+        if (kind === "drain") this.bus.emit("sensor", { kind, id, ballId: b.id });
+  }
+
+  /** The plunger only works one way up: every ball is served under normal
+   * gravity, even if the rules were not ready for it (a saved ball). */
+  private serveUpright(): void {
+    this.served = true;
+    this.physics.setGravityScale(1);
   }
 
   private updatePlunger(dt: number, held: boolean, t: Tuning): void {
@@ -1194,8 +1249,14 @@ export class Game {
     this.drainTimer = 0.7;
     this.drainSaverEligible =
       this.phase === "play" && this.ballStarted && this.gameTime < this.saverUntil && !this.tilted;
-    this.renderer.spawnEffect("drain", 0.26, 1.0);
+    this.drainEffect(this.ball);
     this.audio.sfx("drain");
+  }
+
+  /** Where the ball went out: either end of the table, at its own x. */
+  private drainEffect(b: Ball): void {
+    const p = b.body.getPosition();
+    this.renderer.spawnEffect("drain", p.x, p.y);
   }
 
   /** All live balls, primary first (M12 multiball; locked berths excluded). */
@@ -1275,7 +1336,7 @@ export class Game {
     if (i < 0) return;
     this.extraBalls.splice(i, 1);
     this.prevExtras.splice(i, 1);
-    this.renderer.spawnEffect("drain", b.body.getPosition().x, 1.0);
+    this.drainEffect(b);
     this.physics.queuePostStep(() => b.destroy(this.physics.world));
   }
 
@@ -1290,7 +1351,7 @@ export class Game {
     this.prevBall.x = p.x;
     this.prevBall.y = p.y;
     this.prevBall.angle = next.body.getAngle();
-    this.renderer.spawnEffect("drain", old.body.getPosition().x, 1.0);
+    this.drainEffect(old);
     this.physics.queuePostStep(() => old.destroy(this.physics.world));
   }
 
@@ -1312,6 +1373,7 @@ export class Game {
     for (const l of this.lifts) l.cancel();
     for (const m of this.magnets) m.cancel();
     this.clearExtras();
+    this.serveUpright();
     this.ball.reset();
     // don't lerp across the teleport
     const spawn = this.spec.geometry.table.spawn;
@@ -1559,12 +1621,13 @@ export class Game {
   /** Table nudge: brief impulse on the ball, tilt if abused (plan §4). */
   private nudge(dir: "left" | "right" | "up"): void {
     if (this.paused || this.phase !== "play" || this.tilted || this.drainTimer > 0) return;
+    const up = this.physics.gravityScale < 0 ? 1 : -1; // away from the drain
     const imp =
       dir === "left"
-        ? new Vec2(-0.02, -0.008)
+        ? new Vec2(-0.02, up * 0.008)
         : dir === "right"
-          ? new Vec2(0.02, -0.008)
-          : new Vec2(0, -0.024);
+          ? new Vec2(0.02, up * 0.008)
+          : new Vec2(0, up * 0.024);
     for (const b of this.liveBalls())
       b.body.applyLinearImpulse(imp, b.body.getPosition(), true);
     this.camera.shake(0.006);
@@ -1648,7 +1711,7 @@ export class Game {
       }),
       elements: {
         bumpers: this.bumpers.map((b) => ({ ...b.def, flash: b.flash })),
-        slings: this.slings.map((s) => ({ verts: s.def.verts, flash: s.flash })),
+        slings: this.slings.map((s) => ({ verts: s.def.verts, flash: s.flash, set: s.def.set })),
         targets: this.targetBank.targets.map((t) => ({
           x: t.x,
           y: t.y,
@@ -1694,6 +1757,7 @@ export class Game {
           spinning: d.spin !== 0,
         })),
       },
+      scenery: this.scenery,
       score: this.scoring.total,
       scoreLabel: this.scoring.lastLabel,
       scoreLabelAge: this.scoring.lastLabelAge,

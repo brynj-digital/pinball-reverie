@@ -42,12 +42,16 @@ export interface BumperDef {
   x: number;
   y: number;
   r: number;
+  /** Scenery set it belongs to; absent = always there. */
+  set?: string;
 }
 
 export interface SlingDef {
   id: string;
   verts: Pt[]; // CCW
   kick: Pt; // unit-ish kick direction (face normal, toward the playfield)
+  /** Scenery set it belongs to; absent = always there. */
+  set?: string;
 }
 
 export interface RolloverDef {
@@ -114,6 +118,11 @@ export interface DiverterDef {
   blades: readonly string[];
   /** Blade solid at load and whenever logic offers no override. */
   initial: string;
+  /**
+   * The swap also waits while any live ball's centre is inside this box. For
+   * a blade that seals a part of the table off: nobody gets shut in.
+   */
+  keepClear?: { x: number; y: number; hw: number; hh: number };
 }
 
 /**
@@ -175,6 +184,57 @@ export interface DiscDef {
   maxAccel: number;
 }
 
+/**
+ * Conveyor belt (First Batch): a flat strip that draws a ground ball towards
+ * its own surface speed along its length, like a disc in a straight line.
+ * Speed comes from TableLogic.beltSpeed (m/s, signed; default 0 = parked, no
+ * force). `angle` is that of its length from the x axis, in radians, so a
+ * positive speed at angle 0 runs to the right.
+ */
+export interface BeltDef {
+  id: string;
+  /** Centre, and half its length and half its width (m). */
+  x: number;
+  y: number;
+  hw: number;
+  hh: number;
+  angle: number;
+  /** Velocity-coupling rate toward the surface velocity (1/s). */
+  grip: number;
+  /** Cap on the coupling acceleration (m/s²): over 1.11 climbs the table. */
+  maxAccel: number;
+}
+
+/**
+ * Scenery (Ghost Light): groups of walls, ramps, sensors, bumpers and slings
+ * that come and go together. Pieces name their set with `data-set` in the SVG
+ * or `set` in their def, and TableLogic.scene says which one stands.
+ */
+export interface SceneryDef {
+  sets: readonly string[];
+  /** The set standing at load, and whenever logic offers no override. */
+  initial: string;
+  /** Seconds from the old set going to the new one landing. */
+  changeS: number;
+}
+
+/**
+ * One state of the table that gridcheck must find free of traps; anything
+ * left out is as it is at load. Only a table whose states depend on each
+ * other needs to list them (the Sandglass is only ever capped at the idle
+ * end): without a list gridcheck tries every combination by itself.
+ */
+export interface TableState {
+  name: string;
+  gravity?: 1 | -1;
+  /** A set by name, or "" for the bare stage. */
+  scene?: string;
+  /** Solid blade by diverter id. */
+  blades?: Readonly<Record<string, string>>;
+  /** Speed by belt id (m/s). */
+  belts?: Readonly<Record<string, number>>;
+}
+
 export interface TableGeometry {
   table: {
     width: number;
@@ -211,6 +271,11 @@ export interface TableGeometry {
    * placed by anchor-flipper-mini-left/right and driven by the SAME
    * left/right actions as the main pair — one button works both storeys,
    * the real-machine lower-playfield convention. Same hardware.
+   *
+   * `far` (the Sandglass): a full pair turned over at the top of the table,
+   * for play under reversed gravity. Placed by anchor-flipper-far-left/right
+   * and driven by the same left/right actions; at rest the tips point up the
+   * table and the stroke carries them down it.
    */
   flippers: {
     left: Pt;
@@ -219,6 +284,7 @@ export interface TableGeometry {
      * Summit's terrace bat touches platform balls only. */
     upper?: Pt & { side: FlipperSide; z?: { min: number; max: number } };
     mini?: { left: Pt; right: Pt };
+    far?: { left: Pt; right: Pt };
   };
   bumpers: readonly BumperDef[];
   slings: readonly SlingDef[];
@@ -240,6 +306,10 @@ export interface TableGeometry {
   lifts?: readonly LiftDef[];
   magnets?: readonly MagnetDef[];
   discs?: readonly DiscDef[];
+  belts?: readonly BeltDef[];
+  scenery?: SceneryDef;
+  /** For gridcheck alone: see TableState. */
+  states?: readonly TableState[];
 }
 
 /**

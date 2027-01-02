@@ -145,6 +145,21 @@ export interface TableLogic {
   /** A rotating disc's spin rate, signed rad/s (M12; default 0 = parked). */
   discSpin?(id: string): number;
   /**
+   * Which way is down: 1 as built (default), -1 reversed, 0 weightless, and
+   * anything between while it turns: the easing is the table's own. Back at 1
+   * after endBall and resetGame, and on the bus's `ballSpawn` too, because a
+   * ball the saver gives back does not end the ball. The engine serves under
+   * 1 whatever this says, and keeps to 1 until this agrees.
+   */
+  gravity?(): number;
+  /**
+   * The scenery set that should stand (TableGeometry.scenery), "" for the
+   * bare stage. Absent hook: the def's `initial` set stays.
+   */
+  scene?(): string;
+  /** A conveyor belt's surface speed, signed m/s (default 0 = parked). */
+  beltSpeed?(id: string): number;
+  /**
    * The mood of the moment, polled per frame by Game for the music. Read it
    * from flags the rules already keep: no state, no side effects. Absent
    * hook = always "main".

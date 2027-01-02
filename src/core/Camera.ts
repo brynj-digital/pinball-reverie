@@ -22,9 +22,12 @@ export class Camera {
     this.shakeMag = Math.min(0.015, this.shakeMag + magnitude);
   }
 
-  follow(targetY: number, dt: number): void {
+  /** `down` is the table's gravity, 1 as built to -1 reversed: the ball's
+   * place in the window moves over with it, so that the view ahead of a ball
+   * falling up is the same as ahead of one falling down. */
+  follow(targetY: number, dt: number, down = 1): void {
     const maxY = Math.max(0, this.tableH - this.viewH);
-    const desired = Math.min(maxY, Math.max(0, targetY - this.viewH * 0.55));
+    const desired = Math.min(maxY, Math.max(0, targetY - this.viewH * (0.5 + 0.05 * down)));
     this.y += (desired - this.y) * Math.min(1, dt * 8);
 
     this.shakeMag *= Math.exp(-dt * 9);

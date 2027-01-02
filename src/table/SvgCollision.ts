@@ -23,6 +23,8 @@
  * shell and plunger-lane wall, i.e. the cabinet glass). Sensors may carry
  * data-z-min/-max (mm) to admit only balls at those heights. data-layer
  * remains on paths/profiles as a RENDER styling hint (1 raised, -1 subway).
+ * Walls, loops, surface profiles and sensors may carry data-set: they belong
+ * to that scenery set and come and go with it (src/entities/Scenery.ts).
  *
  * Deliberately a plain-string parser (no DOMParser): the same code runs in
  * the browser and in the headless simcheck/soak under Node. Authoring is
@@ -45,6 +47,8 @@ export interface HeightProfile {
   surface?: string;
   /** Footprint half-width (m) when part of a surface. */
   surfaceHalfWidth?: number;
+  /** Scenery set (surface profiles only). */
+  set?: string;
 }
 
 /**
@@ -85,6 +89,8 @@ export interface ParsedTable {
      * blocks ground balls, clears the riders passing above it. */
     zMin?: number;
     zMax?: number;
+    /** Scenery set it comes and goes with; absent = always there. */
+    set?: string;
   }[];
   sensors: {
     kind: string;
@@ -96,6 +102,8 @@ export interface ParsedTable {
     /** Optional height band (m): the sensor admits only balls within it. */
     zMin?: number;
     zMax?: number;
+    /** Scenery set it comes and goes with; absent = always there. */
+    set?: string;
   }[];
   anchors: Map<string, { x: number; y: number }>;
   profiles: HeightProfile[];
@@ -153,6 +161,9 @@ export function parseTableSvg(svgText: string): ParsedTable {
   for (const tag of svgText.match(/<path\b[^>]*>/g) ?? []) {
     const a = attrs(tag);
     if (!a.id || !a.d) continue;
+    // silently always there would be a trap nobody sees on paper
+    if (a["data-set"] && (a.id.startsWith("collision-diverter-") || (a.id.startsWith("height-profile-") && !a["data-surface"])))
+      throw new Error(`${a.id} cannot belong to a scenery set`);
     if (a.id.startsWith("collision-diverter-")) {
       // M12: a diverter blade — swappable, so NOT part of the static walls
       const { pts } = parsePathPoints(a.d);
@@ -191,6 +202,7 @@ export function parseTableSvg(svgText: string): ParsedTable {
         zAll: a["data-z"] === "all" || undefined,
         zMin: a["data-z-min"] !== undefined ? Number(a["data-z-min"]) * MM : undefined,
         zMax: a["data-z-max"] !== undefined ? Number(a["data-z-max"]) * MM : undefined,
+        set: a["data-set"],
       });
     } else if (a.id.startsWith("height-profile-")) {
       const { pts } = parsePathPoints(a.d);
@@ -209,6 +221,7 @@ export function parseTableSvg(svgText: string): ParsedTable {
         surfaceHalfWidth: a["data-surface-width"]
           ? (Number(a["data-surface-width"]) / 2) * MM
           : undefined,
+        set: a["data-set"],
       });
     }
   }
@@ -231,6 +244,7 @@ export function parseTableSvg(svgText: string): ParsedTable {
       hh: h / 2,
       zMin: a["data-z-min"] !== undefined ? Number(a["data-z-min"]) * MM : undefined,
       zMax: a["data-z-max"] !== undefined ? Number(a["data-z-max"]) * MM : undefined,
+      set: a["data-set"],
     });
   }
 

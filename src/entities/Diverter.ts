@@ -85,21 +85,32 @@ export class Diverter {
   setBlade(name: string, balls: readonly Ball[] = []): void {
     if (!this.def.blades.includes(name)) return; // unknown blade: keep the gate sane
     if (name === this.blade) return;
-    const incoming = this.chains.get(name)!;
-    const clearance = BALL_RADIUS + incoming.radius + 0.002;
-    for (const b of balls) {
-      const p = b.body.getPosition();
-      if (distToChain(incoming.pts, p.x, p.y) < clearance) return; // retry next poll
-    }
+    if (this.blocked(name, balls)) return; // retry next poll
     this.pending = name;
     this.physics.queuePostStep(() => {
       if (this.pending === null) return;
       const next = this.pending;
       this.pending = null;
       if (next === this.current) return;
+      // a step has passed since the poll: enough for a ball to slip into a
+      // place that must not be sealed with one inside
+      if (this.def.keepClear && this.blocked(next, balls)) return;
       if (this.fixture) this.body.destroyFixture(this.fixture);
       this.fixture = this.createBlade(next);
       this.current = next;
+      this.physics.staticsChanged();
+    });
+  }
+
+  /** Would this blade land on a ball, or shut one into its `keepClear`? */
+  private blocked(name: string, balls: readonly Ball[]): boolean {
+    const incoming = this.chains.get(name)!;
+    const clearance = BALL_RADIUS + incoming.radius + 0.002;
+    const box = this.def.keepClear;
+    return balls.some((b) => {
+      const p = b.body.getPosition();
+      if (box && Math.abs(p.x - box.x) <= box.hw && Math.abs(p.y - box.y) <= box.hh) return true;
+      return distToChain(incoming.pts, p.x, p.y) < clearance;
     });
   }
 

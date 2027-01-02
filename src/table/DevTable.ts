@@ -5,6 +5,7 @@ import type { TableRenderData } from "../render/Renderer";
 import { parseTableSvg, type DiverterBlade, type HeightProfile } from "./SvgCollision";
 import { buildSurfaces, type Surface } from "./Surfaces";
 import type { TableGeometry } from "./geometry";
+import type { SceneryPiece } from "../entities/Scenery";
 
 export interface DevTable {
   body: Body;
@@ -15,6 +16,8 @@ export interface DevTable {
   surfaces: Surface[];
   /** M12: parsed diverter blade chains, consumed by Diverter entities. */
   diverterBlades: DiverterBlade[];
+  /** What the SVG puts in scenery sets, for the Scenery entity. */
+  pieces: SceneryPiece[];
 }
 
 /**
@@ -41,6 +44,20 @@ export function buildTableFromSvg(
 
   const body = world.createBody(); // static, at origin — all coords in table space
 
+  // a piece of scenery has a body of its own: a ramp and its rails share one
+  const pieces: SceneryPiece[] = [];
+  const piece = (set: string, name?: string): SceneryPiece => {
+    const p: SceneryPiece = { set, names: name ? [name] : [], body: world.createBody(), outlines: [] };
+    pieces.push(p);
+    return p;
+  };
+  const ramps = new Map<string, SceneryPiece>();
+  for (const s of surfaces) if (s.set) {
+    const p = piece(s.set, s.name);
+    p.surface = s;
+    ramps.set(s.name, p);
+  }
+
   const wallFixtures = parsed.walls.map((wall) => {
     const shape = new Chain(
       wall.pts.map((p) => new Vec2(p.x, p.y)),
@@ -48,7 +65,17 @@ export function buildTableFromSvg(
     );
     // half the drawn stroke width — the collision surface is the stroke edge
     shape.m_radius = wall.radius;
-    return body.createFixture({
+    const ramp = wall.surfaceName ? surfaces.find((s) => s.name === wall.surfaceName) : undefined;
+    if (ramp && ramp.set !== wall.set)
+      throw new Error(`${wall.name} is a rail of "${ramp.name}" but not in its scenery set`);
+    let on = body;
+    if (wall.set) {
+      const p = ramps.get(wall.surfaceName ?? "") ?? piece(wall.set);
+      p.names.push(wall.name);
+      p.outlines.push({ pts: wall.pts, radius: wall.radius, closed: wall.loop });
+      on = p.body;
+    }
+    return on.createFixture({
       shape,
       friction: tuning.wallFriction,
       restitution: tuning.wallRestitution,
@@ -64,7 +91,7 @@ export function buildTableFromSvg(
 
   // Sensors, not solids, for every scoring zone (plan §4)
   for (const s of parsed.sensors) {
-    body.createFixture({
+    (s.set ? piece(s.set).body : body).createFixture({
       shape: new Box(s.hw, s.hh, new Vec2(s.cx, s.cy), 0),
       isSensor: true,
       userData: {
@@ -97,6 +124,9 @@ export function buildTableFromSvg(
       );
   }
 
+  if (pieces.length && !geometry.scenery)
+    throw new Error(`the SVG has scenery ("${pieces[0].set}") but the table declares no SceneryDef`);
+
   return {
     body,
     renderData: {
@@ -108,6 +138,7 @@ export function buildTableFromSvg(
     profiles: parsed.profiles,
     surfaces,
     diverterBlades: parsed.diverters,
+    pieces,
   };
 }
 
@@ -125,6 +156,12 @@ function validateAnchors(
           ["flipper-mini-right", g.flippers.mini.right] as [string, { x: number; y: number }],
         ]
       : []),
+    ...(g.flippers.far
+      ? [
+          ["flipper-far-left", g.flippers.far.left] as [string, { x: number; y: number }],
+          ["flipper-far-right", g.flippers.far.right] as [string, { x: number; y: number }],
+        ]
+      : []),
     ...(g.flippers.upper
       ? [["flipper-upper", g.flippers.upper] as [string, { x: number; y: number }]]
       : []),
@@ -133,6 +170,7 @@ function validateAnchors(
     ...g.bumpers.map((b): [string, { x: number; y: number }] => [`bumper-${b.id}`, b]),
     ...(g.magnets ?? []).map((m): [string, { x: number; y: number }] => [`magnet-${m.id}`, m]),
     ...(g.discs ?? []).map((d): [string, { x: number; y: number }] => [`disc-${d.id}`, d]),
+    ...(g.belts ?? []).map((b): [string, { x: number; y: number }] => [`belt-${b.id}`, b]),
   ];
   for (const [name, pos] of expect) {
     const a = anchors.get(name);
