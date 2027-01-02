@@ -74,8 +74,8 @@
     <path d="M39.3 851.3 L63.5 867.5 L80.2 842.6 L56 826.4 Z" fill="#f5e9d2"/>
     <path d="M63.5 867.5 L85 877.5 L97.7 850.3 L76.2 840.3 Z" fill="#f5e9d2"/>
     <path d="M85 877.5 L103 885.9 L115.7 858.7 L97.7 850.3 Z" fill="#f5e9d2"/>
-    <path d="M103 885.9 L130.5 898.7 L143.2 871.5 L115.7 858.7 Z" fill="#d9b6e6"/>
-    <path d="M130.5 898.7 L158 911.4 L170.6 884.2 L143.1 871.5 Z" fill="#d9b6e6"/>
+    <path d="M103 885.9 L130.5 898.7 L143.2 871.5 L115.7 858.7 Z" fill="#000000"/>
+    <path d="M130.5 898.7 L158 911.4 L170.6 884.2 L143.1 871.5 Z" fill="#000000"/>
     <path d="M158 911.4 L181 922.1 L193.7 894.9 L170.7 884.2 Z" fill="#f5e9d2"/>
     <path d="M181 922.1 L206 933.6 L218.5 906.3 L193.5 894.8 Z" fill="#f5e9d2"/>
   </g>
@@ -126,6 +126,7 @@
     <path d="M130 560 H380 M130 578.75 H380 M130 597.5 H380 M130 616.25 H380 M130 635 H380 M130 653.75 H380 M130 672.5 H380 M130 691.25 H380" stroke="#4a2d24" stroke-width="1"/>
     <path d="M130 560 H380 M130 635 H380 M130 710 H380" stroke="#8d5a3c" stroke-width="2"/>
   </g>
+  <g id="art-part-loosekey" stroke="#140b0a" stroke-width="2"><path d="M103 885.9 L130.5 898.7 L143.2 871.5 L115.7 858.7 Z" fill="#d9b6e6"/><path d="M130.5 898.7 L158 911.4 L170.6 884.2 L143.1 871.5 Z" fill="#d9b6e6"/></g>
   <g id="art-part-pin-1"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
   <g id="art-part-pin-2"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>
   <g id="art-part-pin-3"><rect x="143" y="630" width="10" height="10" rx="2" fill="#f4d27a" stroke="#140b0a"/></g>

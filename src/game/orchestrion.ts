@@ -90,6 +90,9 @@ export class OrchestrionLogic implements TableLogic {
   private voice: TuneVoice = "box";
   private freshPins = 0;
   private tuneDue = false;
+  /** Nobody is playing: before the plunge, and once the game is over. The tune
+   * is then heard whole, filled up from its own bars. */
+  private waiting = true;
   private heardAs: MusicState = "main";
   /** Where the barrel is, in sixteenths: the music's count, or our own. */
   private turn = 0;
@@ -168,7 +171,10 @@ export class OrchestrionLogic implements TableLogic {
     bus.on("bankComplete", () => this.onBells());
     bus.on("ballSpawn", () => this.onServe());
     // the music changes with the launch, and a tune does not outlive a change
-    bus.on("launch", () => (this.tuneDue = true));
+    bus.on("launch", () => {
+      this.waiting = false;
+      this.tuneDue = true;
+    });
   }
 
   // ─────────────── what the rest of the game asks ───────────────
@@ -331,7 +337,7 @@ export class OrchestrionLogic implements TableLogic {
     this.trunkUntil = -Infinity;
     this.wind = Math.max(this.wind, rules.wind.start);
     this.key = this.crownNotes = 0;
-    this.tuneDue = true;
+    this.waiting = this.tuneDue = true;
     if (!this.skillSpent) this.lightPipe();
   }
 
@@ -343,9 +349,6 @@ export class OrchestrionLogic implements TableLogic {
     this.ctx.scoring.eclipseFactor = 1;
     this.news.length = 0;
     this.aside = undefined;
-    // if that was the last ball, the closing bars carry the whole tune, a bar
-    // after they begin; the next ball would put the barrel back on by itself
-    this.ctx.perform?.(arrange(this.pins, { whole: true }).map((n) => ({ step: n.step + 16, degree: n.degree })), this.voice);
   }
 
   /** `bellsDown` is left alone: the bells themselves stay as they are. */
@@ -559,7 +562,8 @@ export class OrchestrionLogic implements TableLogic {
       this.mode === "keepTime" ? [] // the beat and nothing else
       : this.mode === "performance" ? (this.soloTune ? twice(this.pins) : [])
       : this.mode === "recital" ? this.sheet
-      : this.pins.length >= rules.barrel.playFrom ? asItTurns(this.pins) : [];
+      : this.pins.length < rules.barrel.playFrom ? []
+      : this.waiting ? arrange(this.pins, { whole: true }) : asItTurns(this.pins);
     perform(tune.map(({ step, degree }) => ({ step, degree })), this.voice);
   }
 
@@ -690,6 +694,7 @@ export class OrchestrionLogic implements TableLogic {
     this.release();
     this.ctx.bus.emit("mode", { kind: `${mode}End` });
     if (!say) return;
+    this.ctx.sfx("modeEnd", { id: mode });
     const caption = { recital: "THE RECITAL", tutti: "TUTTI", keepTime: "KEEP TIME", performance: "THE PERFORMANCE" }[mode];
     this.say(this.ctx.scene("modeTotal", { caption, sub: "MODE TOTAL", value: this.ctx.scoring.total - this.modeTotal }));
   }
@@ -847,6 +852,7 @@ export class OrchestrionLogic implements TableLogic {
   private startPerformance(): void {
     const { soloS, durationS } = rules.performance;
     this.begin("performance", soloS + durationS);
+    this.recitals = this.tuttis = 0; // the next one is earned again
     this.sheet = arrange(this.pins, { whole: true });
     this.played = 0;
     this.soloUntil = this.now + soloS;
@@ -1024,7 +1030,7 @@ export class OrchestrionLogic implements TableLogic {
       [`${up.length} OF 5 AWAKE`, this.nextGoal()],
       [`${this.pins.length} OF ${rules.barrel.pins} PINS`, `TUNE ON ${voice}`],
       [`WIND ${Math.round(this.wind)}`, this.pedalLit ? "PEDAL LIT" : "BELLS LIGHT PEDAL"],
-      ["FOR THE PERFORMANCE", `RECITALS ${Math.min(this.recitals, recitals)}/${recitals} TUTTI ${Math.min(this.tuttis, tuttis)}/${tuttis}`],
+      ["FOR THE PERFORMANCE", `RECITAL ${Math.min(this.recitals, recitals)}/${recitals} TUTTI ${Math.min(this.tuttis, tuttis)}/${tuttis}`],
     ];
   }
 
@@ -1069,6 +1075,7 @@ export class OrchestrionLogic implements TableLogic {
       p.level += (Math.max(0.02, this.wind / 100) - p.level) * ease;
       p.alpha = id === "column" && this.sprung && this.beatAt > 0.5 ? 0.3 : 1;
     }
+    this.pose("loosekey").alpha = this.diverterBlade("loosekey") === "down" ? 1 : 0;
     for (const id of BAYS) {
       const p = this.pose(id.replace("swell", "swell-"));
       p.alpha += ((this.diverterBlade(id) === "shut" ? 1 : 0) - p.alpha) * ease;

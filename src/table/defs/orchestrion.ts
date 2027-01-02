@@ -68,6 +68,7 @@ const player = (id: string, x: number, y: number, w = 0.046): PartDef => ({ id: 
 const PARTS: PartDef[] = [
   { id: "barrel", x: 0.13, y: 0.56, w: 0.25, h: 0.15 },
   ...rules.barrel.slots.map((_, i) => ({ id: `pin-${i + 1}`, x: 0.143, y: 0.63, w: 0.01, h: 0.01 })),
+  { id: "loosekey", x: 0.1, y: 0.856, w: 0.074, h: 0.058 },
   { id: "bellows", x: 0.062, y: 0.314, w: 0.132, h: 0.191 },
   { id: "column", x: 0.2, y: 0.443, w: 0.012, h: 0.11 },
   ...BAYS.map((x, i) => ({ id: `swell-${i + 1}`, x: x - 0.02, y: 0.34, w: 0.04, h: 0.09 })),
